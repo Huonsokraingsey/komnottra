@@ -7,7 +7,7 @@ import os
 class Settings(BaseSettings):
     PROJECT_NAME: str = "Komnottra API"
     VERSION: str = "1.0.0"
-    ENVIRONMENT: str = "development"
+    ENVIRONMENT: str
 
     # Database: Supports local SQLite or PostgreSQL
     DATABASE_URL: str = "sqlite:///./komnottra.db"
