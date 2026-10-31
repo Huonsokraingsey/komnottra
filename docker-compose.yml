@@ -26,7 +26,6 @@ services:
     ports:
       - "127.0.0.1:8001:8000"
     environment:
-      - ENVIRONMENT=development
       - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD:-komnottra_dev_password}@db:5432/komnottra
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - SECRET_KEY=${JWT_SECRET:-komnottra-cambodia-secure-jwt-secret-key-2026}
