@@ -32,13 +32,13 @@ Komnottra streamlines receipt processing into a unified digital pipeline:
 
 ## System Architecture and Technology Stack
 
-- **Application Framework:** Next.js 16 (App Router)
-- **Frontend Library:** React 19 with TypeScript
-- **Database Layer:** SQLite managed with Prisma ORM 6
-- **Artificial Intelligence Engine:** Google Gemini Vision (`@google/genai` / `gemini-2.5-flash`) with optional fallback to OpenAI-compatible vision gateways
-- **Spreadsheet Generation:** ExcelJS
-- **Authentication:** Session-based JSON Web Tokens (jose, bcryptjs) with optional Google OAuth 2.0 integration
-- **Styling Architecture:** Responsive CSS with mobile-first layouts and desktop dashboard support
+- **Frontend Application:** Next.js 16 (App Router), React 19, TypeScript
+- **Backend API:** Python FastAPI (REST API with OpenAPI / Swagger docs at `/docs`)
+- **Database Layer:** SQLite managed with SQLAlchemy (PostgreSQL supported)
+- **Artificial Intelligence Engine:** Google Gemini Vision (`google-genai` / `gemini-2.5-flash`)
+- **Spreadsheet Generation:** OpenPyXL with Formula Injection Defense (CWE-1236)
+- **Authentication:** Bcrypt (12 rounds) & JWT tokens (HS256) via HTTP-only cookies and Bearer tokens
+- **Orchestration:** Docker Compose
 
 ---
 
@@ -46,31 +46,34 @@ Komnottra streamlines receipt processing into a unified digital pipeline:
 
 ```text
 komnottra/
-├── prisma/
-│   ├── dev.db              # Local SQLite database (git-ignored)
-│   ├── schema.prisma       # Prisma schema definitions
-│   └── seed.ts             # Database seeding script with demo workspace
-├── public/
-│   ├── fonts/              # Typography and font assets
-│   ├── uploads/            # Uploaded receipts and sample SVGs
-│   └── favicon.svg         # Application icon
-├── src/
+├── frontend/               # 📁 Next.js 16 Web Application
+│   ├── src/
+│   │   ├── app/            # React 19 UI (pages, components, styles)
+│   │   └── components/     # Reusable UI icons & cards
+│   ├── public/             # Typography fonts and sample receipts
+│   ├── next.config.ts      # Proxy rewrites connecting to backend
+│   ├── package.json        # Frontend dependencies
+│   ├── Dockerfile          # Production Next.js container
+│   └── README.md
+│
+├── backend/                # 📁 FastAPI Python REST API
 │   ├── app/
-│   │   ├── api/            # Route handlers (auth, receipts, scan, export, etc.)
-│   │   ├── dashboard/      # Desktop finance ledger and analytics view
-│   │   ├── scan/           # Mobile receipt capture and verification screen
-│   │   ├── settings/       # Workspace configuration and column management
-│   │   ├── login/          # User authentication page
-│   │   ├── layout.tsx      # Root application layout
-│   │   └── page.tsx        # Landing and entry page
-│   ├── components/         # Reusable UI components (modals, tables, cards)
-│   └── lib/                # Shared utilities (Prisma client, Gemini AI, auth)
-├── .env.example            # Environment variable template
-├── .gitignore              # Git ignore rules for sensitive and build files
-├── next.config.ts          # Next.js configuration
-├── package.json            # Project dependencies and script definitions
-└── tsconfig.json           # TypeScript configuration
+│   │   ├── core/           # Security, auth dependencies, formula sanitizers
+│   │   ├── models/         # SQLAlchemy ORM models
+│   │   ├── schemas/        # Pydantic v2 validation models
+│   │   ├── services/       # Gemini OCR, currency engine, Excel export
+│   │   ├── routers/        # API endpoints (/auth, /scan, /receipts, /workspace, /export)
+│   │   └── main.py         # FastAPI application entrypoint & security middleware
+│   ├── seed.py             # Database seeding script with demo accounts
+│   ├── requirements.txt    # Python dependencies
+│   ├── Dockerfile          # Hardened non-root Python container
+│   └── README.md
+│
+├── docker-compose.yml      # Multi-container orchestration
+├── package.json            # Top-level monorepo scripts
+└── README.md               # Project documentation
 ```
+
 
 ---
 

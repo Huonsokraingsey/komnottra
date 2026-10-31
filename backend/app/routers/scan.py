@@ -1,0 +1,161 @@
+from fastapi import APIRouter, Depends, UploadFile, File, Form, Request, HTTPException, status
+from sqlalchemy.orm import Session
+from typing import Optional, List
+import json
+import base64
+import os
+from datetime import datetime
+from app.database import get_db
+from app.models.entities import Workspace, User
+from app.schemas.scan import ScanResponse, ExtractedReceiptData
+from app.core.dependencies import get_current_user
+from app.core.sanitize import validate_and_sanitize_image, sanitize_filename
+from app.services.gemini_ocr import extract_receipt_with_gemini
+from app.config import settings
+
+router = APIRouter(prefix="/api/scan", tags=["Receipt OCR & Scanning"])
+
+
+@router.post("", response_model=ScanResponse)
+async def scan_receipt(
+    request: Request,
+    file: Optional[UploadFile] = File(None),
+    categories: Optional[str] = Form(None),
+    departments: Optional[str] = Form(None),
+    db: Session = Depends(get_db),
+):
+    """
+    Scans a receipt image using Google Gemini Vision AI.
+    Hardened with Magic Byte verification, EXIF stripping, and path traversal defenses.
+    """
+    image_bytes = b""
+    content_type = "image/jpeg"
+    saved_image_url = ""
+
+    parsed_categories: List[str] = []
+    parsed_departments: List[str] = []
+
+    if categories:
+        try:
+            parsed_categories = json.loads(categories)
+        except Exception:
+            pass
+
+    if departments:
+        try:
+            parsed_departments = json.loads(departments)
+        except Exception:
+            pass
+
+    # 1. Process Multipart File Upload
+    if file:
+        raw_bytes = await file.read()
+        if not raw_bytes:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file is empty.")
+
+        # Magic byte verification & EXIF metadata stripping
+        sanitized_bytes, mime_type = validate_and_sanitize_image(raw_bytes, file.content_type or "image/jpeg")
+        image_bytes = sanitized_bytes
+        content_type = mime_type
+
+        # Generate safe randomized filename
+        safe_filename = sanitize_filename(file.filename or "receipt.jpg")
+        os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
+        file_path = os.path.join(settings.UPLOAD_DIR, safe_filename)
+
+        with open(file_path, "wb") as f:
+            f.write(image_bytes)
+
+        saved_image_url = f"/uploads/{safe_filename}"
+
+    # 2. Process JSON Base64 Upload
+    elif request.headers.get("content-type", "").startswith("application/json"):
+        body = await request.json()
+        b64_img = body.get("image", "")
+        if not b64_img:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Missing base64 image data.")
+
+        # Clean prefix if present
+        clean_b64 = b64_img.split(",", 1)[-1]
+        try:
+            raw_bytes = base64.b64decode(clean_b64)
+        except Exception:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid base64 encoding.")
+
+        req_mime = body.get("mimeType", "image/jpeg")
+        sanitized_bytes, mime_type = validate_and_sanitize_image(raw_bytes, req_mime)
+        image_bytes = sanitized_bytes
+        content_type = mime_type
+
+        safe_filename = sanitize_filename("receipt.jpg")
+        os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
+        file_path = os.path.join(settings.UPLOAD_DIR, safe_filename)
+
+        with open(file_path, "wb") as f:
+            f.write(image_bytes)
+
+        saved_image_url = f"/uploads/{safe_filename}"
+
+        if body.get("categories"):
+            parsed_categories = body["categories"]
+        if body.get("departments"):
+            parsed_departments = body["departments"]
+
+    if not image_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please provide a receipt image via file upload or base64 JSON."
+        )
+
+    # Fetch dynamic categories from active workspace if user is authenticated
+    current_user: Optional[User] = None
+    try:
+        current_user = get_current_user(request=request, db=db)
+    except Exception:
+        pass
+
+    if current_user and current_user.workspace_id and (not parsed_categories or not parsed_departments):
+        ws = db.query(Workspace).filter(Workspace.id == current_user.workspace_id).first()
+        if ws:
+            if not parsed_categories and ws.expense_codes:
+                try:
+                    parsed_categories = json.loads(ws.expense_codes)
+                except Exception:
+                    pass
+            if not parsed_departments and ws.departments:
+                try:
+                    parsed_departments = json.loads(ws.departments)
+                except Exception:
+                    pass
+
+    # Execute Vision OCR with Gemini
+    ocr_result = await extract_receipt_with_gemini(
+        image_bytes=image_bytes,
+        mime_type=content_type,
+        categories=parsed_categories,
+        departments=parsed_departments,
+    )
+
+    if ocr_result:
+        ocr_result["imageUrl"] = saved_image_url
+        return ScanResponse(success=True, extracted=ExtractedReceiptData(**ocr_result))
+
+    # Fallback response for manual review
+    default_date = datetime.now().strftime("%d/%m/%Y")
+    fallback = ExtractedReceiptData(
+        vendor="",
+        receiptNo="",
+        date=default_date,
+        currency="KHR",
+        total=0.0,
+        amountExclVat=0.0,
+        vat=0.0,
+        vendorTin="—",
+        category=parsed_categories[0] if parsed_categories else "General",
+        department=parsed_departments[0] if parsed_departments else "General",
+        confidence=80,
+        warning="Please review and verify receipt details.",
+        note="",
+        imageUrl=saved_image_url,
+    )
+    return ScanResponse(success=True, extracted=fallback)

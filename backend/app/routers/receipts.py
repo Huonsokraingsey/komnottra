@@ -1,0 +1,434 @@
+from fastapi import APIRouter, Depends, HTTPException, status, Query, Request
+from sqlalchemy.orm import Session
+from sqlalchemy import or_
+from typing import Optional, List, Dict, Any
+import json
+import base64
+import os
+from datetime import datetime
+
+from app.database import get_db
+from app.models.entities import Receipt, Workspace, User
+from app.schemas.receipt import (
+    ReceiptCreateItem,
+    BatchReceiptCreateRequest,
+    ReceiptUpdateRequest,
+    ReceiptItemResponse,
+    ReceiptsListResponse,
+    ReceiptStats,
+    UserBrief,
+)
+from app.core.dependencies import get_current_user
+from app.core.sanitize import sanitize_filename, validate_and_sanitize_image
+from app.services.currency import calculate_receipt_amounts
+from app.config import settings
+
+router = APIRouter(prefix="/api/receipts", tags=["Receipts & Ledger"])
+
+
+@router.get("", response_model=ReceiptsListResponse)
+def get_receipts(
+    search: Optional[str] = Query(None),
+    department: Optional[str] = Query(None),
+    status_filter: Optional[str] = Query(None, alias="status"),
+    currency: Optional[str] = Query(None),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Retrieves all receipts scoped strictly to the authenticated user's workspace.
+    Includes multi-currency calculations and live category analytics.
+    """
+    if not current_user.workspace_id:
+        return ReceiptsListResponse(
+            success=True,
+            receipts=[],
+            stats=ReceiptStats(
+                totalSpendKhr=0.0,
+                totalSpendUsd=0.0,
+                totalVatKhr=0.0,
+                pendingCount=0,
+                approvedCount=0,
+                rejectedCount=0,
+                totalCount=0,
+                categories={"Transport": 0, "Office supplies": 0, "Meals": 0, "Utilities": 0, "Other": 0},
+            )
+        )
+
+    query = db.query(Receipt).filter(Receipt.workspace_id == current_user.workspace_id)
+
+    if department and department != "ALL":
+        query = query.filter(Receipt.department == department)
+
+    if status_filter and status_filter != "ALL":
+        query = query.filter(Receipt.status == status_filter)
+
+    if currency and currency != "ALL":
+        query = query.filter(Receipt.currency == currency)
+
+    if search:
+        search_pattern = f"%{search.strip()}%"
+        query = query.filter(
+            or_(
+                Receipt.payee.ilike(search_pattern),
+                Receipt.receipt_no.ilike(search_pattern),
+                Receipt.description.ilike(search_pattern),
+                Receipt.vendor_tin.ilike(search_pattern),
+            )
+        )
+
+    receipts = query.order_by(Receipt.created_at.desc()).all()
+
+    # Compute live summary statistics
+    total_spend_khr = 0.0
+    total_spend_usd = 0.0
+    total_vat_khr = 0.0
+    pending_count = 0
+    approved_count = 0
+    rejected_count = 0
+
+    category_map: Dict[str, float] = {
+        "Transport": 0.0,
+        "Office supplies": 0.0,
+        "Meals": 0.0,
+        "Utilities": 0.0,
+        "Other": 0.0,
+    }
+
+    receipt_items: List[ReceiptItemResponse] = []
+
+    for r in receipts:
+        if r.currency == "USD":
+            total_spend_usd += r.total
+            total_spend_khr += r.total_base_equiv
+        else:
+            total_spend_khr += r.total
+            total_vat_khr += r.vat
+
+        if r.status == "PENDING":
+            pending_count += 1
+        elif r.status in ("APPROVED", "REIMBURSED"):
+            approved_count += 1
+        elif r.status == "REJECTED":
+            rejected_count += 1
+
+        code = (r.expense_code or "").lower()
+        if "transport" in code or "6300" in code:
+            category_map["Transport"] += r.total_base_equiv
+        elif "office" in code or "6100" in code:
+            category_map["Office supplies"] += r.total_base_equiv
+        elif "meal" in code or "6200" in code:
+            category_map["Meals"] += r.total_base_equiv
+        elif "util" in code or "6400" in code:
+            category_map["Utilities"] += r.total_base_equiv
+        else:
+            category_map["Other"] += r.total_base_equiv
+
+        claimant_brief = UserBrief(id=r.claimant.id, name=r.claimant.name, email=r.claimant.email) if r.claimant else None
+        approved_brief = UserBrief(id=r.approved_by.id, name=r.approved_by.name, email=r.approved_by.email) if r.approved_by else None
+
+        receipt_items.append(
+            ReceiptItemResponse(
+                id=r.id,
+                workspaceId=r.workspace_id,
+                claimantId=r.claimant_id,
+                date=r.date,
+                receiptNo=r.receipt_no,
+                payee=r.payee,
+                vendorTin=r.vendor_tin,
+                description=r.description,
+                department=r.department,
+                project=r.project,
+                expenseCode=r.expense_code,
+                paymentMethod=r.payment_method,
+                currency=r.currency,
+                rate=r.rate,
+                amountExclVat=r.amount_excl_vat,
+                vat=r.vat,
+                total=r.total,
+                totalBaseEquiv=r.total_base_equiv,
+                status=r.status,
+                approvedById=r.approved_by_id,
+                rejectionReason=r.rejection_reason,
+                imageUrl=r.image_url,
+                rawExtractedJson=r.raw_extracted_json,
+                claimant=claimant_brief,
+                approvedBy=approved_brief,
+            )
+        )
+
+    stats = ReceiptStats(
+        totalSpendKhr=round(total_spend_khr, 2),
+        totalSpendUsd=round(total_spend_usd, 2),
+        totalVatKhr=round(total_vat_khr, 2),
+        pendingCount=pending_count,
+        approvedCount=approved_count,
+        rejectedCount=rejected_count,
+        totalCount=len(receipts),
+        categories={k: round(v, 2) for k, v in category_map.items()},
+    )
+
+    return ReceiptsListResponse(success=True, receipts=receipt_items, stats=stats)
+
+
+def _save_data_uri_image(image_str: str) -> str:
+    """Helper to convert data:image base64 URI into saved disk file safely."""
+    if not image_str or not image_str.startswith("data:image/"):
+        return image_str
+
+    try:
+        header, b64_data = image_str.split(",", 1)
+        mime = header.split(";")[0].replace("data:", "")
+        raw_bytes = base64.b64decode(b64_data)
+        sanitized_bytes, safe_mime = validate_and_sanitize_image(raw_bytes, mime)
+        safe_fname = sanitize_filename("receipt.jpg")
+        os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
+        file_path = os.path.join(settings.UPLOAD_DIR, safe_fname)
+        with open(file_path, "wb") as f:
+            f.write(sanitized_bytes)
+        return f"/uploads/{safe_fname}"
+    except Exception:
+        return image_str
+
+
+@router.post("")
+async def create_receipt(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Submits a single receipt or a batch array of receipts ({ receipts: [...] }).
+    """
+    if not current_user.workspace_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="User must belong to a workspace to submit receipts."
+        )
+
+    workspace = db.query(Workspace).filter(Workspace.id == current_user.workspace_id).first()
+    if not workspace:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found.")
+
+    body = await request.json()
+
+    # 1. Batch Submission Handling
+    if "receipts" in body and isinstance(body["receipts"], list):
+        created_records = []
+        for item in body["receipts"]:
+            raw_curr = item.get("currency", "KHR")
+            raw_total = float(item.get("total", 0.0) or 0.0)
+            raw_vat = float(item.get("vat", 0.0) or 0.0)
+            has_vat = raw_vat > 0
+
+            math_calc = calculate_receipt_amounts(
+                total=raw_total,
+                currency=raw_curr,
+                is_vat_included=has_vat,
+                custom_rate=workspace.exchange_rate,
+                base_currency=workspace.base_currency or "KHR"
+            )
+
+            status_val = "APPROVED" if current_user.role == "OWNER" else item.get("status", "PENDING")
+            img_url = _save_data_uri_image(item.get("imageUrl", ""))
+
+            rec = Receipt(
+                workspace_id=workspace.id,
+                claimant_id=current_user.id,
+                date=item.get("date") or datetime.now().strftime("%d/%m/%Y"),
+                payee=item.get("payee", "Unknown Vendor").strip(),
+                receipt_no=item.get("receiptNo", "—"),
+                vendor_tin=item.get("vendorTin", "—"),
+                description=item.get("description") or item.get("note") or "Expense claim",
+                department=item.get("department") or current_user.department or "General",
+                project=item.get("project", "General Expenses"),
+                expense_code=item.get("expenseCode", "General"),
+                payment_method=item.get("paymentMethod", "Cash"),
+                currency=math_calc["currency"],
+                rate=math_calc["rate"],
+                amount_excl_vat=item.get("amountExclVat", math_calc["amountExclVat"]),
+                vat=raw_vat if item.get("vat") is not None else math_calc["vat"],
+                total=math_calc["total"],
+                total_base_equiv=math_calc["totalBaseEquiv"],
+                status=status_val,
+                image_url=img_url,
+                raw_extracted_json=json.dumps(item.get("rawExtractedJson")) if item.get("rawExtractedJson") else None,
+            )
+            db.add(rec)
+            created_records.append(rec)
+
+        db.commit()
+        return {"success": True, "count": len(created_records)}
+
+    # 2. Single Receipt Submission
+    raw_curr = body.get("currency", "KHR")
+    raw_total = float(body.get("total", 0.0) or 0.0)
+    raw_vat = float(body.get("vat", 0.0) or 0.0)
+    has_vat = raw_vat > 0
+
+    math_calc = calculate_receipt_amounts(
+        total=raw_total,
+        currency=raw_curr,
+        is_vat_included=has_vat,
+        custom_rate=workspace.exchange_rate,
+        base_currency=workspace.base_currency or "KHR"
+    )
+
+    status_val = "APPROVED" if current_user.role == "OWNER" else body.get("status", "PENDING")
+    img_url = _save_data_uri_image(body.get("imageUrl", ""))
+
+    new_rec = Receipt(
+        workspace_id=workspace.id,
+        claimant_id=current_user.id,
+        date=body.get("date") or datetime.now().strftime("%d/%m/%Y"),
+        payee=body.get("payee", "Unknown Vendor").strip(),
+        receipt_no=body.get("receiptNo", "—"),
+        vendor_tin=body.get("vendorTin", "—"),
+        description=body.get("description") or body.get("note") or "Expense claim",
+        department=body.get("department") or current_user.department or "General",
+        project=body.get("project", "General Expenses"),
+        expense_code=body.get("expenseCode", "General"),
+        payment_method=body.get("paymentMethod", "Cash"),
+        currency=math_calc["currency"],
+        rate=math_calc["rate"],
+        amount_excl_vat=body.get("amountExclVat", math_calc["amountExclVat"]),
+        vat=raw_vat if body.get("vat") is not None else math_calc["vat"],
+        total=math_calc["total"],
+        total_base_equiv=math_calc["totalBaseEquiv"],
+        status=status_val,
+        image_url=img_url,
+        raw_extracted_json=json.dumps(body.get("rawExtractedJson")) if body.get("rawExtractedJson") else None,
+    )
+    db.add(new_rec)
+    db.commit()
+    db.refresh(new_rec)
+
+    return {"success": True, "receipt": {"id": new_rec.id, "status": new_rec.status}}
+
+
+@router.patch("")
+def update_receipt(
+    payload: ReceiptUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Approves, rejects, or edits single or multiple receipts.
+    Strictly verifies workspace tenancy so users cannot tamper with external data.
+    """
+    if not current_user.workspace_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No active workspace.")
+
+    # 1. Batch Approve / Reject
+    if payload.ids and len(payload.ids) > 0:
+        query = db.query(Receipt).filter(
+            Receipt.id.in_(payload.ids),
+            Receipt.workspace_id == current_user.workspace_id,
+        )
+        update_data = {}
+        if payload.status:
+            update_data["status"] = payload.status
+            if payload.status in ("APPROVED", "REIMBURSED"):
+                update_data["approved_by_id"] = current_user.id
+        if payload.rejectionReason is not None:
+            update_data["rejection_reason"] = payload.rejectionReason
+
+        query.update(update_data, synchronize_session=False)
+        db.commit()
+        return {"success": True, "message": f"Updated {len(payload.ids)} receipts."}
+
+    # 2. Single Receipt Update
+    if not payload.id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Receipt ID required.")
+
+    rec = db.query(Receipt).filter(
+        Receipt.id == payload.id,
+        Receipt.workspace_id == current_user.workspace_id,
+    ).first()
+
+    if not rec:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Receipt not found.")
+
+    if payload.payee is not None:
+        rec.payee = payload.payee.strip()
+    if payload.receiptNo is not None:
+        rec.receipt_no = payload.receiptNo.strip()
+    if payload.date is not None:
+        rec.date = payload.date
+    if payload.vendorTin is not None:
+        rec.vendor_tin = payload.vendorTin
+    if payload.description is not None:
+        rec.description = payload.description
+    if payload.department is not None:
+        rec.department = payload.department
+    if payload.project is not None:
+        rec.project = payload.project
+    if payload.expenseCode is not None:
+        rec.expense_code = payload.expenseCode
+    if payload.paymentMethod is not None:
+        rec.payment_method = payload.paymentMethod
+    if payload.imageUrl is not None:
+        rec.image_url = payload.imageUrl
+
+    # Recalculate if amounts changed
+    if payload.total is not None or payload.currency is not None:
+        workspace = db.query(Workspace).filter(Workspace.id == current_user.workspace_id).first()
+        rate = workspace.exchange_rate if workspace else 4100.0
+        base_curr = workspace.base_currency if workspace else "KHR"
+        new_total = payload.total if payload.total is not None else rec.total
+        new_curr = payload.currency if payload.currency is not None else rec.currency
+        vat_val = payload.vat if payload.vat is not None else rec.vat
+
+        math_calc = calculate_receipt_amounts(
+            total=new_total,
+            currency=new_curr,
+            is_vat_included=(vat_val > 0),
+            custom_rate=rate,
+            base_currency=base_curr,
+        )
+        rec.total = math_calc["total"]
+        rec.currency = math_calc["currency"]
+        rec.rate = math_calc["rate"]
+        rec.total_base_equiv = math_calc["totalBaseEquiv"]
+        rec.vat = vat_val
+        rec.amount_excl_vat = max(0.0, new_total - vat_val)
+    elif payload.vat is not None:
+        rec.vat = payload.vat
+        rec.amount_excl_vat = max(0.0, rec.total - payload.vat)
+
+    if payload.status:
+        rec.status = payload.status
+        if payload.status in ("APPROVED", "REIMBURSED"):
+            rec.approved_by_id = current_user.id
+    if payload.rejectionReason is not None:
+        rec.rejection_reason = payload.rejectionReason
+
+    db.commit()
+    db.refresh(rec)
+
+    return {"success": True, "receipt": {"id": rec.id, "status": rec.status}}
+
+
+@router.delete("")
+def delete_receipt(
+    id: str = Query(...),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Deletes a receipt with strict tenant authorization check.
+    """
+    if not current_user.workspace_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No active workspace.")
+
+    rec = db.query(Receipt).filter(
+        Receipt.id == id,
+        Receipt.workspace_id == current_user.workspace_id,
+    ).first()
+
+    if not rec:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Receipt not found.")
+
+    db.delete(rec)
+    db.commit()
+    return {"success": True}

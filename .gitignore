@@ -1,4 +1,5 @@
 # Dependencies
+node_modules/
 /node_modules
 /.pnp
 .pnp.*
@@ -12,6 +13,7 @@
 /coverage
 
 # Next.js build output
+.next/
 /.next/
 /out/
 /build
@@ -75,3 +77,14 @@ Thumbs.db
 *.pem
 .idea/
 .vscode/
+
+# Python & Virtual Environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+backend/.venv/
+backend/uploads/*
+!backend/uploads/.gitkeep
+backend/*.db
+backend/*.db-journal

@@ -1,34 +1,17 @@
 {
-  "name": "komnottra",
-  "version": "0.1.0",
+  "name": "komnottra-monorepo",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "eslint"
-  },
-  "dependencies": {
-    "@google/genai": "^2.27.0",
-    "@prisma/client": "6.19.3",
-    "bcryptjs": "^3.0.3",
-    "exceljs": "^4.4.0",
-    "jose": "^6.2.12",
-    "lucide-react": "^1.51.0",
-    "next": "16.3.8",
-    "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "dev:frontend": "npm --prefix frontend run dev",
+    "dev:backend": "cd backend && source .venv/bin/activate && uvicorn app.main:app --port 8001 --reload",
+    "build:frontend": "npm --prefix frontend run build",
+    "seed:backend": "cd backend && .venv/bin/python3 seed.py"
   },
   "devDependencies": {
-    "@types/bcryptjs": "^2.4.6",
-    "@types/better-sqlite3": "^9.6.0",
-    "@types/node": "^20",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "eslint": "^9",
-    "eslint-config-next": "16.3.8",
-    "prisma": "6.19.3",
-    "tsx": "^4.23.15",
-    "typescript": "^5"
+    "prisma": "^6.19.3"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.3"
   }
 }
