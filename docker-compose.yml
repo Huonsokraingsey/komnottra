@@ -1,33 +1,55 @@
-version: '3.8'
-
 services:
+  db:
+    image: postgres:16-alpine
+    container_name: komnottra-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: komnottra
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-komnottra_dev_password}
+    ports:
+      - "5433:5432"
+    volumes:
+      - komnottra_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
     container_name: komnottra-api
+    restart: unless-stopped
     ports:
       - "8001:8000"
     environment:
       - ENVIRONMENT=development
-      - DATABASE_URL=sqlite:///./komnottra.db
+      - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD:-komnottra_dev_password}@db:5432/komnottra
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
       - SECRET_KEY=${JWT_SECRET:-komnottra-cambodia-secure-jwt-secret-key-2026}
-      - CORS_ORIGINS=["http://localhost:3000","http://127.0.0.1:3000","http://frontend:3000"]
+      - CORS_ORIGINS=["http://localhost:3000","http://localhost:3001","http://127.0.0.1:3000","http://127.0.0.1:3001","http://frontend:3000"]
     volumes:
       - ./backend/uploads:/app/uploads
-      - ./backend/komnottra.db:/app/komnottra.db
-    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
 
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
     container_name: komnottra-web
+    restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "3001:3000"
     environment:
-      - NEXT_PUBLIC_BACKEND_URL=http://backend:8000
+      - BACKEND_API_URL=http://backend:8000
+      - NEXT_PUBLIC_BACKEND_URL=http://localhost:8001
     depends_on:
       - backend
-    restart: unless-stopped
+
+volumes:
+  komnottra_pgdata:
