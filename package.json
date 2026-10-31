@@ -7,11 +7,5 @@
     "dev:backend": "cd backend && source .venv/bin/activate && uvicorn app.main:app --port 8001 --reload",
     "build:frontend": "npm --prefix frontend run build",
     "seed:backend": "cd backend && .venv/bin/python3 seed.py"
-  },
-  "devDependencies": {
-    "prisma": "^6.19.3"
-  },
-  "dependencies": {
-    "@prisma/client": "^6.19.3"
   }
 }
