@@ -1,6 +1,6 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import Field, AliasChoices, field_validator
-from typing import List
+from typing import List, Optional
 import os
 
 
@@ -23,7 +23,12 @@ class Settings(BaseSettings):
         "https://komnottra.runbuddies.win",
     ]
 
-    GEMINI_API_KEY: str
+    # Google Cloud Vertex AI & Gemini Vision OCR
+    GOOGLE_GENAI_USE_VERTEXAI: bool = False
+    GOOGLE_CLOUD_PROJECT: Optional[str] = None
+    GOOGLE_CLOUD_LOCATION: str = "us-central1"
+    GOOGLE_APPLICATION_CREDENTIALS: Optional[str] = None
+    GEMINI_API_KEY: Optional[str] = None
     GEMINI_MODEL: str = "gemini-2.5-flash"
 
     # Optional Fallback Vision Gateway

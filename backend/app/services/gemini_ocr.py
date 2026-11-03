@@ -58,13 +58,29 @@ async def extract_receipt_with_gemini(
         departments or ["Administration", "Sales", "Engineering", "Operations", "General"]
     )
 
-    # 1. Try Direct Google Gemini API
-    if settings.GEMINI_API_KEY and settings.GEMINI_API_KEY.strip():
+    # 1. Try Google Gemini Vision (Vertex AI or AI Studio)
+    can_use_vertex = settings.GOOGLE_GENAI_USE_VERTEXAI and settings.GOOGLE_CLOUD_PROJECT
+    can_use_ai_studio = bool(settings.GEMINI_API_KEY and settings.GEMINI_API_KEY.strip())
+
+    if can_use_vertex or can_use_ai_studio:
         try:
+            import os
             from google import genai
             from google.genai import types
 
-            client = genai.Client(api_key=settings.GEMINI_API_KEY)
+            if settings.GOOGLE_APPLICATION_CREDENTIALS and os.path.exists(settings.GOOGLE_APPLICATION_CREDENTIALS):
+                os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = settings.GOOGLE_APPLICATION_CREDENTIALS
+
+            if settings.GOOGLE_GENAI_USE_VERTEXAI:
+                client = genai.Client(
+                    vertexai=True,
+                    project=settings.GOOGLE_CLOUD_PROJECT,
+                    location=settings.GOOGLE_CLOUD_LOCATION,
+                    api_key=settings.GEMINI_API_KEY if (settings.GEMINI_API_KEY and settings.GEMINI_API_KEY != "mock-dev-key") else None,
+                )
+            else:
+                client = genai.Client(api_key=settings.GEMINI_API_KEY)
+
             response = client.models.generate_content(
                 model=settings.GEMINI_MODEL,
                 contents=[
