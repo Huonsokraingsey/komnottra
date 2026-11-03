@@ -1,5 +1,5 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import Field, field_validator
+from pydantic import Field, AliasChoices, field_validator
 from typing import List
 import os
 
@@ -8,25 +8,22 @@ class Settings(BaseSettings):
     PROJECT_NAME: str = "Komnottra API"
     VERSION: str = "1.0.0"
     ENVIRONMENT: str
-
-    # Database: Supports local SQLite or PostgreSQL
-    DATABASE_URL: str = "sqlite:///./komnottra.db"
-
-    # Cryptography & Security
-    SECRET_KEY: str = "komnottra-cambodia-secure-jwt-secret-key-2026"
+    DATABASE_URL: str
+    SECRET_KEY: str = Field(validation_alias=AliasChoices("SECRET_KEY", "JWT_SECRET"))
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 30  # 30 days
     COOKIE_NAME: str = "komnottra_session"
 
-    # CORS Whitelist (Strict origins, never allow wildcard with credentials in prod)
+    # CORS Whitelist
     CORS_ORIGINS: List[str] = [
         "http://localhost:3000",
+        "http://localhost:3001",
         "http://127.0.0.1:3000",
+        "http://127.0.0.1:3001",
         "https://komnottra.runbuddies.win",
     ]
 
-    # Google Gemini Vision OCR
-    GEMINI_API_KEY: str = ""
+    GEMINI_API_KEY: str
     GEMINI_MODEL: str = "gemini-2.5-flash"
 
     # Optional Fallback Vision Gateway

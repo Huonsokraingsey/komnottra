@@ -6,7 +6,7 @@ services:
     environment:
       POSTGRES_DB: komnottra
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-komnottra_dev_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required in .env}
     ports:
       - "127.0.0.1:5433:5432"
     volumes:
@@ -27,9 +27,9 @@ services:
       - "127.0.0.1:8001:8000"
     environment:
       - ENVIRONMENT
-      - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD:-komnottra_dev_password}@db:5432/komnottra
-      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
-      - SECRET_KEY=${JWT_SECRET:-komnottra-cambodia-secure-jwt-secret-key-2026}
+      - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required in .env}@db:5432/komnottra
+      - GEMINI_API_KEY=${GEMINI_API_KEY:?GEMINI_API_KEY is required in .env}
+      - SECRET_KEY=${JWT_SECRET:?JWT_SECRET is required in .env}
       - CORS_ORIGINS=["http://localhost:3000","http://localhost:3001","http://127.0.0.1:3000","http://127.0.0.1:3001","http://frontend:3000"]
     volumes:
       - ./backend/uploads:/app/uploads
