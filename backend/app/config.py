@@ -23,12 +23,8 @@ class Settings(BaseSettings):
         "https://komnottra.runbuddies.win",
     ]
 
-    # Google Cloud Vertex AI & Gemini Vision OCR
-    GOOGLE_GENAI_USE_VERTEXAI: bool = False
-    GOOGLE_CLOUD_PROJECT: Optional[str] = None
-    GOOGLE_CLOUD_LOCATION: str = "us-central1"
-    GOOGLE_APPLICATION_CREDENTIALS: Optional[str] = None
-    GEMINI_API_KEY: Optional[str] = None
+    # Google Gemini Vision OCR
+    GEMINI_API_KEY: str
     GEMINI_MODEL: str = "gemini-flash-lite-latest"
 
     # Optional Fallback Vision Gateway

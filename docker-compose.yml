@@ -29,11 +29,8 @@ services:
       - ENVIRONMENT
       - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required in .env}@db:5432/komnottra
       - SECRET_KEY=${JWT_SECRET:?JWT_SECRET is required in .env}
-      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
-      - GOOGLE_GENAI_USE_VERTEXAI=${GOOGLE_GENAI_USE_VERTEXAI:-false}
-      - GOOGLE_CLOUD_PROJECT=${GOOGLE_CLOUD_PROJECT:-}
-      - GOOGLE_CLOUD_LOCATION=${GOOGLE_CLOUD_LOCATION:-us-central1}
-      - GOOGLE_APPLICATION_CREDENTIALS=${GOOGLE_APPLICATION_CREDENTIALS:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:?GEMINI_API_KEY is required in .env}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-flash-lite-latest}
       - CORS_ORIGINS=["http://localhost:3000","http://localhost:3001","http://127.0.0.1:3000","http://127.0.0.1:3001","http://frontend:3000"]
     volumes:
       - ./backend/uploads:/app/uploads
