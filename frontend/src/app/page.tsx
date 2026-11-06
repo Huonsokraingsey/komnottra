@@ -1561,8 +1561,8 @@ export default function KomnottraApp() {
     return (
       <div className={styles.authContainer}>
         <div style={{ textAlign: 'center', color: '#7A222B', fontWeight: 700 }}>
-          <div className={styles.logoBox} style={{ margin: '0 auto 16px auto', width: '48px', height: '48px' }}>
-            <ReceiptIcon size={26} strokeWidth={2.2} />
+          <div className={styles.logoBox} style={{ margin: '0 auto 16px auto', width: '56px', height: '56px' }}>
+            <ReceiptIcon size={40} />
           </div>
           <div style={{ fontFamily: 'var(--font-sans), sans-serif', fontSize: '22px', fontWeight: 800, letterSpacing: '-0.02em', color: '#1F1916' }}>Komnottra</div>
           <div style={{ fontSize: '12px', color: '#8C8075', marginTop: '4px' }}>Checking secure session...</div>
@@ -1577,8 +1577,8 @@ export default function KomnottraApp() {
         <div className={styles.authCard}>
           <div className={styles.authHeader}>
             <div className={styles.authBrandRow}>
-              <div className={styles.logoBox} style={{ width: '40px', height: '40px' }}>
-                <ReceiptIcon size={24} strokeWidth={2.2} />
+              <div className={styles.logoBox} style={{ width: '44px', height: '44px' }}>
+                <ReceiptIcon size={32} />
               </div>
               <div className={styles.authBrandText}>
                 <span className={styles.authBrandName}>Komnottra</span>
@@ -1628,8 +1628,8 @@ export default function KomnottraApp() {
       <div className={styles.onboardingContainer}>
         <div className={styles.onboardingShell}>
           <div className={styles.onboardingHeader}>
-            <div className={styles.logoBox} style={{ width: '48px', height: '48px' }}>
-              <ReceiptIcon size={26} strokeWidth={2.2} />
+            <div className={styles.logoBox} style={{ width: '56px', height: '56px' }}>
+              <ReceiptIcon size={40} />
             </div>
             <div className={styles.onboardingWelcome}>
               <span>Welcome, {currentUser.name}!</span>
@@ -2010,7 +2010,7 @@ export default function KomnottraApp() {
             <div className={styles.brandHeader}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <div className={styles.logoBox}>
-                  <ReceiptIcon size={20} strokeWidth={2.2} />
+                  <ReceiptIcon size={28} />
                 </div>
                 <div>
                   <div className={styles.brandName}>Komnottra</div>
