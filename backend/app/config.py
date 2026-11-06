@@ -25,13 +25,7 @@ class Settings(BaseSettings):
 
     # Google Gemini Vision OCR
     GEMINI_API_KEY: str
-    GEMINI_MODEL: str = "gemini-flash-lite-latest"
-
-    # Optional Fallback Vision Gateway
-    AI_BASE_URL: str = ""
-    AI_API_KEY: str = ""
-    CHAT_MODEL: str = "serka-space"
-    REASONING_EFFORT: str = "none"
+    GEMINI_MODEL: str
 
     # Storage & Upload limits
     UPLOAD_DIR: str = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "uploads")

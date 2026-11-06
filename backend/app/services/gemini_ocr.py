@@ -1,9 +1,9 @@
 import re
 import json
-import base64
 import logging
-import httpx
 from typing import Optional, List, Dict, Any
+from google import genai
+from google.genai import types
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -58,90 +58,37 @@ async def extract_receipt_with_gemini(
         departments or ["Administration", "Sales", "Engineering", "Operations", "General"]
     )
 
-    # 1. Google Gemini Vision OCR
-    if settings.GEMINI_API_KEY and settings.GEMINI_API_KEY.strip():
-        try:
-            from google import genai
-            from google.genai import types
+    # Google Gemini Vision OCR
+    try:
+        client = genai.Client(api_key=settings.GEMINI_API_KEY)
+        response = client.models.generate_content(
+            model=settings.GEMINI_MODEL,
+            contents=[
+                types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
+                prompt,
+            ],
+        )
 
-            client = genai.Client(api_key=settings.GEMINI_API_KEY)
-            response = client.models.generate_content(
-                model=settings.GEMINI_MODEL,
-                contents=[
-                    types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
-                    prompt,
-                ],
-            )
-
-            raw_text = response.text or ""
-            parsed = parse_json_from_llm(raw_text)
-            if parsed:
-                return {
-                    "vendor": str(parsed.get("vendor", "")).strip(),
-                    "receiptNo": str(parsed.get("receiptNo", "")).strip() or "—",
-                    "date": parsed.get("date") or "",
-                    "currency": "USD" if str(parsed.get("currency", "")).upper() == "USD" else "KHR",
-                    "total": float(parsed.get("total", 0.0) or 0.0),
-                    "amountExclVat": float(parsed.get("amountExclVat", 0.0) or 0.0),
-                    "vat": float(parsed.get("vat", 0.0) or 0.0),
-                    "vendorTin": str(parsed.get("vendorTin", "—")).strip() or "—",
-                    "category": str(parsed.get("category", "General")),
-                    "department": str(parsed.get("department", "General")),
-                    "confidence": int(parsed.get("confidence", 92) or 92),
-                    "warning": parsed.get("warning") or None,
-                    "note": str(parsed.get("note", "")),
-                }
-        except Exception as e:
-            logger.error(f"Google Gemini Vision API error: {e}")
-
-    # 2. Try Fallback Vision Gateway (OpenAI format)
-    if settings.AI_BASE_URL and settings.AI_API_KEY:
-        try:
-            base64_str = base64.b64encode(image_bytes).decode("utf-8")
-            image_url = f"data:{mime_type};base64,{base64_str}"
-
-            async with httpx.AsyncClient(timeout=30.0) as http_client:
-                res = await http_client.post(
-                    f"{settings.AI_BASE_URL.rstrip('/')}/chat/completions",
-                    headers={
-                        "Content-Type": "application/json",
-                        "Authorization": f"Bearer {settings.AI_API_KEY}",
-                    },
-                    json={
-                        "model": settings.CHAT_MODEL,
-                        "messages": [
-                            {
-                                "role": "user",
-                                "content": [
-                                    {"type": "text", "text": prompt},
-                                    {"type": "image_url", "image_url": {"url": image_url}},
-                                ],
-                            }
-                        ],
-                        "temperature": 0.1,
-                    },
-                )
-                if res.status_code == 200:
-                    data = res.json()
-                    content = data.get("choices", [{}])[0].get("message", {}).get("content", "")
-                    parsed = parse_json_from_llm(content)
-                    if parsed:
-                        return {
-                            "vendor": str(parsed.get("vendor", "")).strip(),
-                            "receiptNo": str(parsed.get("receiptNo", "")).strip() or "—",
-                            "date": parsed.get("date") or "",
-                            "currency": "USD" if str(parsed.get("currency", "")).upper() == "USD" else "KHR",
-                            "total": float(parsed.get("total", 0.0) or 0.0),
-                            "amountExclVat": float(parsed.get("amountExclVat", 0.0) or 0.0),
-                            "vat": float(parsed.get("vat", 0.0) or 0.0),
-                            "vendorTin": str(parsed.get("vendorTin", "—")).strip() or "—",
-                            "category": str(parsed.get("category", "General")),
-                            "department": str(parsed.get("department", "General")),
-                            "confidence": int(parsed.get("confidence", 92) or 92),
-                            "warning": parsed.get("warning") or None,
-                            "note": str(parsed.get("note", "")),
-                        }
-        except Exception as e:
-            logger.error(f"Fallback Vision Gateway error: {e}")
+        raw_text = response.text or ""
+        parsed = parse_json_from_llm(raw_text)
+        if parsed:
+            return {
+                "vendor": str(parsed.get("vendor", "")).strip(),
+                "receiptNo": str(parsed.get("receiptNo", "")).strip() or "—",
+                "date": parsed.get("date") or "",
+                "currency": "USD" if str(parsed.get("currency", "")).upper() == "USD" else "KHR",
+                "total": float(parsed.get("total", 0.0) or 0.0),
+                "amountExclVat": float(parsed.get("amountExclVat", 0.0) or 0.0),
+                "vat": float(parsed.get("vat", 0.0) or 0.0),
+                "vendorTin": str(parsed.get("vendorTin", "—")).strip() or "—",
+                "category": str(parsed.get("category", "General")),
+                "department": str(parsed.get("department", "General")),
+                "confidence": int(parsed.get("confidence", 92) or 92),
+                "warning": parsed.get("warning") or None,
+                "note": str(parsed.get("note", "")),
+            }
+    except Exception as e:
+        logger.error(f"Google Gemini Vision API error: {e}")
+        raise e
 
     return None
