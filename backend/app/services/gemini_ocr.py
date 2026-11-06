@@ -87,9 +87,6 @@ async def extract_receipt_with_gemini(
                     types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
                     prompt,
                 ],
-                config=types.GenerateContentConfig(
-                    thinking_config=types.ThinkingConfig(thinking_budget=0)
-                )
             )
 
             raw_text = response.text or ""
