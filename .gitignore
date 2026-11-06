@@ -19,7 +19,7 @@ node_modules/
 /build
 /dist
 
-# Environment variables
+# Environment variables & secrets
 .env
 .env*
 .env.local
@@ -29,6 +29,9 @@ node_modules/
 *.env
 *.env.*
 !.env.example
+*credentials*.json
+*service-account*.json
+gcp-key.json
 
 # Vercel
 .vercel
