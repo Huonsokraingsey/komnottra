@@ -7,7 +7,6 @@ import styles from './landing.module.css';
 
 export default function LandingPage() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [lang, setLang] = useState<'en' | 'km'>('en');
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   useEffect(() => {
@@ -27,10 +26,8 @@ export default function LandingPage() {
     setOpenFaq(openFaq === index ? null : index);
   };
 
-  const isKm = lang === 'km';
-
   return (
-    <div className={`${styles.page} ${isKm ? styles.pageKhmer : ''}`} lang={isKm ? 'km' : 'en'}>
+    <div className={styles.page}>
       {/* ================= STICKY NAVBAR ================= */}
       <header className={styles.navbar}>
         <div className={`${styles.container} ${styles.navInner}`}>
@@ -64,43 +61,35 @@ export default function LandingPage() {
           {/* Nav Links */}
           <nav className={styles.navLinks}>
             <a href="#features" className={styles.navLink}>
-              {isKm ? 'មុខងារពិសេស' : 'Features'}
+              Features
             </a>
             <a href="#how-it-works" className={styles.navLink}>
-              {isKm ? 'របៀបដំណើរការ' : 'How it works'}
+              How it works
             </a>
             <a href="#pricing" className={styles.navLink}>
-              {isKm ? 'តម្លៃសេវា' : 'Pricing'}
+              Pricing
             </a>
             <a href="#security" className={styles.navLink}>
-              {isKm ? 'សុវត្ថិភាព' : 'Security'}
+              Security
             </a>
             <a href="#faq" className={styles.navLink}>
-              {isKm ? 'សំណួរញឹកញាប់' : 'FAQ'}
+              FAQ
             </a>
           </nav>
 
           {/* Nav Actions */}
           <div className={styles.navRight}>
-            <button
-              onClick={() => setLang(isKm ? 'en' : 'km')}
-              className={`${styles.langToggle} ${styles.khmerFont}`}
-              title="Toggle Khmer / English"
-            >
-              {isKm ? 'English' : 'ខ្មែរ / EN'}
-            </button>
-
             {isLoggedIn ? (
               <Link href="/home" className={styles.startFreeBtn}>
-                {isKm ? 'ទៅកាន់ផ្ទាំងគ្រប់គ្រង →' : 'Go to Dashboard →'}
+                Go to Dashboard →
               </Link>
             ) : (
               <>
                 <Link href="/login" className={styles.loginBtn}>
-                  {isKm ? 'ចូលគណនី' : 'Log in'}
+                  Log in
                 </Link>
                 <Link href="/login" className={styles.startFreeBtn}>
-                  {isKm ? 'ចាប់ផ្តើមឥតគិតថ្លៃ' : 'Start free'}
+                  Start free
                 </Link>
               </>
             )}
@@ -115,46 +104,27 @@ export default function LandingPage() {
           <div className={styles.heroLeft}>
             <div className={styles.pillBadge}>
               <span style={{ color: '#E8BA5A' }}>✦</span>
-              {isKm
-                ? 'បច្ចេកវិទ្យា AI ស្កេនវិក្កយបត្រ · បង្កើតនៅកម្ពុជា'
-                : 'AI RECEIPT CAPTURE · MADE IN CAMBODIA'}
+              AI RECEIPT CAPTURE · MADE IN CAMBODIA
             </div>
 
             <h1 className={styles.heroTitle}>
-              {isKm ? (
-                <>
-                  ស្កេនវិក្កយបត្រ។ <br />
-                  <span style={{ color: '#7A222B' }}>គ្រប់គ្រងគណនេយ្យ</span> បានត្រឹមត្រូវ។
-                </>
-              ) : (
-                <>
-                  Snap a receipt. <br />
-                  <span style={{ color: '#7A222B' }}>Get clean books.</span>
-                </>
-              )}
+              Snap a receipt. <br />
+              <span style={{ color: '#7A222B' }}>Get clean books.</span>
             </h1>
 
             <p className={styles.heroSubtitle}>
-              {isKm
-                ? 'Komnottra បម្លែងវិក្កយបត្រក្រដាស និងរូបភាពតាម Telegram ទៅជាទិន្នន័យគណនេយ្យទ្វេរបិយប័ណ្ណត្រឹមត្រូវក្នុងរយៈពេលប៉ុន្មានវិនាទី។ បង្កើតឡើងសម្រាប់អាជីវកម្ម អង្គការ និងអ្នកកាន់បញ្ជីនៅកម្ពុជា។'
-                : 'Komnottra turns paper receipts and Telegram slips into structured, dual-currency accounting entries in seconds. Built for Cambodian businesses, NGOs, and bookkeepers.'}
+              Komnottra turns paper receipts and Telegram slips into structured, dual-currency accounting entries in seconds. Built for Cambodian businesses, NGOs, and bookkeepers.
             </p>
 
             <div className={styles.heroActions}>
               <Link href={isLoggedIn ? '/home' : '/login'} className={styles.primaryCta}>
-                {isLoggedIn
-                  ? isKm
-                    ? 'ទៅកាន់ផ្ទាំងគ្រប់គ្រង →'
-                    : 'Go to Dashboard →'
-                  : isKm
-                  ? 'ចាប់ផ្តើមសាកល្បងឥតគិតថ្លៃ →'
-                  : 'Start free trial →'}
+                {isLoggedIn ? 'Go to Dashboard →' : 'Start free trial →'}
               </Link>
               <a href="#how-it-works" className={styles.telegramCta}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="#0088cc">
                   <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69a.2.2 0 00-.05-.18c-.06-.05-.14-.03-.21-.02-.09.02-1.49.95-4.22 2.79-.4.27-.76.41-1.08.4-.36-.01-1.04-.2-1.55-.37-.63-.2-1.12-.31-1.08-.66.02-.18.27-.36.74-.55 2.92-1.27 4.86-2.11 5.83-2.52 2.77-1.16 3.35-1.36 3.73-1.37.08 0 .27.02.39.12.1.08.13.19.14.27-.01.06.01.24 0 .38z" />
                 </svg>
-                {isKm ? 'គាំទ្រ Telegram Bot' : 'Telegram Bot integrated'}
+                Telegram Bot integrated
               </a>
             </div>
 
@@ -268,36 +238,28 @@ export default function LandingPage() {
           <div className={styles.statItem}>
             <div className={styles.statNum}>~2 sec</div>
             <div className={styles.statDesc}>
-              {isKm
-                ? 'រយៈពេលស្កេនជាមធ្យមពី រូបថតទៅជាទិន្នន័យ'
-                : 'Average capture time from receipt photo to structured data'}
+              Average capture time from receipt photo to structured data
             </div>
           </div>
 
           <div className={styles.statItem}>
             <div className={styles.statNum}>360×</div>
             <div className={styles.statDesc}>
-              {isKm
-                ? 'លឿនជាងការវាយបញ្ចូលទិន្នន័យ ដោយដៃក្នុង Excel'
-                : 'Faster than manual data entry into Excel spreadsheets'}
+              Faster than manual data entry into Excel spreadsheets
             </div>
           </div>
 
           <div className={styles.statItem}>
             <div className={styles.statNum}>KHR + USD</div>
             <div className={styles.statDesc}>
-              {isKm
-                ? 'គណនាទ្វេរបិយប័ណ្ណស្វ័យប្រវត្តិ តាមអត្រាប្តូរប្រាក់ NBC'
-                : 'Built-in dual currency with live NBC reference rates'}
+              Built-in dual currency with live NBC reference rates
             </div>
           </div>
 
           <div className={styles.statItem}>
             <div className={styles.statNum}>100%</div>
             <div className={styles.statDesc}>
-              {isKm
-                ? 'កម្មសិទ្ធិទិន្នន័យពេញលេញ អាចទាញយកចេញគ្រប់ពេល'
-                : 'Data ownership & exportable to Excel or CSV at any time'}
+              Data ownership & exportable to Excel or CSV at any time
             </div>
           </div>
         </div>
@@ -307,9 +269,7 @@ export default function LandingPage() {
       <section className={styles.socialProofSection}>
         <div className={styles.container}>
           <div className={styles.socialProofLabel}>
-            {isKm
-              ? 'ទុកចិត្តដោយអាជីវកម្ម និងស្ថាប័ននានានៅទូទាំងប្រទេសកម្ពុជា'
-              : 'BUILT FOR CAMBODIAN SMES, CAFÉS, RESTAURANTS, LOGISTICS, NGOS & BOOKKEEPERS'}
+            BUILT FOR CAMBODIAN SMES, CAFÉS, RESTAURANTS, LOGISTICS, NGOS & BOOKKEEPERS
           </div>
           <div className={styles.chipsRow}>
             <span className={styles.chipItem}>☕ Restaurants & Cafés</span>
@@ -329,17 +289,13 @@ export default function LandingPage() {
         <div className={styles.container}>
           <div className={styles.sectionHeadingCenter}>
             <div className={styles.sectionPreTitle}>
-              {isKm ? 'បច្ចេកវិទ្យាស្នូល' : 'CORE CAPABILITIES'}
+              CORE CAPABILITIES
             </div>
             <h2 className={styles.sectionMainTitle}>
-              {isKm
-                ? 'អ្វីគ្រប់យ៉ាងដែលអ្នកត្រូវការដើម្បីគ្រប់គ្រងចំណាយ'
-                : 'Engineered specifically for how business is done in Cambodia'}
+              Engineered specifically for how business is done in Cambodia
             </h2>
             <p className={styles.sectionDesc}>
-              {isKm
-                ? 'មិនបាច់ចំណាយពេលអង្គុយវាយវិក្កយបត្រក្រដាសរាប់ម៉ោងរៀងរាល់ចុងខែទៀតទេ។ Komnottra ជួយសម្រួលការងារតាំងពីការថតរូប រហូតដល់ការនាំចេញរបាយការណ៍។'
-                : 'Stop spending Friday afternoons manually typing thermal paper receipts into Excel. Komnottra automates the entire flow from camera snap to ledger export.'}
+              Stop spending Friday afternoons manually typing thermal paper receipts into Excel. Komnottra automates the entire flow from camera snap to ledger export.
             </p>
           </div>
 
@@ -348,14 +304,10 @@ export default function LandingPage() {
             <div className={styles.featureContent}>
               <div className={styles.featureIndex}>01 · BILINGUAL OCR</div>
               <h3 className={styles.featureTitle}>
-                {isKm
-                  ? 'ថតគ្រប់ទីកន្លែង ទោះជាវិក្កយបត្រជ្រីវជ្រួញក៏ស្កេនបាន'
-                  : 'Snap anywhere, anytime — even crumpled thermal paper'}
+                Snap anywhere, anytime — even crumpled thermal paper
               </h3>
               <p className={styles.sectionDesc}>
-                {isKm
-                  ? 'ម៉ាស៊ីន AI ត្រូវបានបង្វឹកជាពិសេសលើពុម្ពអក្សរខ្មែរ និងអង់គ្លេស។ មិនថាវិក្កយបត្រពីហាងកាហ្វេ ស្ថានីយប្រេងឥន្ធនៈ ឬផ្សារទំនើប គឺអានបានលម្អិត។'
-                  : 'Our custom OCR engine is trained specifically on Khmer and English typography. It effortlessly reads faded thermal ink, wrinkles, and bilingual receipts.'}
+                Our custom OCR engine is trained specifically on Khmer and English typography. It effortlessly reads faded thermal ink, wrinkles, and bilingual receipts.
               </p>
               <ul className={styles.featureList}>
                 <li className={styles.featureListItem}>
@@ -415,14 +367,10 @@ export default function LandingPage() {
             <div className={styles.featureContent}>
               <div className={styles.featureIndex}>02 · DUAL-CURRENCY LEDGER</div>
               <h3 className={styles.featureTitle}>
-                {isKm
-                  ? 'KHR និង USD ទន្ទឹមគ្នា ជាមួយអត្រាប្តូរប្រាក់ផ្លូវការ NBC'
-                  : 'KHR & USD side-by-side with real-time NBC rates'}
+                KHR & USD side-by-side with real-time NBC rates
               </h3>
               <p className={styles.sectionDesc}>
-                {isKm
-                  ? 'កម្ពុជាប្រើប្រាស់រូបិយប័ណ្ណពីរ។ Komnottra រក្សាទុកតម្លៃទាំងប្រាក់រៀល និងដុល្លារ ស្របតាមអត្រាធនាគារជាតិនៃកម្ពុជា (NBC) ជៀសវាងកំហុសពេលទូទាត់។'
-                  : 'Cambodia runs on two currencies. Komnottra automatically identifies whether an invoice is in Riel or US Dollars and stores both amounts side-by-side.'}
+                Cambodia runs on two currencies. Komnottra automatically identifies whether an invoice is in Riel or US Dollars and stores both amounts side-by-side.
               </p>
               <ul className={styles.featureList}>
                 <li className={styles.featureListItem}>
@@ -479,14 +427,10 @@ export default function LandingPage() {
             <div className={styles.featureContent}>
               <div className={styles.featureIndex}>03 · FRAUD PREVENTION & APPROVALS</div>
               <h3 className={styles.featureTitle}>
-                {isKm
-                  ? 'ផ្ទៀងផ្ទាត់ និងអនុម័ត មុនពេលបញ្ចូលក្នុងបញ្ជីគណនេយ្យ'
-                  : 'Review before it hits your general ledger'}
+                Review before it hits your general ledger
               </h3>
               <p className={styles.sectionDesc}>
-                {isKm
-                  ? 'មើលរូបថតវិក្កយបត្រដើមទន្ទឹមនឹងទិន្នន័យស្រង់ចេញ។ ប្រព័ន្ធឆ្លាតវៃនឹងជូនដំណឹងភ្លាមៗ ប្រសិនបើមានវិក្កយបត្រស្ទួន ឬទិន្នន័យមិនប្រក្រតី។'
-                  : 'Side-by-side view of the receipt photo and extracted data fields lets finance managers review and approve transactions in under 3 seconds.'}
+                Side-by-side view of the receipt photo and extracted data fields lets finance managers review and approve transactions in under 3 seconds.
               </p>
               <ul className={styles.featureList}>
                 <li className={styles.featureListItem}>
@@ -541,14 +485,10 @@ export default function LandingPage() {
             <div className={styles.featureContent}>
               <div className={styles.featureIndex}>04 · ONE-CLICK EXPORTS</div>
               <h3 className={styles.featureTitle}>
-                {isKm
-                  ? 'ទាញចេញជា Excel, CSV ឬភ្ជាប់ទៅកម្មវិធីគណនេយ្យ'
-                  : 'Export to Excel, CSV, or your accounting software'}
+                Export to Excel, CSV, or your accounting software
               </h3>
               <p className={styles.sectionDesc}>
-                {isKm
-                  ? 'ទាញទិន្នន័យចេញបានភ្លាមៗក្នុងទម្រង់ Excel ដែលរៀបចំស្របតាមតម្រូវការគណនេយ្យ និងពន្ធដារនៅកម្ពុជា។ ងាយស្រួលផ្ញើទៅកាន់អ្នកកាន់បញ្ជី។'
-                  : 'Download pre-formatted monthly expense reports with high-resolution receipt images attached. Seamlessly import into QuickBooks, Xero, or custom templates.'}
+                Download pre-formatted monthly expense reports with high-resolution receipt images attached. Seamlessly import into QuickBooks, Xero, or custom templates.
               </p>
               <ul className={styles.featureList}>
                 <li className={styles.featureListItem}>
@@ -623,17 +563,13 @@ export default function LandingPage() {
         <div className={styles.container}>
           <div className={styles.sectionHeadingCenter}>
             <div className={styles.sectionPreTitle}>
-              {isKm ? 'ជំហានងាយៗ ៤' : 'SIMPLE 4-STEP PROCESS'}
+              SIMPLE 4-STEP PROCESS
             </div>
             <h2 className={styles.sectionMainTitle}>
-              {isKm
-                ? 'ពីវិក្កយបត្រក្រដាស ទៅជាបញ្ជីគណនេយ្យត្រឹមត្រូវ'
-                : 'How Komnottra works in four simple steps'}
+              How Komnottra works in four simple steps
             </h2>
             <p className={styles.sectionDesc}>
-              {isKm
-                ? 'មិនត្រូវការការបណ្តុះបណ្តាលស្មុគស្មាញទេ។ បុគ្គលិករបស់អ្នកអាចចាប់ផ្តើមប្រើប្រាស់បានភ្លាមៗ។'
-                : 'Zero complex setup or accounting expertise required. Your team will be up and running in minutes.'}
+              Zero complex setup or accounting expertise required. Your team will be up and running in minutes.
             </p>
           </div>
 
@@ -642,12 +578,10 @@ export default function LandingPage() {
             <div className={styles.howStepCard}>
               <div className={styles.howStepNum}>1</div>
               <h4 className={styles.howStepTitle}>
-                {isKm ? 'ថត ឬផ្ញើរូប' : 'Snap or Forward'}
+                Snap or Forward
               </h4>
               <p className={styles.howStepDesc}>
-                {isKm
-                  ? 'ថតរូបវិក្កយបត្រតាមទូរស័ព្ទដៃ ឬផ្ញើរូបភាព/PDF ចូលទៅកាន់ Komnottra Telegram Bot ផ្ទាល់។'
-                  : 'Take a photo on your phone or forward receipts and invoice PDFs directly to our integrated Telegram bot.'}
+                Take a photo on your phone or forward receipts and invoice PDFs directly to our integrated Telegram bot.
               </p>
             </div>
 
@@ -655,12 +589,10 @@ export default function LandingPage() {
             <div className={styles.howStepCard}>
               <div className={styles.howStepNum}>2</div>
               <h4 className={styles.howStepTitle}>
-                {isKm ? 'AI ស្រង់ទិន្នន័យ' : 'AI Extraction'}
+                AI Extraction
               </h4>
               <p className={styles.howStepDesc}>
-                {isKm
-                  ? 'ក្នុងរយៈពេល ២ វិនាទី AI នឹងអានឈ្មោះអ្នកលក់ កាលបរិច្ឆេទ មុខទំនិញ ពន្ធ និងប្រាក់រៀល/ដុល្លារ ដោយស្វ័យប្រវត្តិ។'
-                  : 'In ~2 seconds, bilingual OCR reads vendor name, items, VAT, and dual-currency totals with high confidence.'}
+                In ~2 seconds, bilingual OCR reads vendor name, items, VAT, and dual-currency totals with high confidence.
               </p>
             </div>
 
@@ -668,12 +600,10 @@ export default function LandingPage() {
             <div className={styles.howStepCard}>
               <div className={styles.howStepNum}>3</div>
               <h4 className={styles.howStepTitle}>
-                {isKm ? 'ផ្ទៀងផ្ទាត់ និងអនុម័ត' : 'Review & Approve'}
+                Review & Approve
               </h4>
               <p className={styles.howStepDesc}>
-                {isKm
-                  ? 'អ្នកគ្រប់គ្រង ឬគណនេយ្យករ ពិនិត្យមើលរូបដើម និងទិន្នន័យទន្ទឹមគ្នា ហើយចុចអនុម័តត្រឹមតែមួយចុច។'
-                  : 'Finance managers review the receipt photo alongside extracted fields and approve with a single tap.'}
+                Finance managers review the receipt photo alongside extracted fields and approve with a single tap.
               </p>
             </div>
 
@@ -681,12 +611,10 @@ export default function LandingPage() {
             <div className={styles.howStepCard}>
               <div className={styles.howStepNum}>4</div>
               <h4 className={styles.howStepTitle}>
-                {isKm ? 'ទាញចេញរបាយការណ៍' : 'Export & Close'}
+                Export & Close
               </h4>
               <p className={styles.howStepDesc}>
-                {isKm
-                  ? 'ទាញចេញឯកសារ Excel ឬ CSV សម្រាប់បិទបញ្ជីប្រចាំខែ ឬប្រគល់ជូនការិយាល័យពន្ធដារបានយ៉ាងរហ័ស។'
-                  : 'Download tax-ready Excel summaries or push directly to QuickBooks/Xero to close your monthly books in minutes.'}
+                Download tax-ready Excel summaries or push directly to QuickBooks/Xero to close your monthly books in minutes.
               </p>
             </div>
           </div>
@@ -698,17 +626,13 @@ export default function LandingPage() {
         <div className={styles.container}>
           <div className={styles.sectionHeadingCenter}>
             <div className={styles.sectionPreTitle}>
-              {isKm ? 'ការប្រៀបធៀប' : 'THE KOMNOTTRA ADVANTAGE'}
+              THE KOMNOTTRA ADVANTAGE
             </div>
             <h2 className={styles.sectionMainTitle}>
-              {isKm
-                ? 'បញ្ឈប់ការធ្វើដោយដៃ ប្តូរមកប្រើ Komnottra'
-                : 'Before vs. After Komnottra'}
+              Before vs. After Komnottra
             </h2>
             <p className={styles.sectionDesc}>
-              {isKm
-                ? 'សន្សំសំចៃពេលវេលា កាត់បន្ថយកំហុស និងធ្វើឱ្យការងារហិរញ្ញវត្ថុរបស់អ្នកមានតម្លាភាព។'
-                : 'See how switching from manual paper-chasing saves hours of stressful work every single week.'}
+              See how switching from manual paper-chasing saves hours of stressful work every single week.
             </p>
           </div>
 
@@ -778,17 +702,13 @@ export default function LandingPage() {
         <div className={styles.container}>
           <div className={styles.sectionHeadingCenter}>
             <div className={styles.sectionPreTitle}>
-              {isKm ? 'តម្លៃសេវាកម្ម' : 'TRANSPARENT PRICING'}
+              TRANSPARENT PRICING
             </div>
             <h2 className={styles.sectionMainTitle}>
-              {isKm
-                ? 'គម្រោងសមរម្យសម្រាប់គ្រប់ទំហំអាជីវកម្ម'
-                : 'Plans tailored to your business volume'}
+              Plans tailored to your business volume
             </h2>
             <p className={styles.sectionDesc}>
-              {isKm
-                ? 'ទូទាត់ប្រាក់យ៉ាងងាយស្រួលតាមរយៈ KHQR (Bakong, ABA, ACLEDA, Wing) ឬកាតធនាគារ។ មិនមានការកាត់ប្រាក់បង្កប់។'
-                : 'Pay conveniently via KHQR (Bakong / ABA / ACLEDA / Wing) or card. No hidden setup fees.'}
+              Pay conveniently via KHQR (Bakong / ABA / ACLEDA / Wing) or card. No hidden setup fees.
             </p>
           </div>
 
@@ -967,17 +887,13 @@ export default function LandingPage() {
         <div className={styles.container}>
           <div className={styles.sectionHeadingCenter}>
             <div className={styles.sectionPreTitle}>
-              {isKm ? 'បទពិសោធន៍អ្នកប្រើប្រាស់' : 'VOICES FROM PHNOM PENH'}
+              VOICES FROM PHNOM PENH
             </div>
             <h2 className={styles.sectionMainTitle}>
-              {isKm
-                ? 'ជឿទុកចិត្តដោយក្រុមការងារហិរញ្ញវត្ថុនៅកម្ពុជា'
-                : 'Loved by Cambodian finance teams'}
+              Loved by Cambodian finance teams
             </h2>
             <p className={styles.sectionDesc}>
-              {isKm
-                ? 'ស្វែងយល់ពីរបៀបដែល Komnottra ជួយអាជីវកម្មសន្សំពេលវេលា និងសម្រួលការងារប្រចាំថ្ងៃ។'
-                : 'Here is what operations managers, accountants, and business owners say about Komnottra.'}
+              Here is what operations managers, accountants, and business owners say about Komnottra.
             </p>
           </div>
 
@@ -1020,15 +936,13 @@ export default function LandingPage() {
         <div className={styles.container}>
           <div className={styles.sectionHeadingCenter}>
             <div className={styles.sectionPreTitle}>
-              {isKm ? 'សំណួរញឹកញាប់' : 'FREQUENTLY ASKED QUESTIONS'}
+              FREQUENTLY ASKED QUESTIONS
             </div>
             <h2 className={styles.sectionMainTitle}>
-              {isKm ? 'ចម្ងល់ទូទៅអំពី Komnottra' : 'Frequently Asked Questions'}
+              Frequently Asked Questions
             </h2>
             <p className={styles.sectionDesc}>
-              {isKm
-                ? 'មានចម្ងល់បន្ថែម? ទាក់ទងមកកាន់ក្រុមការងាររបស់យើងតាមរយៈ Telegram ឬអ៊ីមែល។'
-                : 'Have more questions? Contact our team on Telegram or via email at support@komnottra.org.'}
+              Have more questions? Contact our team on Telegram or via email at support@komnottra.org.
             </p>
           </div>
 
@@ -1125,30 +1039,20 @@ export default function LandingPage() {
       <section className={styles.bottomCtaSection}>
         <div className={styles.container}>
           <h2 className={styles.bottomCtaTitle}>
-            {isKm
-              ? 'ត្រៀមខ្លួនរួចរាល់ក្នុងការបញ្ឈប់ភាពរញ៉េរញ៉ៃនៃវិក្កយបត្រក្រដាស?'
-              : 'Ready to stop drowning in paper receipts?'}
+            Ready to stop drowning in paper receipts?
           </h2>
           <p className={styles.bottomCtaDesc}>
-            {isKm
-              ? 'ចូលរួមជាមួយអាជីវកម្មជាច្រើននៅកម្ពុជា ដែលសន្សំសំចៃពេលវេលារាប់ម៉ោងរៀងរាល់សប្តាហ៍។ មិនត្រូវការកាតធនាគារដើម្បីចាប់ផ្តើមទេ។'
-              : 'Join Cambodian businesses that save hours every week on bookkeeping. No credit card required to start.'}
+            Join Cambodian businesses that save hours every week on bookkeeping. No credit card required to start.
           </p>
           <div className={styles.bottomCtaButtons}>
             <Link
               href={isLoggedIn ? '/home' : '/login'}
               className={styles.bottomWhiteBtn}
             >
-              {isLoggedIn
-                ? isKm
-                  ? 'ទៅកាន់ផ្ទាំងគ្រប់គ្រង →'
-                  : 'Go to Dashboard →'
-                : isKm
-                ? 'ចាប់ផ្តើមសាកល្បងឥតគិតថ្លៃ →'
-                : 'Start Free Trial →'}
+              {isLoggedIn ? 'Go to Dashboard →' : 'Start Free Trial →'}
             </Link>
             <a href="mailto:support@komnottra.org" className={styles.bottomOutlineBtn}>
-              {isKm ? 'ទាក់ទងមកយើងខ្ញុំ' : 'Talk to our team'}
+              Talk to our team
             </a>
           </div>
         </div>
@@ -1233,4 +1137,3 @@ export default function LandingPage() {
     </div>
   );
 }
-
