@@ -28,8 +28,8 @@ export function MobileNav() {
   return (
     <nav className={styles.mobileBottomNav} aria-label="Mobile Navigation">
       <Link
-        href="/"
-        className={`${styles.mobileNavItem} ${pathname === '/' ? styles.mobileNavItemActive : ''}`}
+        href="/home"
+        className={`${styles.mobileNavItem} ${pathname === '/home' ? styles.mobileNavItemActive : ''}`}
       >
         <Home size={20} />
         <span>{t.home}</span>

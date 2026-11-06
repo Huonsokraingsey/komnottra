@@ -19,7 +19,7 @@ function LoginForm() {
         const res = await fetch('/api/auth/me');
         const data = await res.json();
         if (data.authenticated && data.user) {
-          router.replace('/');
+          router.replace('/home');
           return;
         }
       } catch {

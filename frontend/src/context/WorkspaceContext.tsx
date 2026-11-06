@@ -655,7 +655,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setSettingsNotice(`Successfully extracted ${draftReceipts.length} receipt${draftReceipts.length > 1 ? 's' : ''}! Review draft receipts, select items, and submit for review.`);
     } else {
       setSettingsNotice('No receipts were successfully extracted.');
-      router.push('/');
+      router.push('/home');
     }
   };
 

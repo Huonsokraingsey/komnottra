@@ -42,7 +42,7 @@ export function Sidebar() {
         {/* Brand Header */}
         <div className={styles.brandHeader}>
           <Link
-            href="/"
+            href="/home"
             style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '12px' }}
             onClick={() => setIsMobileSidebarOpen(false)}
           >
@@ -125,8 +125,8 @@ export function Sidebar() {
         {/* Nav Menu */}
         <nav className={styles.navMenu}>
           <Link
-            href="/"
-            className={`${styles.navMenuItem} ${pathname === '/' ? styles.navMenuItemActive : ''}`}
+            href="/home"
+            className={`${styles.navMenuItem} ${pathname === '/home' ? styles.navMenuItemActive : ''}`}
             onClick={() => setIsMobileSidebarOpen(false)}
           >
             <div className={styles.navItemLeft}>
