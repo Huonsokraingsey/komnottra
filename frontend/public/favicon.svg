@@ -1,10 +1,43 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
-  <rect width="32" height="32" rx="7" fill="#E8BA5A"/>
-  <g fill="none" stroke="#7A222B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" transform="translate(4, 4)">
-    <path d="M5 3.5A1.5 1.5 0 0 1 6.5 2h11A1.5 1.5 0 0 1 19 3.5V20.5l-2.5-1.5-2.5 1.5-2-1.5-2 1.5-2.5-1.5L5 20.5V3.5z"/>
-    <line x1="8.5" y1="6.5" x2="15.5" y2="6.5"/>
-    <line x1="8.5" y1="10.5" x2="15.5" y2="10.5"/>
-    <line x1="8.5" y1="14.5" x2="12.5" y2="14.5"/>
-    <circle cx="15.5" cy="14.5" r="0.8" fill="#7A222B" stroke="none"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <rect width="64" height="64" rx="14" fill="#FAF6F0"/>
+  <g transform="translate(6, 6) scale(0.26)">
+    <!-- Viewfinder Corners -->
+    <g fill="none" stroke="#7D1D2D" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M 38 60 L 38 44 A 8 8 0 0 1 46 36 L 62 36" />
+      <path d="M 138 36 L 154 36 A 8 8 0 0 1 162 44 L 162 60" />
+      <path d="M 38 140 L 38 156 A 8 8 0 0 0 46 164 L 62 164" />
+      <path d="M 138 164 L 154 164 A 8 8 0 0 0 162 156 L 162 140" />
+    </g>
+
+    <!-- Receipt -->
+    <path d="
+      M 72 54
+      A 8 8 0 0 1 80 46
+      L 120 46
+      A 8 8 0 0 1 128 54
+      L 128 148
+      L 122 142
+      L 116 148
+      L 110 142
+      L 100 148
+      L 90 142
+      L 84 148
+      L 78 142
+      L 72 148
+      Z"
+      fill="#7D1D2D"
+    />
+
+    <!-- Header Lines -->
+    <rect x="83" y="60" width="34" height="6" rx="3" fill="#E8A5AF" />
+    <rect x="83" y="73" width="24" height="6" rx="3" fill="#E8A5AF" />
+
+    <!-- Scan Line -->
+    <rect x="50" y="93" width="100" height="9" rx="4.5" fill="#C8A85B" />
+
+    <!-- Data Bars -->
+    <rect x="80" y="118" width="9" height="22" rx="3" fill="#FAF6F0" />
+    <rect x="94" y="110" width="9" height="30" rx="3" fill="#FAF6F0" />
+    <rect x="108" y="102" width="9" height="38" rx="3" fill="#FAF6F0" />
   </g>
 </svg>
