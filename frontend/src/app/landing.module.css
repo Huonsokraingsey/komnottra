@@ -7,8 +7,14 @@
   min-height: 100vh;
   background-color: #FBF7F0;
   color: #1F1916;
-  font-family: var(--font-sans), 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Kantumruy Pro', system-ui, -apple-system, sans-serif;
   overflow-x: hidden;
+}
+
+.pageKhmer,
+.pageKhmer *,
+.khmerFont {
+  font-family: 'Kantumruy Pro', sans-serif !important;
 }
 
 /* Container */

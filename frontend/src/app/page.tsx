@@ -30,7 +30,7 @@ export default function LandingPage() {
   const isKm = lang === 'km';
 
   return (
-    <div className={styles.page}>
+    <div className={`${styles.page} ${isKm ? styles.pageKhmer : ''}`} lang={isKm ? 'km' : 'en'}>
       {/* ================= STICKY NAVBAR ================= */}
       <header className={styles.navbar}>
         <div className={`${styles.container} ${styles.navInner}`}>
@@ -55,7 +55,7 @@ export default function LandingPage() {
               <span style={{ fontSize: 18, fontWeight: 800, color: '#1F1916', letterSpacing: '-0.02em' }}>
                 Komnottra
               </span>
-              <span style={{ fontSize: 11, fontFamily: 'Kantumruy Pro, sans-serif', color: '#7A222B', fontWeight: 700 }}>
+              <span className={styles.khmerFont} style={{ fontSize: 11, color: '#7A222B', fontWeight: 700 }}>
                 កំណត់ត្រា
               </span>
             </div>
@@ -84,7 +84,7 @@ export default function LandingPage() {
           <div className={styles.navRight}>
             <button
               onClick={() => setLang(isKm ? 'en' : 'km')}
-              className={styles.langToggle}
+              className={`${styles.langToggle} ${styles.khmerFont}`}
               title="Toggle Khmer / English"
             >
               {isKm ? 'English' : 'ខ្មែរ / EN'}
@@ -385,7 +385,7 @@ export default function LandingPage() {
                 <span className={styles.mockupBadge}>99.4% Confidence</span>
               </div>
               <div className={styles.mockupRow}>
-                <span className={styles.mockupLabel}>Vendor / អាជីវកម្ម</span>
+                <span className={styles.mockupLabel}>Vendor / <span className={styles.khmerFont}>អាជីវកម្ម</span></span>
                 <span className={styles.mockupValue}>Brown Coffee Co., Ltd</span>
               </div>
               <div className={styles.mockupRow}>
@@ -459,7 +459,7 @@ export default function LandingPage() {
                 </div>
                 <div style={{ background: '#FAF7F2', padding: 14, borderRadius: 10, textAlign: 'center' }}>
                   <div style={{ fontSize: 11, color: '#8C8075', fontWeight: 700 }}>KHR EQUIVALENT</div>
-                  <div style={{ fontSize: 22, fontWeight: 850, color: '#1F1916', marginTop: 4 }}>100,000 ៛</div>
+                  <div style={{ fontSize: 22, fontWeight: 850, color: '#1F1916', marginTop: 4 }}>100,000 <span className={styles.khmerFont}>៛</span></div>
                   <div style={{ fontSize: 11, color: '#8C8075', fontWeight: 600 }}>@ 4,000 KHR/USD</div>
                 </div>
               </div>
@@ -516,11 +516,11 @@ export default function LandingPage() {
                 <span className={styles.mockupBadge}>Passed · No Dupes</span>
               </div>
               <div className={styles.mockupRow}>
-                <span className={styles.mockupLabel}>Branch / សាខា</span>
+                <span className={styles.mockupLabel}>Branch / <span className={styles.khmerFont}>សាខា</span></span>
                 <span className={styles.mockupValue}>BKK1 Flagship Store</span>
               </div>
               <div className={styles.mockupRow}>
-                <span className={styles.mockupLabel}>Category / ប្រភេទ</span>
+                <span className={styles.mockupLabel}>Category / <span className={styles.khmerFont}>ប្រភេទ</span></span>
                 <span className={styles.mockupValue}>Meals & Entertainment</span>
               </div>
               <div className={styles.mockupRow}>
@@ -1174,7 +1174,7 @@ export default function LandingPage() {
                 <ReceiptIcon size={20} />
               </div>
               <span style={{ fontSize: 18, fontWeight: 800, color: '#FFFFFF' }}>
-                Komnottra · កំណត់ត្រា
+                Komnottra · <span className={styles.khmerFont}>កំណត់ត្រា</span>
               </span>
             </div>
             <p style={{ color: '#A89C8F', lineHeight: 1.6, maxWidth: 280, margin: 0, fontSize: 13 }}>
@@ -1220,7 +1220,7 @@ export default function LandingPage() {
         <div className={`${styles.container} ${styles.footerBottom}`}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
             <div>
-              © {new Date().getFullYear()} Komnottra (កំណត់ត្រា). All rights reserved.
+              © {new Date().getFullYear()} Komnottra (<span className={styles.khmerFont}>កំណត់ត្រា</span>). All rights reserved.
             </div>
             <div style={{ display: 'flex', gap: 20 }}>
               <a href="#security" style={{ color: '#8C8075', textDecoration: 'none' }}>Privacy</a>

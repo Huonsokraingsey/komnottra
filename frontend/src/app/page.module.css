@@ -97,7 +97,7 @@
 }
 
 .brandKhmer {
-  font-family: 'Kantumruy Pro', 'Kantumruy', 'Khmer OS Siemreap', sans-serif !important;
+  font-family: 'Kantumruy Pro', sans-serif !important;
   font-size: 13px;
   color: rgba(255, 255, 255, 0.88);
   font-weight: 600;
@@ -3102,7 +3102,7 @@
 }
 
 .authBrandKhmer {
-  font-family: 'Kantumruy Pro', 'Kantumruy', 'Khmer OS Siemreap', sans-serif;
+  font-family: 'Kantumruy Pro', sans-serif !important;
   font-size: 18px;
   font-weight: 700;
   color: #7A222B;
