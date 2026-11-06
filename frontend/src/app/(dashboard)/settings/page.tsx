@@ -1,0 +1,395 @@
+'use client';
+
+import React, { useState } from 'react';
+import {
+  Building2,
+  Tag,
+  FolderTree,
+  FileSpreadsheet,
+  Save,
+  Plus,
+  X,
+  CheckCircle2,
+} from 'lucide-react';
+import { useWorkspace } from '@/context/WorkspaceContext';
+import { CATEGORY_COLORS } from '@/types';
+import styles from '@/app/page.module.css';
+
+export default function SettingsPage() {
+  const {
+    currentUser,
+    workspaceSettings,
+    setWorkspaceSettings,
+    settingsNotice,
+    setSettingsNotice,
+    t,
+  } = useWorkspace();
+
+  const isOwner = currentUser?.role === 'OWNER';
+  const [newCategoryInput, setNewCategoryInput] = useState<string>('');
+  const [newDeptInput, setNewDeptInput] = useState<string>('');
+  const [isSavingSettings, setIsSavingSettings] = useState<boolean>(false);
+
+  const handleToggleBaseCurrency = async (curr: 'KHR' | 'USD') => {
+    if (!isOwner) {
+      alert('Only Company Owners can change the base reporting currency.');
+      return;
+    }
+    const updated = { ...workspaceSettings, baseCurrency: curr };
+    setWorkspaceSettings(updated);
+    try {
+      await fetch('/api/workspace', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ baseCurrency: curr }),
+      });
+      setSettingsNotice(`Master reporting currency set to ${curr}.`);
+    } catch (err) {
+      console.error('Failed to update base currency:', err);
+    }
+  };
+
+  const handleAddCategory = () => {
+    const trimmed = newCategoryInput.trim();
+    if (!trimmed) return;
+    if (workspaceSettings.expenseCodes.some((c) => c.toLowerCase() === trimmed.toLowerCase())) {
+      alert('Category already exists!');
+      return;
+    }
+    const updated = [...workspaceSettings.expenseCodes, trimmed];
+    setWorkspaceSettings({ ...workspaceSettings, expenseCodes: updated });
+    setNewCategoryInput('');
+  };
+
+  const handleRemoveCategory = (catToRemove: string) => {
+    if (workspaceSettings.expenseCodes.length <= 1) {
+      alert('At least one expense category must remain.');
+      return;
+    }
+    const updated = workspaceSettings.expenseCodes.filter((c) => c !== catToRemove);
+    setWorkspaceSettings({ ...workspaceSettings, expenseCodes: updated });
+  };
+
+  const handleAddDepartment = () => {
+    const trimmed = newDeptInput.trim();
+    if (!trimmed) return;
+    if (workspaceSettings.departments.some((d) => d.toLowerCase() === trimmed.toLowerCase())) {
+      alert('Department already exists!');
+      return;
+    }
+    const updated = [...workspaceSettings.departments, trimmed];
+    setWorkspaceSettings({ ...workspaceSettings, departments: updated });
+    setNewDeptInput('');
+  };
+
+  const handleRemoveDepartment = (deptToRemove: string) => {
+    if (workspaceSettings.departments.length <= 1) {
+      alert('At least one company department must remain.');
+      return;
+    }
+    const updated = workspaceSettings.departments.filter((d) => d !== deptToRemove);
+    setWorkspaceSettings({ ...workspaceSettings, departments: updated });
+  };
+
+  const handleSaveSettings = async () => {
+    if (!isOwner) {
+      alert('Only Workspace Owners can edit workspace policies.');
+      return;
+    }
+    setIsSavingSettings(true);
+    try {
+      const res = await fetch('/api/workspace', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(workspaceSettings),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setSettingsNotice('Workspace policies and settings successfully updated!');
+      } else {
+        alert(data.error || 'Failed to save settings');
+      }
+    } catch (err: any) {
+      alert('Error saving settings: ' + err.message);
+    } finally {
+      setIsSavingSettings(false);
+    }
+  };
+
+  return (
+    <div className={styles.settingsContainer}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div>
+          <div style={{ fontSize: '11px', fontWeight: 700, color: '#8C8075', letterSpacing: '0.08em', marginBottom: '4px' }}>
+            WORKSPACE &amp; POLICIES
+          </div>
+          <h2 style={{ fontFamily: 'var(--font-primary)', fontSize: '28px', fontWeight: 800, letterSpacing: '-0.02em', color: '#1F1916' }}>
+            {t.settings}
+          </h2>
+        </div>
+        {settingsNotice && (
+          <div style={{ background: '#E6F4EA', color: '#137333', padding: '8px 16px', borderRadius: '12px', fontWeight: 700, fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <CheckCircle2 size={16} /> {settingsNotice}
+          </div>
+        )}
+      </div>
+
+      {/* Card 1: Company Profile */}
+      <div className={styles.settingsCard}>
+        <div className={styles.settingsCardHeader}>
+          <div>
+            <div className={styles.settingsCardTitle} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Building2 size={18} /> Company &amp; Workspace Profile
+            </div>
+            <div className={styles.settingsCardDesc}>
+              Manage your company name and workspace preferences.
+            </div>
+          </div>
+        </div>
+
+        <div className={styles.settingsFormGrid}>
+          <div className={styles.settingsFormGroup}>
+            <label className={styles.settingsLabel}>Company / Organization Name</label>
+            <input
+              className={styles.warmInput}
+              value={workspaceSettings.name}
+              onChange={(e) => setWorkspaceSettings({ ...workspaceSettings, name: e.target.value })}
+              disabled={!isOwner}
+            />
+          </div>
+
+          <div className={styles.settingsFormGroup}>
+            <label className={styles.settingsLabel}>Primary Reporting Currency</label>
+            <div className={styles.segmentedToggle} style={{ width: '100%', height: '42px' }}>
+              <button
+                type="button"
+                className={`${styles.segmentBtn} ${workspaceSettings.baseCurrency === 'KHR' ? styles.segmentBtnActive : ''}`}
+                onClick={() => handleToggleBaseCurrency('KHR')}
+              >
+                <span className={styles.currBadgeIcon}>៛</span>
+                <span>KHR (៛ Riel)</span>
+              </button>
+              <button
+                type="button"
+                className={`${styles.segmentBtn} ${workspaceSettings.baseCurrency === 'USD' ? styles.segmentBtnActive : ''}`}
+                onClick={() => handleToggleBaseCurrency('USD')}
+              >
+                <span className={styles.currBadgeIcon}>$</span>
+                <span>USD ($ Dollar)</span>
+              </button>
+            </div>
+          </div>
+
+          <div className={styles.settingsFormGroup}>
+            <label className={styles.settingsLabel}>Exchange Rate (៛ KHR per $1 USD)</label>
+            <input
+              type="number"
+              className={styles.warmInput}
+              value={workspaceSettings.exchangeRate}
+              onChange={(e) => {
+                const val = parseFloat(e.target.value) || 0;
+                setWorkspaceSettings({ ...workspaceSettings, exchangeRate: val });
+              }}
+              disabled={!isOwner}
+            />
+            <span style={{ fontSize: '11px', color: '#8C8075' }}>
+              Rate used to convert amounts between Riel and USD (also editable directly in the top header).
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Card 2: Expense Categories */}
+      <div className={styles.settingsCard}>
+        <div className={styles.settingsCardHeader}>
+          <div>
+            <div className={styles.settingsCardTitle} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Tag size={18} /> Expense Categories &amp; AI Vision Classification
+            </div>
+            <div className={styles.settingsCardDesc}>
+              Define company expense categories. Our Gemini AI Vision prompt dynamically injects these categories to classify your receipts accurately during scanning.
+            </div>
+          </div>
+          {!isOwner && (
+            <span style={{ fontSize: '12px', background: '#F1E9DC', color: '#6A5E55', padding: '4px 10px', borderRadius: '8px', fontWeight: 600 }}>
+              Owner Managed
+            </span>
+          )}
+        </div>
+
+        <div className={styles.categoryChipsContainer}>
+          {workspaceSettings.expenseCodes.map((cat, idx) => {
+            const color = CATEGORY_COLORS[idx % CATEGORY_COLORS.length];
+            return (
+              <div key={cat} className={styles.categoryChip}>
+                <span className={styles.categoryChipDot} style={{ background: color }} />
+                <span>{cat}</span>
+                {isOwner && workspaceSettings.expenseCodes.length > 1 && (
+                  <button
+                    type="button"
+                    className={styles.categoryChipRemoveBtn}
+                    title={`Remove ${cat}`}
+                    onClick={() => handleRemoveCategory(cat)}
+                  >
+                    <X size={12} />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {isOwner ? (
+          <div className={styles.addCategoryRow}>
+            <input
+              type="text"
+              className={styles.warmInput}
+              placeholder="Add new category (e.g. Software, Equipment, Travel)..."
+              value={newCategoryInput}
+              onChange={(e) => setNewCategoryInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleAddCategory();
+                }
+              }}
+            />
+            <button
+              type="button"
+              className={styles.btnAddItemWarm}
+              onClick={handleAddCategory}
+            >
+              <Plus size={14} /> Add Category
+            </button>
+          </div>
+        ) : (
+          <div style={{ fontSize: '12px', color: '#8C8075', fontStyle: 'italic' }}>
+            Only the workspace owner can add or remove expense categories.
+          </div>
+        )}
+      </div>
+
+      {/* Card 3: Company Departments */}
+      <div className={styles.settingsCard}>
+        <div className={styles.settingsCardHeader}>
+          <div>
+            <div className={styles.settingsCardTitle} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <FolderTree size={18} /> Company Departments &amp; Cost Routing
+            </div>
+            <div className={styles.settingsCardDesc}>
+              Define business departments and teams. Gemini AI Vision will intelligently route scanned receipts to the most relevant department.
+            </div>
+          </div>
+          {!isOwner && (
+            <span style={{ fontSize: '12px', background: '#F1E9DC', color: '#6A5E55', padding: '4px 10px', borderRadius: '8px', fontWeight: 600 }}>
+              Owner Managed
+            </span>
+          )}
+        </div>
+
+        <div className={styles.categoryChipsContainer}>
+          {workspaceSettings.departments.map((dept) => (
+            <div key={dept} className={styles.categoryChip}>
+              <Building2 size={12} color="#7A222B" />
+              <span>{dept}</span>
+              {isOwner && workspaceSettings.departments.length > 1 && (
+                <button
+                  type="button"
+                  className={styles.categoryChipRemoveBtn}
+                  title={`Remove ${dept}`}
+                  onClick={() => handleRemoveDepartment(dept)}
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+
+        {isOwner ? (
+          <div className={styles.addCategoryRow}>
+            <input
+              type="text"
+              className={styles.warmInput}
+              placeholder="Add new department (e.g. Marketing, Legal, Logistics)..."
+              value={newDeptInput}
+              onChange={(e) => setNewDeptInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleAddDepartment();
+                }
+              }}
+            />
+            <button
+              type="button"
+              className={styles.btnAddItemWarm}
+              onClick={handleAddDepartment}
+            >
+              <Plus size={14} /> Add Department
+            </button>
+          </div>
+        ) : (
+          <div style={{ fontSize: '12px', color: '#8C8075', fontStyle: 'italic' }}>
+            Only the workspace owner can add or remove company departments.
+          </div>
+        )}
+      </div>
+
+      {/* Card 4: Column Customizer */}
+      <div className={styles.settingsCard}>
+        <div className={styles.settingsCardHeader}>
+          <div>
+            <div className={styles.settingsCardTitle} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <FileSpreadsheet size={18} /> Spreadsheet Template Column Builder
+            </div>
+            <div className={styles.settingsCardDesc}>
+              Toggle which columns are exported into the generated Cambodian business Excel (.xlsx) file.
+            </div>
+          </div>
+        </div>
+
+        <div className={styles.columnsGrid}>
+          {workspaceSettings.columns.map((col, idx) => (
+            <div key={col.id || idx} className={styles.columnToggleItem}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span style={{ fontSize: '11px', color: '#8C8075', width: '16px' }}>{idx + 1}</span>
+                <span style={{ color: '#1F1916' }}>{col.label}</span>
+              </div>
+              <input
+                type="checkbox"
+                checked={col.isVisible}
+                onChange={(e) => {
+                  const newCols = [...workspaceSettings.columns];
+                  newCols[idx] = { ...col, isVisible: e.target.checked };
+                  setWorkspaceSettings({ ...workspaceSettings, columns: newCols });
+                }}
+                disabled={!isOwner}
+                style={{ width: '18px', height: '18px', accentColor: '#7A222B', cursor: isOwner ? 'pointer' : 'not-allowed' }}
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {isOwner && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', paddingBottom: '32px' }}>
+          <button
+            type="button"
+            className={styles.btnApproveReport}
+            style={{ width: 'auto', padding: '12px 28px' }}
+            onClick={handleSaveSettings}
+            disabled={isSavingSettings}
+          >
+            {isSavingSettings ? 'Saving...' : (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                <Save size={14} /> Save Workspace Settings
+              </span>
+            )}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
