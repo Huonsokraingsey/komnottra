@@ -149,6 +149,18 @@ export default function DemoScanPage() {
 
   return (
     <div style={{ maxWidth: '800px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      {/* Header */}
+      <div>
+        <h1 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 6px 0', color: '#1F1916' }}>
+          {scannedResult ? 'Review Receipt Extraction' : 'Scan Receipt'}
+        </h1>
+        <p style={{ margin: 0, color: '#6B5E55', fontSize: '14px' }}>
+          {scannedResult
+            ? 'Verify the extracted details and save to your live demo ledger.'
+            : 'Upload a receipt image or capture a photo with your camera.'}
+        </p>
+      </div>
+
       {errorMessage && (
         <div style={{ background: '#FCE8E6', border: '1px solid #F7A8A3', color: '#C5221F', padding: '12px 16px', borderRadius: '10px', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '8px' }}>
           <AlertTriangle size={16} /> {errorMessage}
