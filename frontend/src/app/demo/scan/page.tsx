@@ -140,15 +140,14 @@ export default function DemoScanPage() {
       vat: scannedResult.vat,
       total: scannedResult.total,
       totalBaseEquiv: scannedResult.currency === 'KHR' ? scannedResult.total : scannedResult.total * exchangeRate,
-      status: 'APPROVED',
+      status: 'PENDING',
       claimant: { name: 'Demo Visitor', email: 'guest@komnottra.org' },
-      approvedBy: { name: 'Demo Executive', email: 'demo@komnottra.org' },
       imageUrl: scannedResult.imageUrl,
       type: transactionType,
     };
 
     addReceipt(newReceipt);
-    router.push('/demo/home');
+    router.push('/demo/approvals');
   };
 
   return (
@@ -160,7 +159,7 @@ export default function DemoScanPage() {
         </h1>
         <p style={{ margin: 0, color: '#6B5E55', fontSize: '14px' }}>
           {scannedResult
-            ? 'Verify the extracted details and save to your live demo ledger.'
+            ? 'Verify the extracted details and submit to the approvals queue.'
             : 'Upload a receipt image or capture a photo with your camera.'}
         </p>
       </div>
@@ -499,7 +498,7 @@ export default function DemoScanPage() {
                   transition: 'all 0.15s ease',
                 }}
               >
-                <CheckCircle2 size={16} /> Save {transactionType === 'INCOME' ? 'Income' : 'Expense'} to Live Demo Ledger →
+                <CheckCircle2 size={16} /> Submit {transactionType === 'INCOME' ? 'Income' : 'Expense'} for Approval →
               </button>
               <button
                 type="button"

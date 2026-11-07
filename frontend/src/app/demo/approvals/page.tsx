@@ -156,6 +156,18 @@ export default function DemoApprovalsPage() {
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <span style={{ fontSize: '15px', fontWeight: 800, color: '#1F1916' }}>{r.payee}</span>
+                      <span
+                        style={{
+                          fontSize: '10px',
+                          fontWeight: 800,
+                          padding: '2px 6px',
+                          borderRadius: '4px',
+                          background: r.type === 'INCOME' ? '#E6F4EA' : '#FCE8E6',
+                          color: r.type === 'INCOME' ? '#0F766E' : '#7A222B',
+                        }}
+                      >
+                        {r.type === 'INCOME' ? 'INCOME' : 'EXPENSE'}
+                      </span>
                       {r.vendorTin && (
                         <span style={{ fontSize: '10px', color: '#0D9488', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
                           <ShieldCheck size={12} /> TIN Verified
@@ -170,8 +182,8 @@ export default function DemoApprovalsPage() {
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
                   <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontSize: '16px', fontWeight: 800, color: '#7A222B' }}>
-                      {r.currency === 'USD' ? `$${r.total.toFixed(2)}` : `${r.total.toLocaleString()} ៛`}
+                    <div style={{ fontSize: '16px', fontWeight: 800, color: r.type === 'INCOME' ? '#0D9488' : '#7A222B' }}>
+                      {r.type === 'INCOME' ? '+' : '-'}{r.currency === 'USD' ? `$${r.total.toFixed(2)}` : `${r.total.toLocaleString()} ៛`}
                     </div>
                     <div style={{ fontSize: '11px', color: '#8C8075' }}>
                       {r.currency === 'USD'
