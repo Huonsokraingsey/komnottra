@@ -10,6 +10,7 @@ import {
   Clock,
   ArrowRight,
   Eye,
+  Camera,
 } from 'lucide-react';
 import { useDemo } from '@/context/DemoContext';
 
@@ -63,7 +64,50 @@ export default function DemoApprovalsPage() {
       </div>
 
       {/* Receipts List */}
-      {filteredReceipts.length === 0 ? (
+      {receipts.length === 0 ? (
+        <div style={{ background: '#FFFFFF', padding: '56px 24px', textAlign: 'center', borderRadius: '14px', border: '1px solid #EFE8DE' }}>
+          <div
+            style={{
+              width: '52px',
+              height: '52px',
+              borderRadius: '50%',
+              background: '#F8F5EE',
+              border: '1px solid #EFE8DE',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: '#7A222B',
+              margin: '0 auto 14px auto',
+            }}
+          >
+            <CheckSquare size={26} />
+          </div>
+          <div style={{ fontSize: '16px', fontWeight: 800, color: '#1F1916' }}>
+            Approval Queue Empty
+          </div>
+          <div style={{ fontSize: '13px', color: '#6B5E55', marginTop: '6px', maxWidth: '340px', margin: '6px auto 16px auto', lineHeight: 1.5 }}>
+            No receipts submitted yet. Scan a receipt to test the approval and rejection workflow.
+          </div>
+          <Link
+            href="/demo/scan"
+            style={{
+              background: '#7A222B',
+              color: '#FFFFFF',
+              padding: '9px 18px',
+              borderRadius: '8px',
+              fontSize: '13px',
+              fontWeight: 700,
+              textDecoration: 'none',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              boxShadow: '0 2px 8px rgba(122, 34, 43, 0.2)',
+            }}
+          >
+            <Camera size={15} /> Scan a Receipt
+          </Link>
+        </div>
+      ) : filteredReceipts.length === 0 ? (
         <div style={{ background: '#FFFFFF', padding: '48px 24px', textAlign: 'center', borderRadius: '14px', border: '1px solid #EFE8DE' }}>
           <CheckCircle size={40} color="#10B981" style={{ margin: '0 auto 12px auto' }} />
           <div style={{ fontSize: '16px', fontWeight: 800, color: '#1F1916' }}>

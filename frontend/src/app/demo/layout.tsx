@@ -170,14 +170,14 @@ function DemoShellContent({ children }: { children: React.ReactNode }) {
             type="button"
             className={styles.bannerResetBtn}
             onClick={() => {
-              if (confirm('Reset demo data back to the default sample receipts?')) {
+              if (confirm('Clear all demo receipts and reset the ledger?')) {
                 resetDemoData();
               }
             }}
           >
             <RotateCcw size={13} />
-            <span className={styles.bannerBtnTextFull}>Reset Demo Data</span>
-            <span className={styles.bannerBtnTextShort}>Reset</span>
+            <span className={styles.bannerBtnTextFull}>Clear Demo Data</span>
+            <span className={styles.bannerBtnTextShort}>Clear</span>
           </button>
           <Link href="/login" className={styles.bannerLoginBtn}>
             <LogIn size={13} />

@@ -151,89 +151,155 @@ export default function DemoHomePage() {
               </tr>
             </thead>
             <tbody>
-              {receipts.map((r, idx) => {
-                const isApproved = r.status === 'APPROVED';
-                return (
-                  <tr
-                    key={r.id || idx}
-                    onClick={() => setSelectedReceiptForModal(r)}
+              {receipts.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={7}
                     style={{
-                      borderBottom: '1px solid #EFE8DE',
-                      cursor: 'pointer',
-                      transition: 'background 0.15s ease',
-                      backgroundColor: idx % 2 === 0 ? '#FFFFFF' : '#FCFAF7',
+                      textAlign: 'center',
+                      padding: '56px 20px',
+                      color: '#8C8075',
+                      background: '#FFFFFF',
                     }}
                   >
-                    <td style={{ padding: '14px 16px', whiteSpace: 'nowrap', color: '#6B5E55' }}>{r.date}</td>
-                    <td style={{ padding: '14px 16px' }}>
-                      <div style={{ fontWeight: 700, color: '#1F1916' }}>{r.payee}</div>
-                      <div style={{ fontSize: '11px', color: '#8C8075' }}>#{r.receiptNo || '—'}</div>
-                    </td>
-                    <td style={{ padding: '14px 16px' }}>
-                      {r.vendorTin ? (
-                        <span style={{ fontSize: '11px', color: '#0D9488', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                          <ShieldCheck size={13} /> {r.vendorTin}
-                        </span>
-                      ) : (
-                        <span style={{ fontSize: '11px', color: '#8C8075' }}>Unregistered</span>
-                      )}
-                    </td>
-                    <td style={{ padding: '14px 16px' }}>
-                      <span
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: '12px',
+                        maxWidth: '360px',
+                        margin: '0 auto',
+                      }}
+                    >
+                      <div
                         style={{
-                          background: '#F4EFE6',
-                          color: '#6B5E55',
-                          fontSize: '11px',
-                          fontWeight: 700,
-                          padding: '3px 8px',
-                          borderRadius: '6px',
-                        }}
-                      >
-                        {r.expenseCode || 'General'}
-                      </span>
-                    </td>
-                    <td style={{ padding: '14px 16px' }}>
-                      <span
-                        style={{
-                          fontSize: '11px',
-                          fontWeight: 800,
-                          padding: '3px 8px',
-                          borderRadius: '6px',
-                          background: isApproved ? '#E6F4EA' : r.status === 'REJECTED' ? '#FCE8E6' : '#FEF3C7',
-                          color: isApproved ? '#137333' : r.status === 'REJECTED' ? '#C5221F' : '#B45309',
-                        }}
-                      >
-                        {r.status}
-                      </span>
-                    </td>
-                    <td style={{ padding: '14px 16px', textAlign: 'right', whiteSpace: 'nowrap' }}>
-                      <div style={{ fontWeight: 800, color: '#1F1916' }}>
-                        {r.currency === 'USD' ? `$${r.total.toFixed(2)}` : `${r.total.toLocaleString()} ៛`}
-                      </div>
-                      <div style={{ fontSize: '10px', color: '#8C8075' }}>
-                        {r.currency === 'USD'
-                          ? `≈ ${(r.total * exchangeRate).toLocaleString()} ៛`
-                          : `≈ $${(r.total / exchangeRate).toFixed(2)}`}
-                      </div>
-                    </td>
-                    <td style={{ padding: '14px 16px', textAlign: 'center' }}>
-                      <button
-                        type="button"
-                        style={{
-                          background: 'none',
-                          border: 'none',
+                          width: '52px',
+                          height: '52px',
+                          borderRadius: '50%',
+                          background: '#F8F5EE',
+                          border: '1px solid #EFE8DE',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
                           color: '#7A222B',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          fontSize: '12px',
                         }}
                       >
-                        Inspect →
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
+                        <Receipt size={24} />
+                      </div>
+                      <div style={{ fontSize: '16px', fontWeight: 800, color: '#1F1916' }}>
+                        No Transactions Yet
+                      </div>
+                      <div style={{ fontSize: '13px', color: '#6B5E55', lineHeight: 1.5 }}>
+                        Your ledger is clean. Scan or upload a receipt to begin tracking your expenses.
+                      </div>
+                      <Link
+                        href="/demo/scan"
+                        style={{
+                          marginTop: '6px',
+                          background: '#7A222B',
+                          color: '#FFFFFF',
+                          padding: '9px 18px',
+                          borderRadius: '8px',
+                          fontSize: '13px',
+                          fontWeight: 700,
+                          textDecoration: 'none',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          boxShadow: '0 2px 8px rgba(122, 34, 43, 0.2)',
+                        }}
+                      >
+                        <Camera size={15} /> Scan Receipt
+                      </Link>
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+                receipts.map((r, idx) => {
+                  const isApproved = r.status === 'APPROVED';
+                  return (
+                    <tr
+                      key={r.id || idx}
+                      onClick={() => setSelectedReceiptForModal(r)}
+                      style={{
+                        borderBottom: '1px solid #EFE8DE',
+                        cursor: 'pointer',
+                        transition: 'background 0.15s ease',
+                        backgroundColor: idx % 2 === 0 ? '#FFFFFF' : '#FCFAF7',
+                      }}
+                    >
+                      <td style={{ padding: '14px 16px', whiteSpace: 'nowrap', color: '#6B5E55' }}>{r.date}</td>
+                      <td style={{ padding: '14px 16px' }}>
+                        <div style={{ fontWeight: 700, color: '#1F1916' }}>{r.payee}</div>
+                        <div style={{ fontSize: '11px', color: '#8C8075' }}>#{r.receiptNo || '—'}</div>
+                      </td>
+                      <td style={{ padding: '14px 16px' }}>
+                        {r.vendorTin ? (
+                          <span style={{ fontSize: '11px', color: '#0D9488', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                            <ShieldCheck size={13} /> {r.vendorTin}
+                          </span>
+                        ) : (
+                          <span style={{ fontSize: '11px', color: '#8C8075' }}>Unregistered</span>
+                        )}
+                      </td>
+                      <td style={{ padding: '14px 16px' }}>
+                        <span
+                          style={{
+                            background: '#F4EFE6',
+                            color: '#6B5E55',
+                            fontSize: '11px',
+                            fontWeight: 700,
+                            padding: '3px 8px',
+                            borderRadius: '6px',
+                          }}
+                        >
+                          {r.expenseCode || 'General'}
+                        </span>
+                      </td>
+                      <td style={{ padding: '14px 16px' }}>
+                        <span
+                          style={{
+                            fontSize: '11px',
+                            fontWeight: 800,
+                            padding: '3px 8px',
+                            borderRadius: '6px',
+                            background: isApproved ? '#E6F4EA' : r.status === 'REJECTED' ? '#FCE8E6' : '#FEF3C7',
+                            color: isApproved ? '#137333' : r.status === 'REJECTED' ? '#C5221F' : '#B45309',
+                          }}
+                        >
+                          {r.status}
+                        </span>
+                      </td>
+                      <td style={{ padding: '14px 16px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        <div style={{ fontWeight: 800, color: '#1F1916' }}>
+                          {r.currency === 'USD' ? `$${r.total.toFixed(2)}` : `${r.total.toLocaleString()} ៛`}
+                        </div>
+                        <div style={{ fontSize: '10px', color: '#8C8075' }}>
+                          {r.currency === 'USD'
+                            ? `≈ ${(r.total * exchangeRate).toLocaleString()} ៛`
+                            : `≈ $${(r.total / exchangeRate).toFixed(2)}`}
+                        </div>
+                      </td>
+                      <td style={{ padding: '14px 16px', textAlign: 'center' }}>
+                        <button
+                          type="button"
+                          style={{
+                            background: 'none',
+                            border: 'none',
+                            color: '#7A222B',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            fontSize: '12px',
+                          }}
+                        >
+                          Inspect →
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>

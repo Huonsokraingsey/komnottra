@@ -3,110 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { ReceiptData } from '@/types';
 
-export const INITIAL_DEMO_RECEIPTS: ReceiptData[] = [
-  {
-    id: 'demo-receipt-1',
-    no: 1,
-    date: new Date(Date.now() - 3600000 * 4).toISOString().split('T')[0],
-    receiptNo: 'MC-2026-0891',
-    payee: 'Moody Cafe (មូឌី កាហ្វេ)',
-    vendorTin: 'K008-902104561',
-    description: '2x Iced Americano, 1x Almond Croissant (Client Meeting)',
-    department: 'Sales',
-    project: 'SME Acquisition',
-    expenseCode: 'Meals',
-    paymentMethod: 'KHQR (Bakong)',
-    currency: 'KHR',
-    rate: 4100,
-    amountExclVat: 21091,
-    vat: 2109,
-    total: 23200,
-    totalBaseEquiv: 23200,
-    status: 'PENDING',
-    claimant: { name: 'Dara Sok', email: 'dara@komnottra.org' },
-    imageUrl: '/uploads/sample_moody_cafe.jpg',
-    rawExtractedJson: JSON.stringify({
-      merchant_name: 'Moody Cafe',
-      tax_id: 'K008-902104561',
-      total_amount: 23200,
-      currency: 'KHR',
-      confidence: 0.98,
-      items: [
-        { name: 'Iced Americano', qty: 2, price: 16000 },
-        { name: 'Almond Croissant', qty: 1, price: 7200 },
-      ],
-    }),
-  },
-  {
-    id: 'demo-receipt-2',
-    no: 2,
-    date: new Date(Date.now() - 86400000).toISOString().split('T')[0],
-    receiptNo: 'TE-48192',
-    payee: 'TotalEnergies Toul Kork',
-    vendorTin: 'K002-108293812',
-    description: 'Fuel for field visit (Super 95 Premium)',
-    department: 'Operations',
-    project: 'Logistics',
-    expenseCode: 'Transport',
-    paymentMethod: 'Cash (KHR)',
-    currency: 'KHR',
-    rate: 4100,
-    amountExclVat: 109091,
-    vat: 10909,
-    total: 120000,
-    totalBaseEquiv: 120000,
-    status: 'APPROVED',
-    claimant: { name: 'Kim Chann', email: 'kim@komnottra.org' },
-    approvedBy: { name: 'Demo Executive', email: 'demo@komnottra.org' },
-    imageUrl: '/uploads/sample_phsar_thmey.svg',
-  },
-  {
-    id: 'demo-receipt-3',
-    no: 3,
-    date: new Date(Date.now() - 86400000 * 2).toISOString().split('T')[0],
-    receiptNo: 'LKY-99214',
-    payee: 'Lucky Supermarket Sihanouk',
-    vendorTin: 'K001-884920194',
-    description: 'Office tea, coffee beans, and printer paper',
-    department: 'Administration',
-    project: 'Office HQ',
-    expenseCode: 'Office supplies',
-    paymentMethod: 'Visa / ABA',
-    currency: 'USD',
-    rate: 4100,
-    amountExclVat: 13.18,
-    vat: 1.32,
-    total: 14.50,
-    totalBaseEquiv: 59450,
-    status: 'APPROVED',
-    claimant: { name: 'Sophea Pich', email: 'sophea@komnottra.org' },
-    approvedBy: { name: 'Demo Executive', email: 'demo@komnottra.org' },
-    imageUrl: '/uploads/sample_lucky.svg',
-  },
-  {
-    id: 'demo-receipt-4',
-    no: 4,
-    date: new Date(Date.now() - 86400000 * 4).toISOString().split('T')[0],
-    receiptNo: 'SMT-004921',
-    payee: 'Smart Axiata (Fibre Internet)',
-    vendorTin: 'K003-918274621',
-    description: 'Monthly office high-speed internet subscription',
-    department: 'Engineering',
-    project: 'Infrastructure',
-    expenseCode: 'Utilities',
-    paymentMethod: 'Bank Transfer (Bakong)',
-    currency: 'USD',
-    rate: 4100,
-    amountExclVat: 59.09,
-    vat: 5.91,
-    total: 65.00,
-    totalBaseEquiv: 266500,
-    status: 'APPROVED',
-    claimant: { name: 'Dara Sok', email: 'dara@komnottra.org' },
-    approvedBy: { name: 'Demo Executive', email: 'demo@komnottra.org' },
-    imageUrl: '/uploads/sample_edc.svg',
-  },
-];
+export const INITIAL_DEMO_RECEIPTS: ReceiptData[] = [];
 
 export interface ExtractionSettings {
   extractMerchant: boolean;
@@ -174,7 +71,7 @@ interface DemoContextType {
 
 const DemoContext = createContext<DemoContextType | undefined>(undefined);
 
-const LOCAL_STORAGE_KEY = 'komnottra_demo_receipts_v1';
+const LOCAL_STORAGE_KEY = 'komnottra_demo_receipts_v2';
 const LOCAL_STORAGE_CURR_KEY = 'komnottra_demo_currency_v1';
 const LOCAL_STORAGE_RATE_KEY = 'komnottra_demo_rate_v1';
 const LOCAL_STORAGE_SETTINGS_KEY = 'komnottra_demo_extraction_settings_v1';
@@ -182,7 +79,7 @@ const LOCAL_STORAGE_CATS_KEY = 'komnottra_demo_categories_v1';
 const LOCAL_STORAGE_DEPTS_KEY = 'komnottra_demo_departments_v1';
 
 export function DemoProvider({ children }: { children: ReactNode }) {
-  const [receipts, setReceipts] = useState<ReceiptData[]>(INITIAL_DEMO_RECEIPTS);
+  const [receipts, setReceipts] = useState<ReceiptData[]>([]);
   const [baseCurrency, setBaseCurrencyState] = useState<'KHR' | 'USD'>('KHR');
   const [exchangeRate, setExchangeRateState] = useState<number>(4100);
   const [extractionSettings, setExtractionSettingsState] = useState<ExtractionSettings>(DEFAULT_EXTRACTION_SETTINGS);
@@ -194,14 +91,18 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   // Load from localStorage on client mount
   useEffect(() => {
     try {
+      // Purge legacy hardcoded demo key if present
+      localStorage.removeItem('komnottra_demo_receipts_v1');
+
       const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
       if (stored) {
         const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed) && parsed.length > 0) {
+        if (Array.isArray(parsed)) {
           setReceipts(parsed);
         }
       } else {
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(INITIAL_DEMO_RECEIPTS));
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify([]));
+        setReceipts([]);
       }
 
       const storedCurr = localStorage.getItem(LOCAL_STORAGE_CURR_KEY);
@@ -350,11 +251,12 @@ export function DemoProvider({ children }: { children: ReactNode }) {
 
   const resetDemoData = () => {
     try {
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(INITIAL_DEMO_RECEIPTS));
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify([]));
+      localStorage.removeItem('komnottra_demo_receipts_v1');
       localStorage.setItem(LOCAL_STORAGE_SETTINGS_KEY, JSON.stringify(DEFAULT_EXTRACTION_SETTINGS));
       localStorage.setItem(LOCAL_STORAGE_CATS_KEY, JSON.stringify(DEFAULT_DEMO_CATEGORIES));
       localStorage.setItem(LOCAL_STORAGE_DEPTS_KEY, JSON.stringify(DEFAULT_DEMO_DEPARTMENTS));
-      setReceipts(INITIAL_DEMO_RECEIPTS);
+      setReceipts([]);
       setExtractionSettingsState(DEFAULT_EXTRACTION_SETTINGS);
       setCategoriesState(DEFAULT_DEMO_CATEGORIES);
       setDepartmentsState(DEFAULT_DEMO_DEPARTMENTS);

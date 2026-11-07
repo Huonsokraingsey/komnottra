@@ -185,28 +185,34 @@ export default function DemoReportsPage() {
             <PieChart size={18} color="#7A222B" />
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            {categoryTotals.map((cat) => (
-              <div key={cat.name}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '6px' }}>
-                  <span style={{ fontWeight: 600, color: '#1F1916' }}>{cat.name}</span>
-                  <span style={{ fontWeight: 700, color: '#7A222B' }}>
-                    {isUsd ? `$${cat.total.toFixed(2)}` : `${Math.round(cat.total).toLocaleString()} ៛`} ({cat.pct}%)
-                  </span>
+          {approved.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '28px 12px', color: '#8C8075', fontSize: '13px', lineHeight: 1.5 }}>
+              No approved receipts yet. Scanned and approved receipts will automatically appear in this category breakdown.
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              {categoryTotals.map((cat) => (
+                <div key={cat.name}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', marginBottom: '6px' }}>
+                    <span style={{ fontWeight: 600, color: '#1F1916' }}>{cat.name}</span>
+                    <span style={{ fontWeight: 700, color: '#7A222B' }}>
+                      {isUsd ? `$${cat.total.toFixed(2)}` : `${Math.round(cat.total).toLocaleString()} ៛`} ({cat.pct}%)
+                    </span>
+                  </div>
+                  <div style={{ width: '100%', height: '8px', background: '#F4EFE6', borderRadius: '4px', overflow: 'hidden' }}>
+                    <div
+                      style={{
+                        width: `${cat.pct}%`,
+                        height: '100%',
+                        background: cat.name === 'Meals' ? '#7A222B' : cat.name === 'Transport' ? '#E8BA5A' : '#0D9488',
+                        borderRadius: '4px',
+                      }}
+                    />
+                  </div>
                 </div>
-                <div style={{ width: '100%', height: '8px', background: '#F4EFE6', borderRadius: '4px', overflow: 'hidden' }}>
-                  <div
-                    style={{
-                      width: `${cat.pct}%`,
-                      height: '100%',
-                      background: cat.name === 'Meals' ? '#7A222B' : cat.name === 'Transport' ? '#E8BA5A' : '#0D9488',
-                      borderRadius: '4px',
-                    }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* GDT Tax Compliance Summary */}
