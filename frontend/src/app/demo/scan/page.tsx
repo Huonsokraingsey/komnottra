@@ -67,21 +67,21 @@ export default function DemoScanPage() {
         throw new Error(data.error || 'Failed to scan receipt image');
       }
 
-      const ext = data.data || {};
+      const ext = data.extracted || data.data || {};
 
       setScannedResult({
-        payee: ext.merchant_name || 'Scanned Merchant',
-        receiptNo: ext.invoice_number || `REC-${Math.floor(1000 + Math.random() * 9000)}`,
+        payee: ext.vendor || ext.merchant_name || 'Scanned Merchant',
+        receiptNo: ext.receiptNo || ext.invoice_number || `REC-${Math.floor(1000 + Math.random() * 9000)}`,
         date: ext.date || new Date().toISOString().split('T')[0],
-        total: ext.total_amount || 0,
+        total: Number(ext.total || ext.total_amount || 0),
         currency: ext.currency === 'USD' ? 'USD' : 'KHR',
-        vat: ext.vat_amount || 0,
-        vendorTin: ext.tax_id || '',
-        category: 'General',
-        department: 'Administration',
-        items: ext.items || [],
-        confidence: ext.confidence || 0.95,
-        imageUrl: data.imageUrl || URL.createObjectURL(file),
+        vat: Number(ext.vat || ext.vat_amount || 0),
+        vendorTin: (ext.vendorTin && ext.vendorTin !== '—') ? ext.vendorTin : (ext.tax_id || ''),
+        category: ext.category || 'General',
+        department: ext.department || 'Administration',
+        items: ext.items || (ext.note ? [{ name: ext.note, qty: 1, price: Number(ext.total || ext.total_amount || 0) }] : []),
+        confidence: ext.confidence ? (ext.confidence > 1 ? ext.confidence / 100 : ext.confidence) : 0.95,
+        imageUrl: ext.imageUrl || data.imageUrl || URL.createObjectURL(file),
       });
     } catch (err: any) {
       console.error('File scan error:', err);
