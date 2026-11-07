@@ -175,10 +175,14 @@ function DemoShellContent({ children }: { children: React.ReactNode }) {
               }
             }}
           >
-            <RotateCcw size={13} /> Reset Demo Data
+            <RotateCcw size={13} />
+            <span className={styles.bannerBtnTextFull}>Reset Demo Data</span>
+            <span className={styles.bannerBtnTextShort}>Reset</span>
           </button>
           <Link href="/login" className={styles.bannerLoginBtn}>
-            <LogIn size={13} /> Sign In to Real App
+            <LogIn size={13} />
+            <span className={styles.bannerBtnTextFull}>Sign In to Real App</span>
+            <span className={styles.bannerBtnTextShort}>Sign In</span>
           </Link>
         </div>
       </div>
@@ -245,35 +249,44 @@ function DemoShellContent({ children }: { children: React.ReactNode }) {
           href="/demo/home"
           className={`${styles.mobileTabItem} ${pathname === '/demo/home' || pathname === '/demo' ? styles.mobileTabItemActive : ''}`}
         >
-          <Home size={18} />
+          <Home size={19} />
           <span>Home</span>
         </Link>
-        <Link
-          href="/demo/scan"
-          className={`${styles.mobileTabItem} ${pathname === '/demo/scan' ? styles.mobileTabItemActive : ''}`}
-        >
-          <Camera size={18} />
-          <span>Scan</span>
-        </Link>
+
         <Link
           href="/demo/approvals"
           className={`${styles.mobileTabItem} ${pathname === '/demo/approvals' ? styles.mobileTabItemActive : ''}`}
         >
-          <CheckSquare size={18} />
-          <span>Approvals ({pendingCount})</span>
+          <div className={styles.tabIconWrapper}>
+            <CheckSquare size={19} />
+            {pendingCount > 0 && <span className={styles.mobileBadge}>{pendingCount}</span>}
+          </div>
+          <span>Approvals</span>
         </Link>
+
+        <Link
+          href="/demo/scan"
+          className={`${styles.mobileTabCenter} ${pathname === '/demo/scan' ? styles.mobileTabCenterActive : ''}`}
+        >
+          <div className={styles.mobileTabCenterIcon}>
+            <Camera size={22} />
+          </div>
+          <span>Scan</span>
+        </Link>
+
         <Link
           href="/demo/reports"
           className={`${styles.mobileTabItem} ${pathname === '/demo/reports' ? styles.mobileTabItemActive : ''}`}
         >
-          <FileSpreadsheet size={18} />
+          <FileSpreadsheet size={19} />
           <span>Reports</span>
         </Link>
+
         <Link
           href="/demo/settings"
           className={`${styles.mobileTabItem} ${pathname === '/demo/settings' ? styles.mobileTabItemActive : ''}`}
         >
-          <Settings size={18} />
+          <Settings size={19} />
           <span>Settings</span>
         </Link>
       </nav>

@@ -10,11 +10,11 @@ import {
   CheckCircle2,
   AlertCircle,
   ShieldCheck,
-  FileSpreadsheet,
   Receipt,
   Sparkles,
 } from 'lucide-react';
 import { useDemo } from '@/context/DemoContext';
+import styles from '../demo.module.css';
 
 export default function DemoHomePage() {
   const {
@@ -40,94 +40,41 @@ export default function DemoHomePage() {
     : `≈ $${totalSpendUsd.toFixed(2)}`;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+    <div className={styles.homeContainer}>
       {/* Header Controls: Currency Toggle & Exchange Rate */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '14px',
-          background: '#FFFFFF',
-          padding: '16px 20px',
-          borderRadius: '14px',
-          border: '1px solid #EFE8DE',
-        }}
-      >
-        <div>
-          <div style={{ fontSize: '16px', fontWeight: 800, color: '#1F1916' }}>
-            Exchange rate
-          </div>
+      <div className={styles.exchangeRateCard}>
+        <div className={styles.exchangeRateTitle}>
+          Exchange rate
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+        <div className={styles.exchangeRateControls}>
           {/* Currency Toggle */}
-          <div
-            style={{
-              background: '#F4EFE6',
-              padding: '3px',
-              borderRadius: '24px',
-              display: 'flex',
-              alignItems: 'center',
-            }}
-          >
+          <div className={styles.currencyToggle}>
             <button
               type="button"
               onClick={() => setBaseCurrency('KHR')}
-              style={{
-                border: 'none',
-                background: baseCurrency === 'KHR' ? '#7A222B' : 'transparent',
-                color: baseCurrency === 'KHR' ? '#FFFFFF' : '#6B5E55',
-                padding: '6px 14px',
-                borderRadius: '20px',
-                fontSize: '12px',
-                fontWeight: 700,
-                cursor: 'pointer',
-                transition: 'all 0.15s ease',
-              }}
+              className={`${styles.currencyToggleBtn} ${baseCurrency === 'KHR' ? styles.currencyToggleBtnActive : ''}`}
             >
               ៛ Khmer Riel
             </button>
             <button
               type="button"
               onClick={() => setBaseCurrency('USD')}
-              style={{
-                border: 'none',
-                background: baseCurrency === 'USD' ? '#7A222B' : 'transparent',
-                color: baseCurrency === 'USD' ? '#FFFFFF' : '#6B5E55',
-                padding: '6px 14px',
-                borderRadius: '20px',
-                fontSize: '12px',
-                fontWeight: 700,
-                cursor: 'pointer',
-                transition: 'all 0.15s ease',
-              }}
+              className={`${styles.currencyToggleBtn} ${baseCurrency === 'USD' ? styles.currencyToggleBtnActive : ''}`}
             >
               $ US Dollar
             </button>
           </div>
 
           {/* Live Rate Box */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              background: '#F8F5EE',
-              border: '1px solid #EFE8DE',
-              padding: '6px 12px',
-              borderRadius: '8px',
-              fontSize: '12px',
-            }}
-          >
+          <div className={styles.liveRateBox}>
             <span style={{ color: '#8C8075', fontWeight: 600 }}>1$ =</span>
             <input
               type="number"
               value={exchangeRate}
               onChange={(e) => setExchangeRate(Number(e.target.value) || 4100)}
               style={{
-                width: '60px',
+                width: '56px',
                 border: 'none',
                 background: 'transparent',
                 fontWeight: 800,
@@ -142,8 +89,8 @@ export default function DemoHomePage() {
       </div>
 
       {/* KPI Cards Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
-        <div style={{ background: '#FFFFFF', padding: '18px', borderRadius: '12px', border: '1px solid #EFE8DE' }}>
+      <div className={styles.kpiGrid}>
+        <div className={styles.kpiCardHero}>
           <div style={{ display: 'flex', justifyContent: 'space-between', color: '#8C8075', marginBottom: '8px' }}>
             <span style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase' }}>Total Expenses</span>
             <TrendingUp size={16} color="#7A222B" />
@@ -152,7 +99,7 @@ export default function DemoHomePage() {
           <div style={{ fontSize: '12px', color: '#8C8075', marginTop: '4px' }}>{subTotal}</div>
         </div>
 
-        <div style={{ background: '#FFFFFF', padding: '18px', borderRadius: '12px', border: '1px solid #EFE8DE' }}>
+        <div className={styles.kpiCard}>
           <div style={{ display: 'flex', justifyContent: 'space-between', color: '#8C8075', marginBottom: '8px' }}>
             <span style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase' }}>Approved Receipts</span>
             <CheckCircle2 size={16} color="#10B981" />
@@ -161,7 +108,7 @@ export default function DemoHomePage() {
           <div style={{ fontSize: '12px', color: '#10B981', fontWeight: 600, marginTop: '4px' }}>Verified & Booked</div>
         </div>
 
-        <div style={{ background: '#FFFFFF', padding: '18px', borderRadius: '12px', border: '1px solid #EFE8DE' }}>
+        <div className={styles.kpiCard}>
           <div style={{ display: 'flex', justifyContent: 'space-between', color: '#8C8075', marginBottom: '8px' }}>
             <span style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase' }}>Pending Approvals</span>
             <AlertCircle size={16} color="#F59E0B" />
@@ -182,26 +129,12 @@ export default function DemoHomePage() {
         <div style={{ padding: '18px 20px', borderBottom: '1px solid #EFE8DE', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
           <div>
             <h2 style={{ fontSize: '16px', fontWeight: 800, margin: 0, color: '#1F1916' }}>
-              Demo Ledger Transactions
+              Transactions
             </h2>
-            <div style={{ fontSize: '12px', color: '#8C8075' }}>
+            <div style={{ fontSize: '12px', color: '#8C8075', marginTop: '2px' }}>
               Tap any receipt to inspect the line items, VAT, and AI confidence score
             </div>
           </div>
-          <Link
-            href="/demo/reports"
-            style={{
-              fontSize: '12px',
-              fontWeight: 700,
-              color: '#7A222B',
-              textDecoration: 'none',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '5px',
-            }}
-          >
-            <FileSpreadsheet size={14} /> Export to Excel (.xlsx) →
-          </Link>
         </div>
 
         <div style={{ overflowX: 'auto' }}>
