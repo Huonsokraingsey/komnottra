@@ -41,53 +41,7 @@ export default function DemoHomePage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      {/* Pitch Deck Notice Bar */}
-      <div
-        style={{
-          background: 'linear-gradient(135deg, #FFF8E6 0%, #FEF3C7 100%)',
-          border: '1px solid #FCD34D',
-          borderRadius: '12px',
-          padding: '14px 18px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '12px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{ background: '#F59E0B', color: '#FFFFFF', padding: '6px', borderRadius: '8px', display: 'flex' }}>
-            <Sparkles size={18} />
-          </div>
-          <div>
-            <div style={{ fontSize: '14px', fontWeight: 800, color: '#92400E' }}>
-              Welcome to the Komnottra Live Interactive Sandbox!
-            </div>
-            <div style={{ fontSize: '12px', color: '#B45309' }}>
-              All interactions run locally on your device. Test scanning a receipt or exporting an Excel ledger right now.
-            </div>
-          </div>
-        </div>
-        <Link
-          href="/demo/scan"
-          style={{
-            background: '#7A222B',
-            color: '#FFFFFF',
-            padding: '8px 16px',
-            borderRadius: '8px',
-            fontSize: '12px',
-            fontWeight: 700,
-            textDecoration: 'none',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-          }}
-        >
-          <Camera size={14} /> Scan a Test Receipt →
-        </Link>
-      </div>
-
-      {/* Header Controls: Currency Toggle & NBC Rate */}
+      {/* Header Controls: Currency Toggle & Exchange Rate */}
       <div
         style={{
           display: 'flex',
@@ -102,11 +56,8 @@ export default function DemoHomePage() {
         }}
       >
         <div>
-          <div style={{ fontSize: '11px', color: '#8C8075', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            Dual-Currency Bookkeeping
-          </div>
           <div style={{ fontSize: '16px', fontWeight: 800, color: '#1F1916' }}>
-            Master Ledger ({baseCurrency})
+            Exchange rate
           </div>
         </div>
 
@@ -157,7 +108,7 @@ export default function DemoHomePage() {
             </button>
           </div>
 
-          {/* NBC Live Rate Box */}
+          {/* Live Rate Box */}
           <div
             style={{
               display: 'flex',
@@ -185,7 +136,7 @@ export default function DemoHomePage() {
                 outline: 'none',
               }}
             />
-            <span style={{ color: '#8C8075', fontWeight: 700 }}>៛ (NBC)</span>
+            <span style={{ color: '#8C8075', fontWeight: 700 }}>៛</span>
           </div>
         </div>
       </div>
