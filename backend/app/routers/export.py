@@ -49,3 +49,24 @@ def export_excel(
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers=headers,
     )
+
+
+@router.post("")
+def export_demo_excel(payload: list[dict]):
+    """
+    Generates and streams a professional Excel ledger directly from client JSON items.
+    Used for the live presentation sandbox and instant demo downloads without login.
+    """
+    approver_name = "Demo Executive Approver"
+    excel_stream = generate_expense_ledger_excel(payload, approver_default=approver_name)
+
+    headers = {
+        "Content-Disposition": 'attachment; filename="Komnottra_Demo_Expense_Ledger_2026.xlsx"',
+        "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    }
+
+    return StreamingResponse(
+        excel_stream,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers=headers,
+    )

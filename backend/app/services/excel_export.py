@@ -75,28 +75,67 @@ def generate_expense_ledger_excel(receipts: List[Receipt], approver_default: str
         ws.row_dimensions[current_row].height = 22
         is_even = (idx % 2 == 0)
 
-        claimant_name = r.claimant.name if r.claimant and r.claimant.name else "—"
-        approved_by_name = r.approved_by.name if r.approved_by and r.approved_by.name else (approver_default if r.status == "APPROVED" else "—")
+        if isinstance(r, dict):
+            claimant_val = r.get("claimant")
+            claimant_name = claimant_val.get("name", "—") if isinstance(claimant_val, dict) else (claimant_val or "—")
+            approved_by_val = r.get("approvedBy") or r.get("approved_by")
+            approved_by_name = approved_by_val.get("name", "—") if isinstance(approved_by_val, dict) else (approver_default if r.get("status") == "APPROVED" else "—")
+            
+            date_val = str(r.get("date") or "—")
+            receipt_no_val = str(r.get("receiptNo") or r.get("receipt_no") or "—")
+            payee_val = str(r.get("payee") or "—")
+            vendor_tin_val = str(r.get("vendorTin") or r.get("vendor_tin") or "—")
+            description_val = str(r.get("description") or "—")
+            department_val = str(r.get("department") or "—")
+            project_val = str(r.get("project") or "—")
+            expense_code_val = str(r.get("expenseCode") or r.get("expense_code") or "—")
+            payment_method_val = str(r.get("paymentMethod") or r.get("payment_method") or "—")
+            currency_val = str(r.get("currency") or "KHR")
+            rate_val = float(r.get("rate") or 4100)
+            amount_excl_vat_val = float(r.get("amountExclVat") or r.get("amount_excl_vat") or 0)
+            vat_val = float(r.get("vat") or 0)
+            total_val = float(r.get("total") or 0)
+            total_base_equiv_val = float(r.get("totalBaseEquiv") or r.get("total_base_equiv") or (total_val if currency_val == "KHR" else total_val * rate_val))
+            status_val = str(r.get("status") or "APPROVED")
+        else:
+            claimant_name = r.claimant.name if r.claimant and r.claimant.name else "—"
+            approved_by_name = r.approved_by.name if r.approved_by and r.approved_by.name else (approver_default if r.status == "APPROVED" else "—")
+            date_val = r.date or "—"
+            receipt_no_val = r.receipt_no or "—"
+            payee_val = r.payee or "—"
+            vendor_tin_val = r.vendor_tin or "—"
+            description_val = r.description or "—"
+            department_val = r.department or "—"
+            project_val = r.project or "—"
+            expense_code_val = r.expense_code or "—"
+            payment_method_val = r.payment_method or "—"
+            currency_val = r.currency
+            rate_val = r.rate
+            amount_excl_vat_val = r.amount_excl_vat
+            vat_val = r.vat
+            total_val = r.total
+            total_base_equiv_val = r.total_base_equiv
+            status_val = r.status
 
         row_values = [
             idx + 1,
-            sanitize_excel_cell(r.date or "—"),
-            sanitize_excel_cell(r.receipt_no or "—"),
-            sanitize_excel_cell(r.payee or "—"),
-            sanitize_excel_cell(r.vendor_tin or "—"),
-            sanitize_excel_cell(r.description or "—"),
+            sanitize_excel_cell(date_val),
+            sanitize_excel_cell(receipt_no_val),
+            sanitize_excel_cell(payee_val),
+            sanitize_excel_cell(vendor_tin_val),
+            sanitize_excel_cell(description_val),
             sanitize_excel_cell(claimant_name),
-            sanitize_excel_cell(r.department or "—"),
-            sanitize_excel_cell(r.project or "—"),
-            sanitize_excel_cell(r.expense_code or "—"),
-            sanitize_excel_cell(r.payment_method or "—"),
-            r.currency,
-            r.rate,
-            r.amount_excl_vat,
-            r.vat,
-            r.total,
-            r.total_base_equiv,
-            r.status,
+            sanitize_excel_cell(department_val),
+            sanitize_excel_cell(project_val),
+            sanitize_excel_cell(expense_code_val),
+            sanitize_excel_cell(payment_method_val),
+            currency_val,
+            rate_val,
+            amount_excl_vat_val,
+            vat_val,
+            total_val,
+            total_base_equiv_val,
+            status_val,
             sanitize_excel_cell(approved_by_name),
         ]
 
@@ -114,10 +153,10 @@ def generate_expense_ledger_excel(receipts: List[Receipt], approver_default: str
                 cell.number_format = "#,##0"
                 cell.alignment = Alignment(vertical="center", horizontal="right")
             elif col_idx in (14, 15):  # Amount excl VAT, VAT
-                cell.number_format = "$#,##0.00" if r.currency == "USD" else "#,##0"
+                cell.number_format = "$#,##0.00" if currency_val == "USD" else "#,##0"
                 cell.alignment = Alignment(vertical="center", horizontal="right")
             elif col_idx == 16:  # Total
-                cell.number_format = "$#,##0.00" if r.currency == "USD" else "#,##0"
+                cell.number_format = "$#,##0.00" if currency_val == "USD" else "#,##0"
                 cell.alignment = Alignment(vertical="center", horizontal="right")
                 cell.font = Font(name="Segoe UI", size=9.5, bold=True, color="1A73E8")
             elif col_idx == 17:  # Total KHR
@@ -125,9 +164,9 @@ def generate_expense_ledger_excel(receipts: List[Receipt], approver_default: str
                 cell.alignment = Alignment(vertical="center", horizontal="right")
                 cell.font = Font(name="Segoe UI", size=9.5, bold=True, color="137333")
             elif col_idx == 18:  # Status
-                if r.status == "APPROVED":
+                if status_val == "APPROVED":
                     cell.font = Font(name="Segoe UI", size=9.5, bold=True, color="137333")
-                elif r.status == "REIMBURSED":
+                elif status_val == "REIMBURSED":
                     cell.font = Font(name="Segoe UI", size=9.5, bold=True, color="1A73E8")
                 else:
                     cell.font = Font(name="Segoe UI", size=9.5, bold=True, color="D97706")
