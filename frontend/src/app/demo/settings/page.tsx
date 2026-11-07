@@ -1,18 +1,12 @@
 'use client';
 
 import React, { useState } from 'react';
-import Link from 'next/link';
 import {
-  Sliders,
   Sparkles,
-  Check,
   Plus,
   X,
   Tag,
   Building2,
-  Camera,
-  Layers,
-  ShieldCheck,
 } from 'lucide-react';
 import { useDemo } from '@/context/DemoContext';
 
@@ -377,47 +371,6 @@ export default function DemoSettingsPage() {
             <Plus size={15} /> Add
           </button>
         </form>
-      </div>
-
-      {/* CTA to Test Live */}
-      <div
-        style={{
-          background: '#F8F5EE',
-          border: '1px solid #EFE8DE',
-          borderRadius: '12px',
-          padding: '18px 22px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '12px',
-        }}
-      >
-        <div>
-          <div style={{ fontSize: '14px', fontWeight: 800, color: '#1F1916' }}>
-            Ready to test your customized schema?
-          </div>
-          <div style={{ fontSize: '12px', color: '#8C8075' }}>
-            Head over to the scanner and see your active categories and fields in action.
-          </div>
-        </div>
-        <Link
-          href="/demo/scan"
-          style={{
-            background: '#7A222B',
-            color: '#FFFFFF',
-            padding: '10px 18px',
-            borderRadius: '8px',
-            fontSize: '13px',
-            fontWeight: 700,
-            textDecoration: 'none',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-          }}
-        >
-          <Camera size={15} /> Test Scanner Now →
-        </Link>
       </div>
     </div>
   );

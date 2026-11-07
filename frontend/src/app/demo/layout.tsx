@@ -164,7 +164,6 @@ function DemoShellContent({ children }: { children: React.ReactNode }) {
       <div className={styles.topBanner}>
         <div className={styles.bannerLeft}>
           <span className={styles.bannerPill}>LIVE DEMO SANDBOX</span>
-          <span>Zero login required · Isolated in your browser storage</span>
         </div>
         <div className={styles.bannerActions}>
           <button
@@ -234,11 +233,6 @@ function DemoShellContent({ children }: { children: React.ReactNode }) {
               <Settings size={16} /> Settings
             </Link>
           </nav>
-
-          <Link href="/demo/scan" className={styles.scanCtaBtn}>
-            <Camera size={16} />
-            <span>Test Live Scanner</span>
-          </Link>
         </div>
       </header>
 
