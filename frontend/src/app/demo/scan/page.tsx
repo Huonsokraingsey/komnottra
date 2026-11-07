@@ -41,79 +41,6 @@ export default function DemoScanPage() {
     imageUrl: string;
   } | null>(null);
 
-  // 1-Click Sample Test Handler (Moody Cafe)
-  const handleTestMoodyCafe = async () => {
-    setIsScanning(true);
-    setErrorMessage('');
-    setScanStepText('Connecting to Google Gemini 3.5 Flash-Lite Vision API...');
-
-    try {
-      // Fetch the sample image blob from public
-      const imgRes = await fetch('/uploads/sample_moody_cafe.jpg');
-      const blob = await imgRes.blob();
-
-      setScanStepText('Sending receipt image to Gemini Vision OCR...');
-
-      const formData = new FormData();
-      formData.append('file', blob, 'sample_moody_cafe.jpg');
-
-      const apiRes = await fetch('/api/scan', {
-        method: 'POST',
-        body: formData,
-      });
-
-      const data = await apiRes.json();
-
-      if (!apiRes.ok || !data.success) {
-        throw new Error(data.error || 'Failed to analyze sample receipt');
-      }
-
-      const ext = data.data || {};
-      const parsedItems = ext.items || [
-        { name: 'Iced Americano', qty: 2, price: 16000 },
-        { name: 'Almond Croissant', qty: 1, price: 7200 },
-      ];
-
-      setScannedResult({
-        payee: ext.merchant_name || 'Moody Cafe (មូឌី កាហ្វេ)',
-        receiptNo: ext.invoice_number || 'MC-2026-0891',
-        date: ext.date || new Date().toISOString().split('T')[0],
-        total: ext.total_amount || 23200,
-        currency: (ext.currency === 'USD' ? 'USD' : 'KHR'),
-        vat: ext.vat_amount || 2109,
-        vendorTin: ext.tax_id || 'K008-902104561',
-        category: 'Meals',
-        department: 'Sales',
-        items: parsedItems,
-        confidence: ext.confidence || 0.98,
-        imageUrl: data.imageUrl || '/uploads/sample_moody_cafe.jpg',
-      });
-    } catch (err: any) {
-      console.error('Scan error:', err);
-      // Fallback to pre-parsed Moody Cafe data if offline
-      setScannedResult({
-        payee: 'Moody Cafe (មូឌី កាហ្វេ)',
-        receiptNo: 'MC-2026-0891',
-        date: new Date().toISOString().split('T')[0],
-        total: 23200,
-        currency: 'KHR',
-        vat: 2109,
-        vendorTin: 'K008-902104561',
-        category: 'Meals',
-        department: 'Sales',
-        items: [
-          { name: 'Iced Americano', qty: 2, price: 16000 },
-          { name: 'Almond Croissant', qty: 1, price: 7200 },
-        ],
-        confidence: 0.98,
-        imageUrl: '/uploads/sample_moody_cafe.jpg',
-      });
-    } finally {
-      setIsScanning(false);
-      setScanStepText('');
-    }
-  };
-
   // Real Camera / File Upload Handler
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -209,7 +136,7 @@ export default function DemoScanPage() {
           Live Gemini AI Receipt Scanner
         </h1>
         <p style={{ margin: 0, color: '#6B5E55', fontSize: '14px' }}>
-          Test the dual-currency parser. Choose the 1-click sample receipt or snap a real photo with your phone camera.
+          Upload or take a photo of any receipt to extract vendor, line items, VAT, and totals in real-time.
         </p>
       </div>
 
@@ -219,141 +146,96 @@ export default function DemoScanPage() {
         </div>
       )}
 
-      {/* Action Cards (Upload / Sample) */}
+      {/* Single Clean Scanner Card */}
       {!scannedResult && !isScanning && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
-          {/* Card A: 1-Click Sample */}
-          <div
-            style={{
-              background: '#FFFFFF',
-              border: '2px solid #E8BA5A',
-              borderRadius: '16px',
-              padding: '24px',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              boxShadow: '0 4px 14px rgba(232, 186, 90, 0.15)',
-            }}
-          >
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                <span style={{ background: 'rgba(232, 186, 90, 0.2)', color: '#92400E', fontSize: '10px', fontWeight: 800, padding: '3px 8px', borderRadius: '12px', letterSpacing: '0.05em' }}>
-                  INSTANT 1-CLICK TEST
-                </span>
-                <Sparkles size={18} color="#D97706" />
-              </div>
-              <h2 style={{ fontSize: '18px', fontWeight: 800, margin: '0 0 8px 0', color: '#1F1916' }}>
-                Moody Cafe Receipt
-              </h2>
-              <p style={{ fontSize: '13px', color: '#6B5E55', margin: '0 0 16px 0', lineHeight: 1.5 }}>
-                Real Phnom Penh coffee shop invoice with Khmer & English items, GDT tax TIN, and KHR dual-currency total.
-              </p>
-              <div style={{ background: '#F8F5EE', borderRadius: '8px', padding: '10px', textAlign: 'center', marginBottom: '18px', border: '1px dashed #E2D9CD' }}>
-                <img
-                  src="/uploads/sample_moody_cafe.jpg"
-                  alt="Moody Cafe Sample"
-                  style={{ maxHeight: '120px', borderRadius: '4px', objectFit: 'contain' }}
-                />
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleTestMoodyCafe}
+        <div
+          style={{
+            background: '#FFFFFF',
+            border: '1px solid #EFE8DE',
+            borderRadius: '16px',
+            padding: '36px 28px',
+            boxShadow: '0 4px 16px rgba(0, 0, 0, 0.03)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '24px',
+          }}
+        >
+          <div style={{ textAlign: 'center', maxWidth: '480px', margin: '0 auto' }}>
+            <div
               style={{
-                background: '#7A222B',
-                color: '#FFFFFF',
-                border: 'none',
-                padding: '12px 18px',
-                borderRadius: '10px',
-                fontSize: '14px',
-                fontWeight: 700,
-                cursor: 'pointer',
+                width: '56px',
+                height: '56px',
+                borderRadius: '50%',
+                background: '#F8F5EE',
+                border: '1px solid #EFE8DE',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: '8px',
-                transition: 'all 0.15s ease',
+                color: '#7A222B',
+                margin: '0 auto 14px auto',
               }}
             >
-              <Sparkles size={16} /> Analyze Sample with AI →
-            </button>
+              <Camera size={28} />
+            </div>
+            <h2 style={{ fontSize: '20px', fontWeight: 800, margin: '0 0 8px 0', color: '#1F1916' }}>
+              Snap or Upload Receipt
+            </h2>
+            <p style={{ fontSize: '14px', color: '#6B5E55', margin: 0, lineHeight: 1.5 }}>
+              Use your device camera to take a photo or select an existing receipt image to scan with AI.
+            </p>
           </div>
 
-          {/* Card B: Real Camera / Upload */}
           <div
+            onClick={() => fileInputRef.current?.click()}
             style={{
-              background: '#FFFFFF',
-              border: '1px solid #EFE8DE',
-              borderRadius: '16px',
-              padding: '24px',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
+              border: '2px dashed #D5C8B8',
+              borderRadius: '14px',
+              padding: '48px 20px',
+              textAlign: 'center',
+              background: '#FCFAF7',
+              cursor: 'pointer',
+              transition: 'all 0.15s ease',
             }}
           >
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                <span style={{ background: '#F4EFE6', color: '#6B5E55', fontSize: '10px', fontWeight: 800, padding: '3px 8px', borderRadius: '12px' }}>
-                  CUSTOM RECEIPT
-                </span>
-                <Camera size={18} color="#7A222B" />
-              </div>
-              <h2 style={{ fontSize: '18px', fontWeight: 800, margin: '0 0 8px 0', color: '#1F1916' }}>
-                Snap or Upload Your Own
-              </h2>
-              <p style={{ fontSize: '13px', color: '#6B5E55', margin: '0 0 16px 0', lineHeight: 1.5 }}>
-                Use your phone camera to take a photo of any receipt in the room, or upload a photo from your gallery.
-              </p>
-              <div
-                style={{
-                  border: '2px dashed #E2D9CD',
-                  borderRadius: '12px',
-                  padding: '36px 16px',
-                  textAlign: 'center',
-                  background: '#FCFAF7',
-                  marginBottom: '18px',
-                  cursor: 'pointer',
-                }}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <Upload size={32} color="#8C8075" style={{ margin: '0 auto 8px auto' }} />
-                <div style={{ fontSize: '13px', fontWeight: 700, color: '#1F1916' }}>
-                  Tap to open camera or browse files
-                </div>
-                <div style={{ fontSize: '11px', color: '#8C8075', marginTop: '4px' }}>
-                  Supports JPEG, PNG, HEIC, WebP
-                </div>
-              </div>
+            <Upload size={38} color="#7A222B" style={{ margin: '0 auto 12px auto' }} />
+            <div style={{ fontSize: '15px', fontWeight: 700, color: '#1F1916' }}>
+              Tap to capture with camera or browse files
             </div>
+            <div style={{ fontSize: '12px', color: '#8C8075', marginTop: '6px' }}>
+              Supports JPG, PNG, WebP, HEIC
+            </div>
+          </div>
 
-            <input
-              type="file"
-              ref={fileInputRef}
-              onChange={handleFileUpload}
-              accept="image/*"
-              style={{ display: 'none' }}
-            />
+          <input
+            type="file"
+            ref={fileInputRef}
+            onChange={handleFileUpload}
+            accept="image/*"
+            capture="environment"
+            style={{ display: 'none' }}
+          />
 
+          <div style={{ display: 'flex', justifyContent: 'center' }}>
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
               style={{
-                background: '#F4EFE6',
-                color: '#1F1916',
-                border: '1px solid #E2D9CD',
-                padding: '12px 18px',
+                background: '#7A222B',
+                color: '#FFFFFF',
+                border: 'none',
+                padding: '14px 28px',
                 borderRadius: '10px',
-                fontSize: '14px',
+                fontSize: '15px',
                 fontWeight: 700,
                 cursor: 'pointer',
-                display: 'flex',
+                display: 'inline-flex',
                 alignItems: 'center',
-                justifyContent: 'center',
                 gap: '8px',
+                boxShadow: '0 4px 14px rgba(122, 34, 43, 0.25)',
+                transition: 'all 0.15s ease',
               }}
             >
-              <Camera size={16} /> Open Camera / Files
+              <Camera size={18} /> Open Camera / Files
             </button>
           </div>
         </div>
