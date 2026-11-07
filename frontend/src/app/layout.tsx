@@ -6,9 +6,12 @@ export const metadata: Metadata = {
   description: 'Smart automated dual-currency receipt scanning and finance expense reconciliation for Cambodian businesses.',
   icons: {
     icon: [
-      { url: '/favicon.svg', type: 'image/svg+xml' },
       { url: '/favicon.ico' },
+      { url: '/icon.svg', type: 'image/svg+xml' },
+      { url: '/favicon.png', type: 'image/png' },
     ],
+    shortcut: '/favicon.ico',
+    apple: '/favicon.png',
   },
 };
 

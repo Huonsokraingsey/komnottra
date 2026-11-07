@@ -188,7 +188,7 @@ function DemoShellContent({ children }: { children: React.ReactNode }) {
         <div className={styles.navContainer}>
           <Link href="/demo/home" className={styles.brandLink}>
             <div className={styles.logoIcon}>
-              <ReceiptIcon size={22} />
+              <ReceiptIcon size={26} />
             </div>
             <div className={styles.brandText}>
               <span className={styles.brandName}>Komnottra</span>

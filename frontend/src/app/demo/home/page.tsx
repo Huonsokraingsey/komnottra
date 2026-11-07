@@ -142,7 +142,7 @@ export default function DemoHomePage() {
       </div>
 
       {/* KPI Cards Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
         <div style={{ background: '#FFFFFF', padding: '18px', borderRadius: '12px', border: '1px solid #EFE8DE' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', color: '#8C8075', marginBottom: '8px' }}>
             <span style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase' }}>Total Expenses</span>
@@ -174,15 +174,6 @@ export default function DemoHomePage() {
               Review queue →
             </Link>
           </div>
-        </div>
-
-        <div style={{ background: '#FFFFFF', padding: '18px', borderRadius: '12px', border: '1px solid #EFE8DE' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#8C8075', marginBottom: '8px' }}>
-            <span style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase' }}>Manual Typing Saved</span>
-            <Clock size={16} color="#0D9488" />
-          </div>
-          <div style={{ fontSize: '24px', fontWeight: 800, color: '#0D9488' }}>14.2 Hours</div>
-          <div style={{ fontSize: '12px', color: '#8C8075', marginTop: '4px' }}>Gemini AI extraction</div>
         </div>
       </div>
 
