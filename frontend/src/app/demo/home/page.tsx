@@ -160,7 +160,7 @@ export default function DemoHomePage() {
               Transactions
             </h2>
             <div style={{ fontSize: '12px', color: '#8C8075', marginTop: '2px' }}>
-              Tap any receipt to inspect the line items, VAT, and AI confidence score
+              Tap any receipt to inspect the line items, VAT, and breakdown
             </div>
           </div>
         </div>

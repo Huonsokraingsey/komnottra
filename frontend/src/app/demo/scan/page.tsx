@@ -271,14 +271,11 @@ export default function DemoScanPage() {
       {/* Results Verification Card */}
       {scannedResult && !isScanning && (
         <div style={{ background: '#FFFFFF', borderRadius: '16px', border: '1px solid #EFE8DE', overflow: 'hidden', boxShadow: '0 4px 16px rgba(0,0,0,0.06)' }}>
-          <div style={{ background: '#7A222B', color: '#FFFFFF', padding: '16px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ background: '#7A222B', color: '#FFFFFF', padding: '16px 20px', display: 'flex', alignItems: 'center' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <CheckCircle2 size={18} color="#E8BA5A" />
               <span style={{ fontSize: '15px', fontWeight: 800 }}>Extraction Complete · Review & Save</span>
             </div>
-            <span style={{ fontSize: '11px', background: 'rgba(255,255,255,0.2)', padding: '3px 8px', borderRadius: '10px', fontWeight: 700 }}>
-              AI Confidence: {Math.round(scannedResult.confidence * 100)}%
-            </span>
           </div>
 
           <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
