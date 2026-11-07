@@ -304,7 +304,7 @@ export default function DemoScanPage() {
                   type="text"
                   value={scannedResult.payee}
                   onChange={(e) => setScannedResult({ ...scannedResult, payee: e.target.value })}
-                  style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid #E2D9CD', fontSize: '14px', fontWeight: 700, marginTop: '4px' }}
+                  style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #D5C8B8', background: '#FFFFFF', color: '#1F1916', fontSize: '14px', fontWeight: 700, marginTop: '4px', outline: 'none' }}
                 />
               </div>
 
@@ -316,10 +316,10 @@ export default function DemoScanPage() {
                       type="text"
                       value={scannedResult.vendorTin}
                       onChange={(e) => setScannedResult({ ...scannedResult, vendorTin: e.target.value })}
-                      style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid #E2D9CD', fontSize: '14px', fontWeight: 700, marginTop: '4px', color: '#0D9488' }}
+                      style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #D5C8B8', background: '#FFFFFF', fontSize: '14px', fontWeight: 700, marginTop: '4px', color: '#0D9488', outline: 'none' }}
                     />
                     {scannedResult.vendorTin && (
-                      <span style={{ position: 'absolute', right: '10px', top: '12px', fontSize: '11px', color: '#0D9488', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '3px' }}>
+                      <span style={{ position: 'absolute', right: '10px', top: '13px', fontSize: '11px', color: '#0D9488', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '3px' }}>
                         <ShieldCheck size={13} /> GDT
                       </span>
                     )}
@@ -332,14 +332,15 @@ export default function DemoScanPage() {
                 <div style={{ display: 'flex', gap: '6px', marginTop: '4px' }}>
                   <input
                     type="number"
+                    step="0.01"
                     value={scannedResult.total}
                     onChange={(e) => setScannedResult({ ...scannedResult, total: Number(e.target.value) || 0 })}
-                    style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid #E2D9CD', fontSize: '14px', fontWeight: 800, color: '#7A222B' }}
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #D5C8B8', background: '#FFFFFF', fontSize: '14px', fontWeight: 800, color: '#7A222B', outline: 'none' }}
                   />
                   <select
                     value={scannedResult.currency}
                     onChange={(e) => setScannedResult({ ...scannedResult, currency: e.target.value as 'KHR' | 'USD' })}
-                    style={{ padding: '8px', borderRadius: '8px', border: '1px solid #E2D9CD', fontWeight: 700 }}
+                    style={{ padding: '9px 12px', borderRadius: '8px', border: '1px solid #D5C8B8', background: '#FFFFFF', color: '#1F1916', fontWeight: 700, outline: 'none' }}
                   >
                     <option value="KHR">KHR (៛)</option>
                     <option value="USD">USD ($)</option>
@@ -352,7 +353,7 @@ export default function DemoScanPage() {
                 <select
                   value={scannedResult.category}
                   onChange={(e) => setScannedResult({ ...scannedResult, category: e.target.value })}
-                  style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid #E2D9CD', fontSize: '14px', fontWeight: 700, marginTop: '4px' }}
+                  style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #D5C8B8', background: '#FFFFFF', color: '#1F1916', fontSize: '14px', fontWeight: 700, marginTop: '4px', outline: 'none' }}
                 >
                   {categories.map((c) => (
                     <option key={c} value={c}>
@@ -368,7 +369,7 @@ export default function DemoScanPage() {
                   <select
                     value={scannedResult.department}
                     onChange={(e) => setScannedResult({ ...scannedResult, department: e.target.value })}
-                    style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid #E2D9CD', fontSize: '14px', fontWeight: 700, marginTop: '4px' }}
+                    style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #D5C8B8', background: '#FFFFFF', color: '#1F1916', fontSize: '14px', fontWeight: 700, marginTop: '4px', outline: 'none' }}
                   >
                     {departments.map((d) => (
                       <option key={d} value={d}>
