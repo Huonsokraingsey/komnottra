@@ -254,6 +254,8 @@ export default function DemoSettingsPage() {
               padding: '8px 12px',
               borderRadius: '8px',
               border: '1px solid #E2D9CD',
+              background: '#FFFFFF',
+              color: '#1F1916',
               fontSize: '13px',
               outline: 'none',
             }}
@@ -348,6 +350,8 @@ export default function DemoSettingsPage() {
               padding: '8px 12px',
               borderRadius: '8px',
               border: '1px solid #E2D9CD',
+              background: '#FFFFFF',
+              color: '#1F1916',
               fontSize: '13px',
               outline: 'none',
             }}

@@ -136,6 +136,11 @@ body {
 
 button, input, select, textarea, optgroup {
   font-family: inherit;
+  color-scheme: light;
+}
+
+html {
+  color-scheme: light;
 }
 
 * {
@@ -147,12 +152,6 @@ button, input, select, textarea, optgroup {
 a {
   color: inherit;
   text-decoration: none;
-}
-
-@media (prefers-color-scheme: dark) {
-  html {
-    color-scheme: dark;
-  }
 }
 
 @keyframes spin {

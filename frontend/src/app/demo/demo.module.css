@@ -10,6 +10,13 @@
   font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   display: flex;
   flex-direction: column;
+  color-scheme: light;
+}
+
+.demoShell input,
+.demoShell select,
+.demoShell textarea {
+  color-scheme: light;
 }
 
 /* Top Demo Banner */
