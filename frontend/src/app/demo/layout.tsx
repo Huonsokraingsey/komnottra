@@ -8,6 +8,7 @@ import {
   Camera,
   CheckSquare,
   FileSpreadsheet,
+  Settings,
   RotateCcw,
   LogIn,
   X,
@@ -225,6 +226,13 @@ function DemoShellContent({ children }: { children: React.ReactNode }) {
             >
               <FileSpreadsheet size={16} /> Reports & Excel
             </Link>
+
+            <Link
+              href="/demo/settings"
+              className={`${styles.navItem} ${pathname === '/demo/settings' ? styles.navItemActive : ''}`}
+            >
+              <Settings size={16} /> Settings
+            </Link>
           </nav>
 
           <Link href="/demo/scan" className={styles.scanCtaBtn}>
@@ -266,6 +274,13 @@ function DemoShellContent({ children }: { children: React.ReactNode }) {
         >
           <FileSpreadsheet size={18} />
           <span>Reports</span>
+        </Link>
+        <Link
+          href="/demo/settings"
+          className={`${styles.mobileTabItem} ${pathname === '/demo/settings' ? styles.mobileTabItemActive : ''}`}
+        >
+          <Settings size={18} />
+          <span>Settings</span>
         </Link>
       </nav>
 

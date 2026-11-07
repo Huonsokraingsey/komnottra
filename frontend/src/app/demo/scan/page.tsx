@@ -18,7 +18,7 @@ import { ReceiptData } from '@/types';
 
 export default function DemoScanPage() {
   const router = useRouter();
-  const { addReceipt, exchangeRate } = useDemo();
+  const { addReceipt, exchangeRate, categories, departments, extractionSettings } = useDemo();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isScanning, setIsScanning] = useState<boolean>(false);
@@ -426,22 +426,24 @@ export default function DemoScanPage() {
                 />
               </div>
 
-              <div>
-                <label style={{ fontSize: '11px', fontWeight: 700, color: '#8C8075', textTransform: 'uppercase' }}>Vendor TIN (Tax ID)</label>
-                <div style={{ position: 'relative' }}>
-                  <input
-                    type="text"
-                    value={scannedResult.vendorTin}
-                    onChange={(e) => setScannedResult({ ...scannedResult, vendorTin: e.target.value })}
-                    style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid #E2D9CD', fontSize: '14px', fontWeight: 700, marginTop: '4px', color: '#0D9488' }}
-                  />
-                  {scannedResult.vendorTin && (
-                    <span style={{ position: 'absolute', right: '10px', top: '12px', fontSize: '11px', color: '#0D9488', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '3px' }}>
-                      <ShieldCheck size={13} /> GDT
-                    </span>
-                  )}
+              {extractionSettings.extractTin && (
+                <div>
+                  <label style={{ fontSize: '11px', fontWeight: 700, color: '#8C8075', textTransform: 'uppercase' }}>Vendor TIN (Tax ID)</label>
+                  <div style={{ position: 'relative' }}>
+                    <input
+                      type="text"
+                      value={scannedResult.vendorTin}
+                      onChange={(e) => setScannedResult({ ...scannedResult, vendorTin: e.target.value })}
+                      style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid #E2D9CD', fontSize: '14px', fontWeight: 700, marginTop: '4px', color: '#0D9488' }}
+                    />
+                    {scannedResult.vendorTin && (
+                      <span style={{ position: 'absolute', right: '10px', top: '12px', fontSize: '11px', color: '#0D9488', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '3px' }}>
+                        <ShieldCheck size={13} /> GDT
+                      </span>
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
 
               <div>
                 <label style={{ fontSize: '11px', fontWeight: 700, color: '#8C8075', textTransform: 'uppercase' }}>Total Amount</label>
@@ -470,17 +472,34 @@ export default function DemoScanPage() {
                   onChange={(e) => setScannedResult({ ...scannedResult, category: e.target.value })}
                   style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid #E2D9CD', fontSize: '14px', fontWeight: 700, marginTop: '4px' }}
                 >
-                  <option value="Meals">Meals & Entertainment</option>
-                  <option value="Transport">Transport & Fuel</option>
-                  <option value="Office supplies">Office Supplies</option>
-                  <option value="Utilities">Utilities & Internet</option>
-                  <option value="Other">Other Expenses</option>
+                  {categories.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
                 </select>
               </div>
+
+              {extractionSettings.extractDepartment && (
+                <div>
+                  <label style={{ fontSize: '11px', fontWeight: 700, color: '#8C8075', textTransform: 'uppercase' }}>Department</label>
+                  <select
+                    value={scannedResult.department}
+                    onChange={(e) => setScannedResult({ ...scannedResult, department: e.target.value })}
+                    style={{ width: '100%', padding: '8px 12px', borderRadius: '8px', border: '1px solid #E2D9CD', fontSize: '14px', fontWeight: 700, marginTop: '4px' }}
+                  >
+                    {departments.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
             </div>
 
-            {/* Line items if extracted */}
-            {scannedResult.items && scannedResult.items.length > 0 && (
+            {/* Line items if enabled and extracted */}
+            {extractionSettings.extractLineItems && scannedResult.items && scannedResult.items.length > 0 && (
               <div style={{ background: '#FAF7F2', padding: '14px', borderRadius: '10px' }}>
                 <div style={{ fontSize: '12px', fontWeight: 700, color: '#8C8075', marginBottom: '8px', textTransform: 'uppercase' }}>
                   AI-Extracted Line Items

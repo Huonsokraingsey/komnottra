@@ -14,7 +14,7 @@ import {
 import { useDemo } from '@/context/DemoContext';
 
 export default function DemoReportsPage() {
-  const { receipts, baseCurrency, exchangeRate, totalSpendKhr, totalSpendUsd } = useDemo();
+  const { receipts, baseCurrency, exchangeRate, totalSpendKhr, totalSpendUsd, categories } = useDemo();
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [downloadSuccess, setDownloadSuccess] = useState<boolean>(false);
 
@@ -22,8 +22,6 @@ export default function DemoReportsPage() {
 
   // Category breakdown calculation
   const approved = receipts.filter((r) => r.status === 'APPROVED' || r.status === 'REIMBURSED');
-
-  const categories = ['Meals', 'Transport', 'Office supplies', 'Utilities', 'Other'];
 
   const categoryTotals = categories.map((cat) => {
     const total = approved
