@@ -57,21 +57,36 @@ function DemoModal() {
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
           <div>
-            <span
-              style={{
-                fontSize: '11px',
-                fontWeight: 800,
-                textTransform: 'uppercase',
-                padding: '3px 8px',
-                borderRadius: '6px',
-                background: r.status === 'APPROVED' ? '#E6F4EA' : '#FEF3C7',
-                color: r.status === 'APPROVED' ? '#137333' : '#B45309',
-                display: 'inline-block',
-                marginBottom: '6px',
-              }}
-            >
-              {r.status}
-            </span>
+            <div style={{ display: 'flex', gap: '6px', marginBottom: '6px' }}>
+              <span
+                style={{
+                  fontSize: '11px',
+                  fontWeight: 800,
+                  textTransform: 'uppercase',
+                  padding: '3px 8px',
+                  borderRadius: '6px',
+                  background: r.type === 'INCOME' ? '#E6F4EA' : '#FCE8E6',
+                  color: r.type === 'INCOME' ? '#0F766E' : '#7A222B',
+                  display: 'inline-block',
+                }}
+              >
+                {r.type === 'INCOME' ? 'Income' : 'Expense'}
+              </span>
+              <span
+                style={{
+                  fontSize: '11px',
+                  fontWeight: 800,
+                  textTransform: 'uppercase',
+                  padding: '3px 8px',
+                  borderRadius: '6px',
+                  background: r.status === 'APPROVED' ? '#E6F4EA' : '#FEF3C7',
+                  color: r.status === 'APPROVED' ? '#137333' : '#B45309',
+                  display: 'inline-block',
+                }}
+              >
+                {r.status}
+              </span>
+            </div>
             <h2 style={{ fontSize: '20px', fontWeight: 800, margin: 0, color: '#1F1916' }}>{r.payee}</h2>
             <div style={{ fontSize: '13px', color: '#8C8075', marginTop: '2px' }}>
               Receipt #{r.receiptNo || '—'} · {r.date}
@@ -100,8 +115,8 @@ function DemoModal() {
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '18px', background: '#FAF7F2', padding: '14px', borderRadius: '10px' }}>
           <div>
             <div style={{ fontSize: '11px', color: '#8C8075', fontWeight: 600 }}>Total Amount</div>
-            <div style={{ fontSize: '18px', fontWeight: 800, color: '#7A222B' }}>
-              {r.currency === 'USD' ? `$${r.total.toFixed(2)}` : `${r.total.toLocaleString()} ៛`}
+            <div style={{ fontSize: '18px', fontWeight: 800, color: r.type === 'INCOME' ? '#0D9488' : '#7A222B' }}>
+              {r.type === 'INCOME' ? '+' : '-'}{r.currency === 'USD' ? `$${r.total.toFixed(2)}` : `${r.total.toLocaleString()} ៛`}
             </div>
           </div>
           <div>

@@ -63,6 +63,12 @@ interface DemoContextType {
   isLoaded: boolean;
   totalSpendKhr: number;
   totalSpendUsd: number;
+  totalExpenseKhr: number;
+  totalExpenseUsd: number;
+  totalIncomeKhr: number;
+  totalIncomeUsd: number;
+  netBalanceKhr: number;
+  netBalanceUsd: number;
   pendingCount: number;
   approvedCount: number;
   selectedReceiptForModal: ReceiptData | null;
@@ -270,19 +276,43 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     (r) => r.status === 'APPROVED' || r.status === 'REIMBURSED'
   );
 
-  const totalSpendKhr = approvedReceipts.reduce((acc, r) => {
+  const expenseReceipts = approvedReceipts.filter((r) => r.type !== 'INCOME');
+  const incomeReceipts = approvedReceipts.filter((r) => r.type === 'INCOME');
+
+  const totalExpenseKhr = expenseReceipts.reduce((acc, r) => {
     if (r.currency === 'USD') {
       return acc + r.total * exchangeRate;
     }
     return acc + r.total;
   }, 0);
 
-  const totalSpendUsd = approvedReceipts.reduce((acc, r) => {
+  const totalExpenseUsd = expenseReceipts.reduce((acc, r) => {
     if (r.currency === 'KHR') {
       return acc + r.total / exchangeRate;
     }
     return acc + r.total;
   }, 0);
+
+  const totalIncomeKhr = incomeReceipts.reduce((acc, r) => {
+    if (r.currency === 'USD') {
+      return acc + r.total * exchangeRate;
+    }
+    return acc + r.total;
+  }, 0);
+
+  const totalIncomeUsd = incomeReceipts.reduce((acc, r) => {
+    if (r.currency === 'KHR') {
+      return acc + r.total / exchangeRate;
+    }
+    return acc + r.total;
+  }, 0);
+
+  const netBalanceKhr = totalIncomeKhr - totalExpenseKhr;
+  const netBalanceUsd = totalIncomeUsd - totalExpenseUsd;
+
+  // totalSpend matches totalExpense for backward compatibility
+  const totalSpendKhr = totalExpenseKhr;
+  const totalSpendUsd = totalExpenseUsd;
 
   const pendingCount = receipts.filter((r) => r.status === 'PENDING').length;
   const approvedCount = approvedReceipts.length;
@@ -311,6 +341,12 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         isLoaded,
         totalSpendKhr,
         totalSpendUsd,
+        totalExpenseKhr,
+        totalExpenseUsd,
+        totalIncomeKhr,
+        totalIncomeUsd,
+        netBalanceKhr,
+        netBalanceUsd,
         pendingCount,
         approvedCount,
         selectedReceiptForModal,

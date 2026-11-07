@@ -30,6 +30,7 @@ export interface ReceiptData {
   rawExtractedJson?: string | null;
   claimant?: { name: string; email: string };
   approvedBy?: { name: string; email: string };
+  type?: 'EXPENSE' | 'INCOME';
 }
 
 export interface CurrentUser {

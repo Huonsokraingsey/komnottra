@@ -9,6 +9,8 @@ import {
   CheckCircle2,
   AlertTriangle,
   ArrowRight,
+  ArrowUpRight,
+  ArrowDownLeft,
   ShieldCheck,
   RefreshCw,
   FileText,
@@ -27,6 +29,7 @@ export default function DemoScanPage() {
   const [scanStepText, setScanStepText] = useState<string>('');
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [isDragOver, setIsDragOver] = useState<boolean>(false);
+  const [transactionType, setTransactionType] = useState<'EXPENSE' | 'INCOME'>('EXPENSE');
 
   // Result state
   const [scannedResult, setScannedResult] = useState<{
@@ -141,6 +144,7 @@ export default function DemoScanPage() {
       claimant: { name: 'Demo Visitor', email: 'guest@komnottra.org' },
       approvedBy: { name: 'Demo Executive', email: 'demo@komnottra.org' },
       imageUrl: scannedResult.imageUrl,
+      type: transactionType,
     };
 
     addReceipt(newReceipt);
@@ -278,10 +282,89 @@ export default function DemoScanPage() {
           </div>
 
           <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+            {/* Transaction Type: Expense vs Income Toggle */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '12px 16px',
+                background: '#FAF7F2',
+                borderRadius: '12px',
+                border: '1px solid #EFE8DE',
+                flexWrap: 'wrap',
+                gap: '10px',
+              }}
+            >
+              <div>
+                <div style={{ fontSize: '13px', fontWeight: 800, color: '#1F1916' }}>
+                  Transaction Type
+                </div>
+                <div style={{ fontSize: '11px', color: '#8C8075' }}>
+                  Select whether this is an outgoing business expense or incoming revenue
+                </div>
+              </div>
+
+              {/* Toggle Buttons */}
+              <div
+                style={{
+                  display: 'inline-flex',
+                  background: '#FFFFFF',
+                  padding: '3px',
+                  borderRadius: '10px',
+                  border: '1px solid #E2D9CD',
+                  gap: '3px',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setTransactionType('EXPENSE')}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '7px 16px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    fontSize: '13px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    background: transactionType === 'EXPENSE' ? '#7A222B' : 'transparent',
+                    color: transactionType === 'EXPENSE' ? '#FFFFFF' : '#6B5E55',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  <ArrowUpRight size={15} /> Expense
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTransactionType('INCOME')}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '7px 16px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    fontSize: '13px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    background: transactionType === 'INCOME' ? '#0D9488' : 'transparent',
+                    color: transactionType === 'INCOME' ? '#FFFFFF' : '#6B5E55',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  <ArrowDownLeft size={15} /> Income
+                </button>
+              </div>
+            </div>
+
             {/* Top Info Grid */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
               <div>
-                <label style={{ fontSize: '11px', fontWeight: 700, color: '#8C8075', textTransform: 'uppercase' }}>Vendor Name</label>
+                <label style={{ fontSize: '11px', fontWeight: 700, color: '#8C8075', textTransform: 'uppercase' }}>
+                  {transactionType === 'INCOME' ? 'Payer / Source' : 'Vendor / Payee'}
+                </label>
                 <input
                   type="text"
                   value={scannedResult.payee}
@@ -317,7 +400,17 @@ export default function DemoScanPage() {
                     step="0.01"
                     value={scannedResult.total}
                     onChange={(e) => setScannedResult({ ...scannedResult, total: Number(e.target.value) || 0 })}
-                    style={{ width: '100%', padding: '9px 12px', borderRadius: '8px', border: '1px solid #D5C8B8', background: '#FFFFFF', fontSize: '14px', fontWeight: 800, color: '#7A222B', outline: 'none' }}
+                    style={{
+                      width: '100%',
+                      padding: '9px 12px',
+                      borderRadius: '8px',
+                      border: '1px solid #D5C8B8',
+                      background: '#FFFFFF',
+                      fontSize: '14px',
+                      fontWeight: 800,
+                      color: transactionType === 'INCOME' ? '#0D9488' : '#7A222B',
+                      outline: 'none',
+                    }}
                   />
                   <select
                     value={scannedResult.currency}
@@ -331,7 +424,9 @@ export default function DemoScanPage() {
               </div>
 
               <div>
-                <label style={{ fontSize: '11px', fontWeight: 700, color: '#8C8075', textTransform: 'uppercase' }}>Expense Category</label>
+                <label style={{ fontSize: '11px', fontWeight: 700, color: '#8C8075', textTransform: 'uppercase' }}>
+                  {transactionType === 'INCOME' ? 'Income Category' : 'Expense Category'}
+                </label>
                 <select
                   value={scannedResult.category}
                   onChange={(e) => setScannedResult({ ...scannedResult, category: e.target.value })}
@@ -388,7 +483,7 @@ export default function DemoScanPage() {
                 type="button"
                 onClick={handleSaveToLedger}
                 style={{
-                  background: '#7A222B',
+                  background: transactionType === 'INCOME' ? '#0D9488' : '#7A222B',
                   color: '#FFFFFF',
                   border: 'none',
                   padding: '12px 24px',
@@ -401,9 +496,13 @@ export default function DemoScanPage() {
                   gap: '8px',
                   flex: 1,
                   justifyContent: 'center',
+                  boxShadow: transactionType === 'INCOME'
+                    ? '0 3px 10px rgba(13, 148, 136, 0.25)'
+                    : '0 3px 10px rgba(122, 34, 43, 0.25)',
+                  transition: 'all 0.15s ease',
                 }}
               >
-                <CheckCircle2 size={16} /> Save to Live Demo Ledger →
+                <CheckCircle2 size={16} /> Save {transactionType === 'INCOME' ? 'Income' : 'Expense'} to Live Demo Ledger →
               </button>
               <button
                 type="button"

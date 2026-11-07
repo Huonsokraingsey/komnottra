@@ -12,6 +12,8 @@ import {
   ShieldCheck,
   Receipt,
   Sparkles,
+  ArrowUpRight,
+  ArrowDownLeft,
 } from 'lucide-react';
 import { useDemo } from '@/context/DemoContext';
 import styles from '../demo.module.css';
@@ -23,21 +25,34 @@ export default function DemoHomePage() {
     setBaseCurrency,
     exchangeRate,
     setExchangeRate,
-    totalSpendKhr,
-    totalSpendUsd,
+    totalExpenseKhr,
+    totalExpenseUsd,
+    totalIncomeKhr,
+    totalIncomeUsd,
     approvedCount,
     pendingCount,
     setSelectedReceiptForModal,
   } = useDemo();
 
   const isUsd = baseCurrency === 'USD';
-  const displayTotal = isUsd
-    ? `$${totalSpendUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-    : `${Math.round(totalSpendKhr).toLocaleString()} ៛`;
 
-  const subTotal = isUsd
-    ? `≈ ${Math.round(totalSpendKhr).toLocaleString()} ៛`
-    : `≈ $${totalSpendUsd.toFixed(2)}`;
+  // Income Display
+  const displayIncome = isUsd
+    ? `$${totalIncomeUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    : `${Math.round(totalIncomeKhr).toLocaleString()} ៛`;
+
+  const subIncome = isUsd
+    ? `≈ ${Math.round(totalIncomeKhr).toLocaleString()} ៛`
+    : `≈ $${totalIncomeUsd.toFixed(2)}`;
+
+  // Expense Display
+  const displayExpense = isUsd
+    ? `$${totalExpenseUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    : `${Math.round(totalExpenseKhr).toLocaleString()} ៛`;
+
+  const subExpense = isUsd
+    ? `≈ ${Math.round(totalExpenseKhr).toLocaleString()} ៛`
+    : `≈ $${totalExpenseUsd.toFixed(2)}`;
 
   return (
     <div className={styles.homeContainer}>
@@ -90,15 +105,27 @@ export default function DemoHomePage() {
 
       {/* KPI Cards Grid */}
       <div className={styles.kpiGrid}>
-        <div className={styles.kpiCardHero}>
+        {/* Total Income */}
+        <div className={styles.kpiCard}>
           <div style={{ display: 'flex', justifyContent: 'space-between', color: '#8C8075', marginBottom: '8px' }}>
-            <span style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase' }}>Total Expenses</span>
-            <TrendingUp size={16} color="#7A222B" />
+            <span style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase' }}>Total Income</span>
+            <ArrowDownLeft size={16} color="#0D9488" />
           </div>
-          <div style={{ fontSize: '24px', fontWeight: 800, color: '#7A222B' }}>{displayTotal}</div>
-          <div style={{ fontSize: '12px', color: '#8C8075', marginTop: '4px' }}>{subTotal}</div>
+          <div style={{ fontSize: '24px', fontWeight: 800, color: '#0D9488' }}>{displayIncome}</div>
+          <div style={{ fontSize: '12px', color: '#8C8075', marginTop: '4px' }}>{subIncome}</div>
         </div>
 
+        {/* Total Expenses */}
+        <div className={styles.kpiCard}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#8C8075', marginBottom: '8px' }}>
+            <span style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase' }}>Total Expenses</span>
+            <ArrowUpRight size={16} color="#7A222B" />
+          </div>
+          <div style={{ fontSize: '24px', fontWeight: 800, color: '#7A222B' }}>{displayExpense}</div>
+          <div style={{ fontSize: '12px', color: '#8C8075', marginTop: '4px' }}>{subExpense}</div>
+        </div>
+
+        {/* Approved Receipts */}
         <div className={styles.kpiCard}>
           <div style={{ display: 'flex', justifyContent: 'space-between', color: '#8C8075', marginBottom: '8px' }}>
             <span style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase' }}>Approved Receipts</span>
@@ -108,6 +135,7 @@ export default function DemoHomePage() {
           <div style={{ fontSize: '12px', color: '#10B981', fontWeight: 600, marginTop: '4px' }}>Verified & Booked</div>
         </div>
 
+        {/* Pending Approvals */}
         <div className={styles.kpiCard}>
           <div style={{ display: 'flex', justifyContent: 'space-between', color: '#8C8075', marginBottom: '8px' }}>
             <span style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase' }}>Pending Approvals</span>
@@ -143,6 +171,7 @@ export default function DemoHomePage() {
               <tr style={{ background: '#F8F5EE', borderBottom: '1px solid #EFE8DE', color: '#6B5E55', fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                 <th style={{ padding: '12px 16px' }}>Date</th>
                 <th style={{ padding: '12px 16px' }}>Vendor / Payee</th>
+                <th style={{ padding: '12px 16px' }}>Type</th>
                 <th style={{ padding: '12px 16px' }}>TIN Status</th>
                 <th style={{ padding: '12px 16px' }}>Category</th>
                 <th style={{ padding: '12px 16px' }}>Status</th>
@@ -154,7 +183,7 @@ export default function DemoHomePage() {
               {receipts.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={7}
+                    colSpan={8}
                     style={{
                       textAlign: 'center',
                       padding: '56px 20px',
@@ -218,6 +247,7 @@ export default function DemoHomePage() {
               ) : (
                 receipts.map((r, idx) => {
                   const isApproved = r.status === 'APPROVED';
+                  const isIncome = r.type === 'INCOME';
                   return (
                     <tr
                       key={r.id || idx}
@@ -233,6 +263,31 @@ export default function DemoHomePage() {
                       <td style={{ padding: '14px 16px' }}>
                         <div style={{ fontWeight: 700, color: '#1F1916' }}>{r.payee}</div>
                         <div style={{ fontSize: '11px', color: '#8C8075' }}>#{r.receiptNo || '—'}</div>
+                      </td>
+                      <td style={{ padding: '14px 16px' }}>
+                        <span
+                          style={{
+                            fontSize: '11px',
+                            fontWeight: 800,
+                            padding: '3px 8px',
+                            borderRadius: '6px',
+                            background: isIncome ? '#E6F4EA' : '#FCE8E6',
+                            color: isIncome ? '#0F766E' : '#7A222B',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                          }}
+                        >
+                          {isIncome ? (
+                            <>
+                              <ArrowDownLeft size={11} /> Income
+                            </>
+                          ) : (
+                            <>
+                              <ArrowUpRight size={11} /> Expense
+                            </>
+                          )}
+                        </span>
                       </td>
                       <td style={{ padding: '14px 16px' }}>
                         {r.vendorTin ? (
@@ -272,8 +327,8 @@ export default function DemoHomePage() {
                         </span>
                       </td>
                       <td style={{ padding: '14px 16px', textAlign: 'right', whiteSpace: 'nowrap' }}>
-                        <div style={{ fontWeight: 800, color: '#1F1916' }}>
-                          {r.currency === 'USD' ? `$${r.total.toFixed(2)}` : `${r.total.toLocaleString()} ៛`}
+                        <div style={{ fontWeight: 800, color: isIncome ? '#0D9488' : '#1F1916' }}>
+                          {isIncome ? '+' : '-'}{r.currency === 'USD' ? `$${r.total.toFixed(2)}` : `${r.total.toLocaleString()} ៛`}
                         </div>
                         <div style={{ fontSize: '10px', color: '#8C8075' }}>
                           {r.currency === 'USD'
