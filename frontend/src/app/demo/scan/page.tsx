@@ -15,15 +15,18 @@ import {
 } from 'lucide-react';
 import { useDemo } from '@/context/DemoContext';
 import { ReceiptData } from '@/types';
+import styles from '../demo.module.css';
 
 export default function DemoScanPage() {
   const router = useRouter();
   const { addReceipt, exchangeRate, categories, departments, extractionSettings } = useDemo();
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const uploadInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
   const [isScanning, setIsScanning] = useState<boolean>(false);
   const [scanStepText, setScanStepText] = useState<string>('');
   const [errorMessage, setErrorMessage] = useState<string>('');
+  const [isDragOver, setIsDragOver] = useState<boolean>(false);
 
   // Result state
   const [scannedResult, setScannedResult] = useState<{
@@ -42,10 +45,7 @@ export default function DemoScanPage() {
   } | null>(null);
 
   // Real Camera / File Upload Handler
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
+  const processFile = async (file: File) => {
     setIsScanning(true);
     setErrorMessage('');
     setScanStepText('Uploading photo & stripping EXIF metadata...');
@@ -89,9 +89,28 @@ export default function DemoScanPage() {
     } finally {
       setIsScanning(false);
       setScanStepText('');
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
+      if (uploadInputRef.current) {
+        uploadInputRef.current.value = '';
       }
+      if (cameraInputRef.current) {
+        cameraInputRef.current.value = '';
+      }
+    }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      processFile(file);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDragOver(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) {
+      processFile(file);
     }
   };
 
@@ -129,114 +148,65 @@ export default function DemoScanPage() {
   };
 
   return (
-    <div style={{ maxWidth: '800px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      {/* Title */}
-      <div>
-        <h1 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 6px 0', color: '#1F1916' }}>
-          Live Gemini AI Receipt Scanner
-        </h1>
-        <p style={{ margin: 0, color: '#6B5E55', fontSize: '14px' }}>
-          Upload or take a photo of any receipt to extract vendor, line items, VAT, and totals in real-time.
-        </p>
-      </div>
-
+    <div style={{ maxWidth: '800px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {errorMessage && (
         <div style={{ background: '#FCE8E6', border: '1px solid #F7A8A3', color: '#C5221F', padding: '12px 16px', borderRadius: '10px', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '8px' }}>
           <AlertTriangle size={16} /> {errorMessage}
         </div>
       )}
 
-      {/* Single Clean Scanner Card */}
+      {/* Hidden File / Camera Inputs */}
+      <input
+        ref={uploadInputRef}
+        type="file"
+        accept="image/*"
+        style={{ display: 'none' }}
+        onChange={handleFileChange}
+      />
+      <input
+        ref={cameraInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        style={{ display: 'none' }}
+        onChange={handleFileChange}
+      />
+
+      {/* Upload and Capture Actions */}
       {!scannedResult && !isScanning && (
-        <div
-          style={{
-            background: '#FFFFFF',
-            border: '1px solid #EFE8DE',
-            borderRadius: '16px',
-            padding: '36px 28px',
-            boxShadow: '0 4px 16px rgba(0, 0, 0, 0.03)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '24px',
-          }}
-        >
-          <div style={{ textAlign: 'center', maxWidth: '480px', margin: '0 auto' }}>
-            <div
-              style={{
-                width: '56px',
-                height: '56px',
-                borderRadius: '50%',
-                background: '#F8F5EE',
-                border: '1px solid #EFE8DE',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#7A222B',
-                margin: '0 auto 14px auto',
-              }}
-            >
-              <Camera size={28} />
-            </div>
-            <h2 style={{ fontSize: '20px', fontWeight: 800, margin: '0 0 8px 0', color: '#1F1916' }}>
-              Snap or Upload Receipt
-            </h2>
-            <p style={{ fontSize: '14px', color: '#6B5E55', margin: 0, lineHeight: 1.5 }}>
-              Use your device camera to take a photo or select an existing receipt image to scan with AI.
-            </p>
-          </div>
-
+        <div className={styles.scanActionsGrid}>
+          {/* Upload */}
           <div
-            onClick={() => fileInputRef.current?.click()}
-            style={{
-              border: '2px dashed #D5C8B8',
-              borderRadius: '14px',
-              padding: '48px 20px',
-              textAlign: 'center',
-              background: '#FCFAF7',
-              cursor: 'pointer',
-              transition: 'all 0.15s ease',
+            onClick={() => uploadInputRef.current?.click()}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragOver(true);
             }}
+            onDragLeave={() => setIsDragOver(false)}
+            onDrop={handleDrop}
+            className={`${styles.scanOptionCard} ${styles.scanOptionCardUpload} ${isDragOver ? styles.scanOptionCardDragOver : ''}`}
           >
-            <Upload size={38} color="#7A222B" style={{ margin: '0 auto 12px auto' }} />
-            <div style={{ fontSize: '15px', fontWeight: 700, color: '#1F1916' }}>
-              Tap to capture with camera or browse files
+            <div className={`${styles.scanOptionIconWrapper} ${styles.scanOptionIconUpload}`}>
+              <Upload size={26} />
             </div>
-            <div style={{ fontSize: '12px', color: '#8C8075', marginTop: '6px' }}>
-              Supports JPG, PNG, WebP, HEIC
+            <div>
+              <h2 className={styles.scanOptionTitle}>Upload</h2>
+              <p className={styles.scanOptionDesc}>Select photo or browse files</p>
             </div>
           </div>
 
-          <input
-            type="file"
-            ref={fileInputRef}
-            onChange={handleFileUpload}
-            accept="image/*"
-            capture="environment"
-            style={{ display: 'none' }}
-          />
-
-          <div style={{ display: 'flex', justifyContent: 'center' }}>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              style={{
-                background: '#7A222B',
-                color: '#FFFFFF',
-                border: 'none',
-                padding: '14px 28px',
-                borderRadius: '10px',
-                fontSize: '15px',
-                fontWeight: 700,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '8px',
-                boxShadow: '0 4px 14px rgba(122, 34, 43, 0.25)',
-                transition: 'all 0.15s ease',
-              }}
-            >
-              <Camera size={18} /> Open Camera / Files
-            </button>
+          {/* Capture */}
+          <div
+            onClick={() => cameraInputRef.current?.click()}
+            className={styles.scanOptionCard}
+          >
+            <div className={`${styles.scanOptionIconWrapper} ${styles.scanOptionIconCapture}`}>
+              <Camera size={26} />
+            </div>
+            <div>
+              <h2 className={styles.scanOptionTitle}>Capture</h2>
+              <p className={styles.scanOptionDesc}>Take photo with camera</p>
+            </div>
           </div>
         </div>
       )}
