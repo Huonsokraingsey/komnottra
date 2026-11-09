@@ -56,6 +56,8 @@ interface DemoContextType {
   addDepartment: (dept: string) => void;
   removeDepartment: (dept: string) => void;
   addReceipt: (receipt: ReceiptData) => void;
+  addReceipts: (receipts: ReceiptData[]) => void;
+  updateReceipt: (receipt: ReceiptData) => void;
   approveReceipt: (id: string) => void;
   rejectReceipt: (id: string) => void;
   deleteReceipt: (id: string) => void;
@@ -230,6 +232,19 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     saveReceiptsToStorage(updated);
   };
 
+  const addReceipts = (newItems: ReceiptData[]) => {
+    const updated = [...newItems, ...receipts];
+    saveReceiptsToStorage(updated);
+  };
+
+  const updateReceipt = (updatedReceipt: ReceiptData) => {
+    const updated = receipts.map((r) => (r.id === updatedReceipt.id ? updatedReceipt : r));
+    saveReceiptsToStorage(updated);
+    if (selectedReceiptForModal?.id === updatedReceipt.id) {
+      setSelectedReceiptForModal(updatedReceipt);
+    }
+  };
+
   const approveReceipt = (id: string) => {
     const updated = receipts.map((r) =>
       r.id === id
@@ -334,6 +349,8 @@ export function DemoProvider({ children }: { children: ReactNode }) {
         addDepartment,
         removeDepartment,
         addReceipt,
+        addReceipts,
+        updateReceipt,
         approveReceipt,
         rejectReceipt,
         deleteReceipt,
