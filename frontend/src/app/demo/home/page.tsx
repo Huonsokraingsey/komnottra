@@ -132,7 +132,6 @@ export default function DemoHomePage() {
             <CheckCircle2 size={16} color="#10B981" />
           </div>
           <div style={{ fontSize: '24px', fontWeight: 800, color: '#1F1916' }}>{approvedCount} Receipts</div>
-          <div style={{ fontSize: '12px', color: '#10B981', fontWeight: 600, marginTop: '4px' }}>Verified & Booked</div>
         </div>
 
         {/* Pending Approvals */}
