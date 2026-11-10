@@ -9,6 +9,31 @@ from typing import List, Dict, Any, Optional
 from app.config import settings
 from app.models.entities import Receipt
 from app.core.sanitize import sanitize_excel_cell
+from datetime import date, datetime
+
+_DATE_FORMATS = ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y", "%Y/%m/%d")
+
+
+def parse_receipt_date(value: Any) -> Optional[date]:
+    """Receipts store dates as text in a few formats (2026-11-10 or 10/11/2026)."""
+    text = str(value or "").strip()[:10]
+    for fmt in _DATE_FORMATS:
+        try:
+            return datetime.strptime(text, fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
+def format_receipt_date(value: Any) -> str:
+    """Shows every date the same way in reports: DD/MM/YYYY."""
+    d = parse_receipt_date(value)
+    return d.strftime("%d/%m/%Y") if d else (str(value).strip() if value else "—")
+
+
+def _receipt_date_key(item: Any) -> date:
+    raw = item.get("date") if isinstance(item, dict) else getattr(item, "date", None)
+    return parse_receipt_date(raw) or date.max
 
 
 def extract_items_from_receipt(r: Any) -> List[Dict[str, Any]]:
@@ -228,195 +253,190 @@ def extract_items_from_receipt(r: Any) -> List[Dict[str, Any]]:
     return valid_items
 
 
-def generate_expense_ledger_excel(receipts: List[Receipt], approver_default: str = "Workspace Approver") -> io.BytesIO:
+def _ledger_field(r: Any, attr: str, key: str, default: Any = None) -> Any:
+    """Reads a value from an ORM receipt or from a camelCase dict."""
+    value = r.get(key) if isinstance(r, dict) else getattr(r, attr, None)
+    return default if value in (None, "") else value
+
+
+def _person_name(person: Any) -> Optional[str]:
+    if isinstance(person, dict):
+        return person.get("name") or person.get("email")
+    if person is not None:
+        return getattr(person, "name", None) or getattr(person, "email", None)
+    return None
+
+
+def generate_expense_ledger_excel(
+    receipts: List[Receipt], base_currency: str = "KHR", exchange_rate: float = 4100.0
+) -> io.BytesIO:
     """
-    Generates a Cambodian-standard formatted Excel ledger with:
-    1. Signature deep burgundy header row (#7A222B)
-    2. Protection against CSV/Formula Injection attacks (CWE-1236)
-    3. Proper KHR/USD number formats and colors
-    4. Real Excel SUM formula footer row for accountant audits
+    General ledger: every receipt (income and expense) with a Type column, plus
+    Total income, Total expenses and Net in the workspace's main currency.
+    Cells are sanitized against formula injection (CWE-1236).
     """
+    base = "USD" if (base_currency or "").upper() == "USD" else "KHR"
+    base_fmt = "$#,##0.00" if base == "USD" else '#,##0 "៛"'
+
     wb = Workbook()
     ws = wb.active
-    ws.title = "Expense Ledger"
+    ws.title = "Ledger"
     ws.views.sheetView[0].showGridLines = True
 
     headers = [
-        ("No.", 8),
-        ("Date", 14),
-        ("Receipt no.", 16),
-        ("Payee", 26),
-        ("Vendor TIN", 18),
-        ("Description", 26),
+        ("No.", 7),
+        ("Date", 13),
+        ("Type", 11),
+        ("Receipt no.", 15),
+        ("Payee / Client", 26),
+        ("Vendor TIN", 17),
+        ("Description", 28),
         ("Claimant", 18),
-        ("Department", 18),
-        ("Project / budget line", 24),
+        ("Department", 17),
+        ("Project / budget line", 22),
         ("Expense code", 16),
-        ("Payment method", 16),
+        ("Payment method", 15),
         ("Currency", 10),
-        ("Rate", 10),
-        ("Amount excl. VAT", 18),
-        ("VAT", 14),
-        ("Total", 16),
-        ("Total (KHR equiv.)", 20),
-        ("Status", 14),
+        ("Rate", 9),
+        ("Amount excl. VAT", 17),
+        ("VAT", 13),
+        ("Total", 15),
+        (f"Total ({base})", 18),
+        ("Status", 13),
         ("Approved by", 18),
     ]
+    col = {name: i for i, (name, _) in enumerate(headers, start=1)}
+    type_col = get_column_letter(col["Type"])
+    base_col_idx = col[f"Total ({base})"]
+    base_col = get_column_letter(base_col_idx)
+    numeric_cols = {col["Rate"], col["Amount excl. VAT"], col["VAT"], col["Total"], base_col_idx}
 
-    # Set column widths
-    for idx, (header_name, col_width) in enumerate(headers, start=1):
-        col_letter = get_column_letter(idx)
-        ws.column_dimensions[col_letter].width = col_width
+    for idx, (_, width) in enumerate(headers, start=1):
+        ws.column_dimensions[get_column_letter(idx)].width = width
 
-    # Header Row Styling
+    # Header row
     burgundy_fill = PatternFill(start_color="7A222B", end_color="7A222B", fill_type="solid")
     header_font = Font(name="Segoe UI", size=10, bold=True, color="FFFFFF")
-    thin_border_side = Side(style="thin", color="5A1820")
-    medium_bottom_side = Side(style="medium", color="5A1820")
-    header_border = Border(top=thin_border_side, left=thin_border_side, right=thin_border_side, bottom=medium_bottom_side)
-
+    thin = Side(style="thin", color="5A1820")
+    header_border = Border(top=thin, left=thin, right=thin, bottom=Side(style="medium", color="5A1820"))
     ws.row_dimensions[1].height = 26
-    for col_idx, (header_name, _) in enumerate(headers, start=1):
-        cell = ws.cell(row=1, column=col_idx, value=header_name)
+    for idx, (name, _) in enumerate(headers, start=1):
+        cell = ws.cell(row=1, column=idx, value=name)
         cell.fill = burgundy_fill
         cell.font = header_font
         cell.border = header_border
-        if col_idx in (13, 14, 15, 16, 17):  # Numeric headers right aligned
-            cell.alignment = Alignment(vertical="center", horizontal="right")
-        else:
-            cell.alignment = Alignment(vertical="center", horizontal="left")
+        cell.alignment = Alignment(vertical="center", horizontal="right" if idx in numeric_cols else "left")
+    ws.freeze_panes = "A2"
 
-    # Data Rows
     zebra_fill = PatternFill(start_color="FDFBF8", end_color="FDFBF8", fill_type="solid")
-    data_border_side = Side(style="thin", color="EFE8DE")
-    data_border = Border(bottom=data_border_side, right=data_border_side)
+    data_side = Side(style="thin", color="EFE8DE")
+    data_border = Border(bottom=data_side, right=data_side)
+    income_font = Font(name="Segoe UI", size=9.5, bold=True, color="0F766E")
+    expense_font = Font(name="Segoe UI", size=9.5, bold=True, color="991B1B")
 
     current_row = 2
     for idx, r in enumerate(receipts):
-        ws.row_dimensions[current_row].height = 24
-        is_even = (idx % 2 == 0)
+        is_income = str(_ledger_field(r, "type", "type", "EXPENSE")).upper() == "INCOME"
+        currency_val = str(_ledger_field(r, "currency", "currency", "KHR")).upper()
+        stored_rate = float(_ledger_field(r, "rate", "rate", 0.0) or 0.0)
+        # Riel receipts are saved with rate 1, so fall back to the workspace rate.
+        rate_val = stored_rate if stored_rate > 1 else float(exchange_rate or 4100.0)
+        total_val = float(_ledger_field(r, "total", "total", 0.0))
+        vat_val = float(_ledger_field(r, "vat", "vat", 0.0))
+        excl_val = float(_ledger_field(r, "amount_excl_vat", "amountExclVat", max(0.0, total_val - vat_val)))
+        status_val = str(_ledger_field(r, "status", "status", "APPROVED"))
 
-        if isinstance(r, dict):
-            claimant_val = r.get("claimant")
-            claimant_name = claimant_val.get("name", "—") if isinstance(claimant_val, dict) else (claimant_val or "—")
-            approved_by_val = r.get("approvedBy") or r.get("approved_by")
-            approved_by_name = approved_by_val.get("name", "—") if isinstance(approved_by_val, dict) else (approver_default if r.get("status") == "APPROVED" else "—")
-            
-            date_val = str(r.get("date") or "—")
-            receipt_no_val = str(r.get("receiptNo") or r.get("receipt_no") or "—")
-            payee_val = str(r.get("payee") or "—")
-            vendor_tin_val = str(r.get("vendorTin") or r.get("vendor_tin") or "—")
-            description_val = str(r.get("description") or "—")
-            department_val = str(r.get("department") or "—")
-            project_val = str(r.get("project") or "—")
-            expense_code_val = str(r.get("expenseCode") or r.get("expense_code") or "—")
-            payment_method_val = str(r.get("paymentMethod") or r.get("payment_method") or "—")
-            currency_val = str(r.get("currency") or "KHR")
-            rate_val = float(r.get("rate") or 4100)
-            amount_excl_vat_val = float(r.get("amountExclVat") or r.get("amount_excl_vat") or 0)
-            vat_val = float(r.get("vat") or 0)
-            total_val = float(r.get("total") or 0)
-            total_base_equiv_val = float(r.get("totalBaseEquiv") or r.get("total_base_equiv") or (total_val if currency_val == "KHR" else total_val * rate_val))
-            status_val = str(r.get("status") or "APPROVED")
+        # Convert with the receipt's own rate so totals stay right even if the main currency changes later.
+        if currency_val == base:
+            base_val = total_val
+        elif base == "USD":
+            base_val = round(total_val / rate_val, 2) if rate_val else 0.0
         else:
-            claimant_name = r.claimant.name if r.claimant and r.claimant.name else "—"
-            approved_by_name = r.approved_by.name if r.approved_by and r.approved_by.name else (approver_default if r.status == "APPROVED" else "—")
-            date_val = r.date or "—"
-            receipt_no_val = r.receipt_no or "—"
-            payee_val = r.payee or "—"
-            vendor_tin_val = r.vendor_tin or "—"
-            description_val = r.description or "—"
-            department_val = r.department or "—"
-            project_val = r.project or "—"
-            expense_code_val = r.expense_code or "—"
-            payment_method_val = r.payment_method or "—"
-            currency_val = r.currency
-            rate_val = r.rate
-            amount_excl_vat_val = r.amount_excl_vat
-            vat_val = r.vat
-            total_val = r.total
-            total_base_equiv_val = r.total_base_equiv
-            status_val = r.status
+            base_val = round(total_val * rate_val)
+
+        claimant = r.get("claimant") if isinstance(r, dict) else getattr(r, "claimant", None)
+        approver = (r.get("approvedBy") or r.get("approved_by")) if isinstance(r, dict) else getattr(r, "approved_by", None)
 
         row_values = [
             idx + 1,
-            sanitize_excel_cell(date_val),
-            sanitize_excel_cell(receipt_no_val),
-            sanitize_excel_cell(payee_val),
-            sanitize_excel_cell(vendor_tin_val),
-            sanitize_excel_cell(description_val),
-            sanitize_excel_cell(claimant_name),
-            sanitize_excel_cell(department_val),
-            sanitize_excel_cell(project_val),
-            sanitize_excel_cell(expense_code_val),
-            sanitize_excel_cell(payment_method_val),
+            format_receipt_date(_ledger_field(r, "date", "date")),
+            "Income" if is_income else "Expense",
+            sanitize_excel_cell(str(_ledger_field(r, "receipt_no", "receiptNo", "—"))),
+            sanitize_excel_cell(str(_ledger_field(r, "payee", "payee", "—"))),
+            sanitize_excel_cell(str(_ledger_field(r, "vendor_tin", "vendorTin", "—"))),
+            sanitize_excel_cell(str(_ledger_field(r, "description", "description", "—"))),
+            sanitize_excel_cell(_person_name(claimant) or "—"),
+            sanitize_excel_cell(str(_ledger_field(r, "department", "department", "—"))),
+            sanitize_excel_cell(str(_ledger_field(r, "project", "project", "—"))),
+            sanitize_excel_cell(str(_ledger_field(r, "expense_code", "expenseCode", "—"))),
+            sanitize_excel_cell(str(_ledger_field(r, "payment_method", "paymentMethod", "—"))),
             currency_val,
             rate_val,
-            amount_excl_vat_val,
+            excl_val,
             vat_val,
             total_val,
-            total_base_equiv_val,
+            base_val,
             status_val,
-            sanitize_excel_cell(approved_by_name),
+            sanitize_excel_cell(_person_name(approver) or "—"),
         ]
 
-        for col_idx, val in enumerate(row_values, start=1):
-            cell = ws.cell(row=current_row, column=col_idx, value=val)
+        money_fmt = "$#,##0.00" if currency_val == "USD" else "#,##0"
+        for c_idx, val in enumerate(row_values, start=1):
+            cell = ws.cell(row=current_row, column=c_idx, value=val)
             cell.font = Font(name="Segoe UI", size=9.5)
             cell.border = data_border
-            cell.alignment = Alignment(vertical="center")
-
-            if is_even:
+            cell.alignment = Alignment(vertical="center", horizontal="right" if c_idx in numeric_cols else "left")
+            if idx % 2 == 0:
                 cell.fill = zebra_fill
 
-            # Format numbers
-            if col_idx == 13:  # Rate
+            if c_idx == col["Type"]:
+                cell.font = income_font if is_income else expense_font
+            elif c_idx == col["Rate"]:
                 cell.number_format = "#,##0"
-                cell.alignment = Alignment(vertical="center", horizontal="right")
-            elif col_idx in (14, 15):  # Amount excl VAT, VAT
-                cell.number_format = "$#,##0.00" if currency_val == "USD" else "#,##0"
-                cell.alignment = Alignment(vertical="center", horizontal="right")
-            elif col_idx == 16:  # Total
-                cell.number_format = "$#,##0.00" if currency_val == "USD" else "#,##0"
-                cell.alignment = Alignment(vertical="center", horizontal="right")
+            elif c_idx in (col["Amount excl. VAT"], col["VAT"]):
+                cell.number_format = money_fmt
+            elif c_idx == col["Total"]:
+                cell.number_format = money_fmt
                 cell.font = Font(name="Segoe UI", size=9.5, bold=True, color="1A73E8")
-            elif col_idx == 17:  # Total KHR
-                cell.number_format = "#,##0"
-                cell.alignment = Alignment(vertical="center", horizontal="right")
-                cell.font = Font(name="Segoe UI", size=9.5, bold=True, color="137333")
-            elif col_idx == 18:  # Status
-                if status_val == "APPROVED":
-                    cell.font = Font(name="Segoe UI", size=9.5, bold=True, color="137333")
-                elif status_val == "REIMBURSED":
-                    cell.font = Font(name="Segoe UI", size=9.5, bold=True, color="1A73E8")
-                else:
-                    cell.font = Font(name="Segoe UI", size=9.5, bold=True, color="D97706")
+            elif c_idx == base_col_idx:
+                cell.number_format = base_fmt
+                cell.font = Font(name="Segoe UI", size=9.5, bold=True, color="0F766E" if is_income else "1F1916")
+            elif c_idx == col["Status"]:
+                color = {"APPROVED": "137333", "REIMBURSED": "1A73E8"}.get(status_val, "D97706")
+                cell.font = Font(name="Segoe UI", size=9.5, bold=True, color=color)
 
         current_row += 1
 
-    # Summary Row with Formula
-    last_data_row = current_row - 1
-    if last_data_row >= 2:
-        ws.row_dimensions[current_row].height = 26
-        summary_fill = PatternFill(start_color="F5EFE6", end_color="F5EFE6", fill_type="solid")
-
-        # Merge A:P for summary label
-        ws.merge_cells(start_row=current_row, start_column=1, end_row=current_row, end_column=16)
-        label_cell = ws.cell(row=current_row, column=1, value="Total (KHR equivalent)")
-        label_cell.font = Font(name="Segoe UI", size=10, bold=True, color="1F1916")
-        label_cell.alignment = Alignment(vertical="center", horizontal="left", indent=1)
-        label_cell.fill = summary_fill
-
-        # Total KHR Formula cell (Column Q is 17)
-        formula_cell = ws.cell(row=current_row, column=17, value=f"=SUM(Q2:Q{last_data_row})")
-        formula_cell.font = Font(name="Segoe UI", size=11, bold=True, color="137333")
-        formula_cell.number_format = '#,##0 "KHR"'
-        formula_cell.alignment = Alignment(vertical="center", horizontal="right")
-        formula_cell.fill = summary_fill
-
-        # Style remaining columns
-        for c_idx in (18, 19):
-            ws.cell(row=current_row, column=c_idx).fill = summary_fill
+    # Summary: Total income, Total expenses, Net (live Excel formulas)
+    last = current_row - 1
+    summary_fill = PatternFill(start_color="F5EFE6", end_color="F5EFE6", fill_type="solid")
+    if last >= 2:
+        type_range = f"{type_col}2:{type_col}{last}"
+        value_range = f"{base_col}2:{base_col}{last}"
+        rows = [
+            (f"Total income ({base})", f'=SUMIF({type_range},"Income",{value_range})', "0F766E"),
+            (f"Total expenses ({base})", f'=SUMIF({type_range},"Expense",{value_range})', "991B1B"),
+            (f"Net (income − expenses, {base})", f"={base_col}{current_row + 1}-{base_col}{current_row + 2}", "1F1916"),
+        ]
+        current_row += 1  # blank spacer row
+        for label, formula, color in rows:
+            ws.row_dimensions[current_row].height = 24
+            ws.merge_cells(start_row=current_row, start_column=1, end_row=current_row, end_column=base_col_idx - 1)
+            label_cell = ws.cell(row=current_row, column=1, value=label)
+            label_cell.font = Font(name="Segoe UI", size=10, bold=True, color="1F1916")
+            label_cell.alignment = Alignment(vertical="center", horizontal="right", indent=1)
+            for c_idx in range(1, len(headers) + 1):
+                ws.cell(row=current_row, column=c_idx).fill = summary_fill
+            total_cell = ws.cell(row=current_row, column=base_col_idx, value=formula)
+            total_cell.font = Font(name="Segoe UI", size=11, bold=True, color=color)
+            total_cell.number_format = base_fmt
+            total_cell.alignment = Alignment(vertical="center", horizontal="right")
+            current_row += 1
+    else:
+        ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=len(headers))
+        empty = ws.cell(row=2, column=1, value="No receipts for this period.")
+        empty.font = Font(name="Segoe UI", size=10, italic=True, color="8C8075")
+        empty.alignment = Alignment(vertical="center", horizontal="center")
 
     output = io.BytesIO()
     wb.save(output)
@@ -426,11 +446,12 @@ def generate_expense_ledger_excel(receipts: List[Receipt], approver_default: str
 
 def generate_gdt_sales_record_excel(
     receipts: list,
-    company_name: str = "Komnottra Demo Co., Ltd.",
-    tin: str = "K007- 9017XX869",
-    address: str = "#9X ផ្លូវ 24X សង្កាត់ ចតុមុខ ខណ្ឌដូនពេញ រាជធានីភ្នំពេញ",
-    month_year: str = "November-2026",
-    exchange_rate: float = 4015.0,
+    company_name: str = "",
+    company_name_km: str = "",
+    tin: str = "",
+    address: str = "",
+    month_year: str = "",
+    exchange_rate: float = 4100.0,
 ) -> io.BytesIO:
     """
     Generates the official Cambodian GDT Monthly Sales Record (សៀវភៅកត់ត្រាការលក់)
@@ -503,13 +524,13 @@ def generate_gdt_sales_record_excel(
     # Row 1-4: Header Block
     ws.row_dimensions[1].height = 24
     ws.merge_cells("A1:M1")
-    ws["A1"] = "កត់ត្រា ដេម៉ូ"
+    ws["A1"] = sanitize_excel_cell(company_name_km or company_name or "")
     ws["A1"].font = title_muol_font
     ws["A1"].alignment = Alignment(horizontal="center", vertical="center")
 
     ws.row_dimensions[2].height = 24
     ws.merge_cells("A2:M2")
-    ws["A2"] = sanitize_excel_cell(company_name or "Komnottra Demo Co., Ltd.")
+    ws["A2"] = sanitize_excel_cell(company_name if company_name_km else "")
     ws["A2"].font = co_title_font
     ws["A2"].alignment = Alignment(horizontal="center", vertical="center")
 
@@ -521,7 +542,7 @@ def generate_gdt_sales_record_excel(
 
     ws.row_dimensions[4].height = 20
     ws.merge_cells("A4:M4")
-    ws["A4"] = sanitize_excel_cell(month_year or "November-2026")
+    ws["A4"] = sanitize_excel_cell(month_year or "")
     ws["A4"].font = period_font
     ws["A4"].alignment = Alignment(horizontal="center", vertical="center")
 
@@ -529,19 +550,19 @@ def generate_gdt_sales_record_excel(
     ws.row_dimensions[6].height = 20
     ws["A6"] = "អាសយដ្ឋាន:"
     ws["A6"].font = label_bold_font
-    ws["B6"] = sanitize_excel_cell(address or "#9X ផ្លូវ 24X សង្កាត់ ចតុមុខ ខណ្ឌដូនពេញ រាជធានីភ្នំពេញ")
+    ws["B6"] = sanitize_excel_cell(address or "")
     ws["B6"].font = label_font
 
     ws["I6"] = "លេខអត្តសញ្ញាណកម្មអាករលើតម្លៃបន្ថែម TIN"
     ws["I6"].font = label_bold_font
-    ws["L6"] = sanitize_excel_cell(tin or "K007- 9017XX869")
+    ws["L6"] = sanitize_excel_cell(tin or "")
     ws["L6"].font = Font(name=FONT_SIEMREAP, size=9.5, bold=True, color="000000")
 
     # Row 7: Exchange Rate
     ws.row_dimensions[7].height = 20
     ws["I7"] = "Average Exchange Rate"
     ws["I7"].font = label_bold_font
-    ws["L7"] = float(exchange_rate or 4015.0)
+    ws["L7"] = float(exchange_rate or 4100.0)
     ws["L7"].font = Font(name=FONT_SIEMREAP, size=9.5, bold=True, color="000000")
     ws["L7"].number_format = "#,##0"
 
@@ -615,12 +636,7 @@ def generate_gdt_sales_record_excel(
                 income_receipts.append(r)
 
     # Sort chronologically by date
-    def _extract_date(item):
-        if isinstance(item, dict):
-            return str(item.get("date", ""))
-        return str(getattr(item, "date", ""))
-
-    income_receipts.sort(key=_extract_date)
+    income_receipts.sort(key=_receipt_date_key)
 
     # Populate Data Rows starting at Row 11
     current_row = 11
@@ -734,7 +750,7 @@ def generate_gdt_sales_record_excel(
 
                 # Header columns: populated on row 0, blank on subsequent item rows
                 if row_idx == 0:
-                    ws.cell(row=current_row, column=1, value=sanitize_excel_cell(str(r_date))).alignment = Alignment(horizontal="center", vertical="center")
+                    ws.cell(row=current_row, column=1, value=sanitize_excel_cell(format_receipt_date(r_date))).alignment = Alignment(horizontal="center", vertical="center")
                     ws.cell(row=current_row, column=2, value=sanitize_excel_cell(str(r_no))).alignment = Alignment(horizontal="center", vertical="center")
                     ws.cell(row=current_row, column=3, value=sanitize_excel_cell(str(r_client))).alignment = Alignment(horizontal="left", vertical="center", indent=1)
                     ws.cell(row=current_row, column=4, value=sanitize_excel_cell(str(r_tin) if has_tin else "")).alignment = Alignment(horizontal="center", vertical="center")
@@ -890,12 +906,13 @@ def generate_gdt_sales_record_excel(
 
 def generate_gdt_purchase_record_excel(
     receipts: list,
-    company_name: str = "Komnottra Demo Co., Ltd.",
-    tin: str = "K007- 9017XX869",
-    address: str = "#9X ផ្លូវ 24X សង្កាត់ ចតុមុខ ខណ្ឌដូនពេញ រាជធានីភ្នំពេញ",
-    month_year: str = "September-2018",
-    exchange_rate: float = 4092.0,
-    salary_exchange_rate: float = 4100.0,
+    company_name: str = "",
+    company_name_km: str = "",
+    tin: str = "",
+    address: str = "",
+    month_year: str = "",
+    exchange_rate: float = 4100.0,
+    salary_exchange_rate: Optional[float] = None,
 ) -> io.BytesIO:
     """
     Generates the official Cambodian GDT Monthly Purchase Record (សៀវភៅកត់ត្រាការទិញ)
@@ -968,13 +985,13 @@ def generate_gdt_purchase_record_excel(
     # Row 1-4: Header Block
     ws.row_dimensions[1].height = 24
     ws.merge_cells("A1:L1")
-    ws["A1"] = "កត់ត្រា ដេម៉ូ"
+    ws["A1"] = sanitize_excel_cell(company_name_km or company_name or "")
     ws["A1"].font = title_muol_font
     ws["A1"].alignment = Alignment(horizontal="center", vertical="center")
 
     ws.row_dimensions[2].height = 24
     ws.merge_cells("A2:L2")
-    ws["A2"] = sanitize_excel_cell(company_name or "Komnottra Demo Co., Ltd.")
+    ws["A2"] = sanitize_excel_cell(company_name if company_name_km else "")
     ws["A2"].font = co_title_font
     ws["A2"].alignment = Alignment(horizontal="center", vertical="center")
 
@@ -986,7 +1003,7 @@ def generate_gdt_purchase_record_excel(
 
     ws.row_dimensions[4].height = 20
     ws.merge_cells("A4:L4")
-    ws["A4"] = sanitize_excel_cell(month_year or "September-2018")
+    ws["A4"] = sanitize_excel_cell(month_year or "")
     ws["A4"].font = period_font
     ws["A4"].alignment = Alignment(horizontal="center", vertical="center")
 
@@ -994,12 +1011,12 @@ def generate_gdt_purchase_record_excel(
     ws.row_dimensions[6].height = 20
     ws["A6"] = "អាសយដ្ឋាន:"
     ws["A6"].font = label_bold_font
-    ws["B6"] = sanitize_excel_cell(address or "#9X ផ្លូវ 24X សង្កាត់ ចតុមុខ ខណ្ឌដូនពេញ រាជធានីភ្នំពេញ")
+    ws["B6"] = sanitize_excel_cell(address or "")
     ws["B6"].font = label_font
 
     ws["I6"] = "លេខអត្តសញ្ញាណកម្មអាករលើតម្លៃបន្ថែម TIN"
     ws["I6"].font = label_bold_font
-    ws["L6"] = sanitize_excel_cell(tin or "K007- 9017XX869")
+    ws["L6"] = sanitize_excel_cell(tin or "")
     ws["L6"].font = Font(name=FONT_SIEMREAP, size=9.5, bold=True, color="000000")
     ws["L6"].alignment = Alignment(horizontal="right", vertical="center")
 
@@ -1007,7 +1024,7 @@ def generate_gdt_purchase_record_excel(
     ws.row_dimensions[7].height = 19
     ws["I7"] = "Salary Exchange Rate"
     ws["I7"].font = label_font
-    ws["L7"] = float(salary_exchange_rate or 4100.0)
+    ws["L7"] = float(salary_exchange_rate or exchange_rate or 4100.0)
     ws["L7"].font = Font(name=FONT_SIEMREAP, size=9, color="333333")
     ws["L7"].number_format = "#,##0"
     ws["L7"].alignment = Alignment(horizontal="right", vertical="center")
@@ -1016,7 +1033,7 @@ def generate_gdt_purchase_record_excel(
     ws.row_dimensions[8].height = 20
     ws["I8"] = "Average Exchange Rate"
     ws["I8"].font = label_bold_font
-    ws["L8"] = float(exchange_rate or 4092.0)
+    ws["L8"] = float(exchange_rate or 4100.0)
     ws["L8"].font = Font(name=FONT_SIEMREAP, size=9.5, bold=True, color="000000")
     ws["L8"].number_format = "#,##0"
     ws["L8"].alignment = Alignment(horizontal="right", vertical="center")
@@ -1146,12 +1163,7 @@ def generate_gdt_purchase_record_excel(
                 expense_receipts.append(r)
 
     # Sort chronologically by date
-    def _extract_date(item):
-        if isinstance(item, dict):
-            return str(item.get("date", ""))
-        return str(getattr(item, "date", ""))
-
-    expense_receipts.sort(key=_extract_date)
+    expense_receipts.sort(key=_receipt_date_key)
 
     # Populate Data Rows starting at Row 14
     current_row = 14
@@ -1269,7 +1281,7 @@ def generate_gdt_purchase_record_excel(
 
                 # Populate invoice headers
                 if row_idx == 0:
-                    ws.cell(row=current_row, column=1, value=sanitize_excel_cell(str(r_date))).alignment = Alignment(horizontal="center", vertical="center")
+                    ws.cell(row=current_row, column=1, value=sanitize_excel_cell(format_receipt_date(r_date))).alignment = Alignment(horizontal="center", vertical="center")
                     ws.cell(row=current_row, column=2, value=sanitize_excel_cell(str(r_no))).alignment = Alignment(horizontal="center", vertical="center")
                     ws.cell(row=current_row, column=3, value=sanitize_excel_cell(str(r_vendor))).alignment = Alignment(horizontal="left", vertical="center")
                     ws.cell(row=current_row, column=4, value=sanitize_excel_cell(str(r_tin)) if r_tin else "").alignment = Alignment(horizontal="center", vertical="center")
