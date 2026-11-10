@@ -17,7 +17,6 @@ import {
 } from 'lucide-react';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { toIsoDate } from '@/lib/dateUtils';
-import { parseItemsFromDescription } from '@/lib/receiptItems';
 import { ReceiptLineItem } from '@/types';
 import styles from '@/styles/dashboard.module.css';
 
@@ -85,7 +84,7 @@ export function EditReceiptModal() {
 
   const items = editFormData.items && editFormData.items.length > 0
     ? editFormData.items
-    : (editFormData.description ? parseItemsFromDescription(editFormData.description) : [{ name: '', qty: 1, unitPrice: null, total: null }]);
+    : [{ name: '', qty: 1, unitPrice: null, total: null }];
 
   const handleItemChange = (index: number, field: keyof ReceiptLineItem, value: any) => {
     const updated = [...items];
@@ -113,15 +112,9 @@ export function EditReceiptModal() {
 
     updated[index] = cur;
 
-    const nonBlank = updated.filter((it) => it.name && it.name.trim());
-    const newDesc = nonBlank.length > 0
-      ? nonBlank.map((it) => `${it.name.trim()} (x${it.qty || 1})`).join(', ')
-      : editFormData.description;
-
     setEditFormData((prev) => ({
       ...prev,
       items: updated,
-      description: newDesc,
     }));
   };
 
@@ -135,14 +128,9 @@ export function EditReceiptModal() {
   const handleRemoveItem = (index: number) => {
     const updated = items.filter((_, idx) => idx !== index);
     const safeItems = updated.length > 0 ? updated : [{ name: '', qty: 1, unitPrice: null, total: null }];
-    const nonBlank = safeItems.filter((it) => it.name && it.name.trim());
-    const newDesc = nonBlank.length > 0
-      ? nonBlank.map((it) => `${it.name.trim()} (x${it.qty || 1})`).join(', ')
-      : '';
     setEditFormData((prev) => ({
       ...prev,
       items: safeItems,
-      description: newDesc,
     }));
   };
 
@@ -744,15 +732,16 @@ export function EditReceiptModal() {
               </div>
             </div>
 
-            {/* General Note / Memo */}
+            {/* Description: what the receipt was for. Used in the GDT report when there are no items. */}
             <div style={{ marginTop: '8px' }}>
-              <label className={styles.formLabel}>General Note / Memo (Optional)</label>
+              <label className={styles.formLabel}>Description (Optional)</label>
               <input
                 type="text"
                 className={styles.formInput}
                 value={editFormData.description}
                 onChange={(e) => setEditFormData((prev) => ({ ...prev, description: e.target.value }))}
-                placeholder="Optional memo or description for internal audit..."
+                placeholder="What was this for? e.g. Office electricity, October"
+                maxLength={300}
               />
             </div>
           </div>

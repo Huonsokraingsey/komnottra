@@ -14,32 +14,38 @@ def build_ocr_prompt(categories: List[str], departments: List[str]) -> str:
     departments_str = ", ".join(f'"{d}"' for d in departments) if departments else '"Administration", "Sales", "Engineering", "Operations", "General"'
 
     return f"""You are an expert Cambodian financial auditor and OCR parser specializing in Khmer and English receipts, tax invoices, and payment slips (such as ABA KHQR, PassApp, Lucky Supermarket, EDC electric bills).
-Analyze the provided receipt image and extract the following financial fields into strict JSON:
+Analyze the provided receipt image and return ONE JSON object with these fields. Copy numbers exactly as printed; never invent values.
 1. vendor: Merchant or business name (in English or Khmer).
-2. receiptNo: The invoice or receipt number (e.g. INV-0451, PA-88213), or generate a short reference if missing.
+2. receiptNo: The invoice or receipt number exactly as printed (e.g. INV-0451, PA-88213). If no number is printed, return "".
 3. date: Date in DD/MM/YYYY format.
-4. currency: "KHR" or "USD". If both are shown, pick the primary transaction currency.
-5. total: Total numeric amount paid (numbers only, no symbols).
-6. amountExclVat: Subtotal before VAT if tax is explicitly itemized; otherwise equal to total.
-7. vat: Explicit VAT amount only if clearly printed as VAT, tax, or អាករ on the receipt. If no VAT is explicitly shown or itemized, return 0.
-8. vendorTin: Cambodian Tax Identification Number starting with K or L (e.g. K001-100234567). If not found, return "—".
-9. category: Choose the best matching category from this company's approved list: [{categories_str}]. If none match, pick the closest one or "Other".
-10. department: Choose the best matching department for this expense from this company's list: [{departments_str}]. If unclear, pick the closest one or "General".
-11. confidence: An integer between 50 and 99 representing OCR confidence.
-12. warning: Any warning if text is partly handwritten or faded (e.g., "Partly handwritten: check amount"), or null if clear.
-13. note: Short summary description of purchased goods or service.
-14. items: Array of line items visible on the receipt. For EACH item listed on the receipt, extract:
-    - "name": Item description or product name (e.g. "Potato Chips", "Carrot", "Latte")
-    - "qty": Quantity or count of items as a number (e.g. 1, 2, 3; default to 1 if not explicitly stated)
-    - "unitPrice": Numeric price per single unit (or null if only line total is given)
-    - "total": Numeric total price for this line item
-    If no itemized list is present (e.g. a simple payment transfer slip or single-amount ticket), return an empty array [].
-
-Return ONLY the raw JSON object without markdown formatting."""
+4. currency: "KHR" or "USD". If both are shown, pick the currency of the grand total.
+5. total: The GRAND TOTAL actually paid, as printed on the receipt (after discounts, service charge and VAT). Numbers only.
+6. subtotal: The subtotal printed before discount, service charge and VAT, or null if not printed.
+7. discount: Total discount amount as a positive number, or 0 if none.
+8. serviceCharge: Service charge amount, or 0 if none.
+9. amountExclVat: Amount before VAT if tax is explicitly itemized; otherwise equal to total.
+10. vat: Explicit VAT amount only if clearly printed as VAT, tax, or អាករ on the receipt. Otherwise 0.
+11. vendorTin: Cambodian Tax Identification Number starting with K or L (e.g. K001-100234567). If not found, return "—".
+12. category: Choose the best matching category from this company's approved list: [{categories_str}]. If none match, pick the closest one or "Other".
+13. department: Choose the best matching department for this expense from this company's list: [{departments_str}]. If unclear, pick the closest one or "General".
+14. warning: A short warning if text is handwritten, faded, cut off or hard to read (e.g. "Partly handwritten: check amount"), or null if clear.
+15. items: Array of line items printed on the receipt. For EACH line extract:
+    - "name": Item description or product name (e.g. "Potato Chips", "Latte")
+    - "qty": Quantity as a number (1 if not stated)
+    - "unitPrice": Price per single unit, or null if only the line total is printed
+    - "total": Line total as printed
+    Do not include subtotal, discount, service charge, VAT or total lines as items.
+    If there is no itemized list (e.g. a payment transfer slip), return [].
+"""
 
 
 def parse_json_from_llm(text: str) -> Optional[Dict[str, Any]]:
-    """Extracts JSON safely even if wrapped in markdown code blocks."""
+    """Reads the JSON reply (JSON mode), tolerating stray markdown fences."""
+    try:
+        data = json.loads(text)
+        return data if isinstance(data, dict) else None
+    except Exception:
+        pass
     match = re.search(r"\{[\s\S]*\}", text)
     if match:
         try:
@@ -49,97 +55,134 @@ def parse_json_from_llm(text: str) -> Optional[Dict[str, Any]]:
     return None
 
 
+def _num(value: Any) -> float:
+    try:
+        return float(value or 0.0)
+    except (ValueError, TypeError):
+        return 0.0
+
+
+def _money(amount: float, currency: str) -> str:
+    return f"{amount:,.0f} ៛" if currency == "KHR" else f"${amount:,.2f}"
+
+
+def _parse_items(raw_items: Any) -> List[Dict[str, Any]]:
+    parsed_items: List[Dict[str, Any]] = []
+    if not isinstance(raw_items, list):
+        return parsed_items
+    for it in raw_items:
+        if not isinstance(it, dict):
+            continue
+        name = str(it.get("name") or it.get("description") or "").strip()
+        if not name:
+            continue
+        qty_val = _num(it.get("qty", 1)) or 1.0
+        raw_up = it.get("unitPrice", it.get("unit_price"))
+        unit_price = _num(raw_up) if raw_up is not None else None
+        line_total = _num(it.get("total"))
+
+        if line_total <= 0 and unit_price:
+            line_total = round(unit_price * qty_val, 2)
+        elif line_total > 0 and not unit_price and qty_val > 0:
+            unit_price = round(line_total / qty_val, 2)
+
+        parsed_items.append({
+            "name": name,
+            "qty": int(qty_val) if qty_val.is_integer() else qty_val,
+            "unitPrice": unit_price,
+            "total": line_total,
+        })
+    return parsed_items
+
+
+def normalize_ocr_result(parsed: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Turns Gemini's JSON into the scan result. The printed grand total always wins;
+    if the items don't add up to it, we keep the total and add a warning instead.
+    """
+    currency = "USD" if str(parsed.get("currency", "")).upper() == "USD" else "KHR"
+    items = _parse_items(parsed.get("items") or [])
+    items_sum = round(sum(_num(it.get("total")) for it in items), 2)
+
+    printed_total = _num(parsed.get("total"))
+    discount = abs(_num(parsed.get("discount")))
+    service = _num(parsed.get("serviceCharge"))
+    vat = _num(parsed.get("vat"))
+
+    warnings: List[str] = []
+    if parsed.get("warning"):
+        warnings.append(str(parsed["warning"]).strip())
+
+    if printed_total > 0:
+        total = printed_total
+        if items_sum > 0:
+            tolerance = 1.0 if currency == "USD" else 100.0
+            # Items may be listed with or without VAT; accept either.
+            candidates = (items_sum - discount + service, items_sum - discount + service + vat)
+            if all(abs(c - printed_total) > tolerance for c in candidates):
+                warnings.append(
+                    f"Items add up to {_money(items_sum, currency)} but the receipt total is "
+                    f"{_money(printed_total, currency)}. Please check the items."
+                )
+    else:
+        total = items_sum
+        if items_sum > 0:
+            warnings.append("No total found on the receipt; using the sum of the items. Please check.")
+        else:
+            warnings.append("Couldn't read the total. Please enter it.")
+
+    receipt_no = str(parsed.get("receiptNo") or "").strip()
+    if receipt_no.lower() in ("", "—", "-", "n/a", "none", "null"):
+        receipt_no = ""
+
+    total_qty = sum(float(it["qty"]) for it in items) if items else 1.0
+    amount_excl = _num(parsed.get("amountExclVat")) or max(0.0, total - vat)
+
+    return {
+        "vendor": str(parsed.get("vendor") or "").strip(),
+        "receiptNo": receipt_no,
+        "date": parsed.get("date") or "",
+        "currency": currency,
+        "total": total,
+        "amountExclVat": amount_excl,
+        "vat": vat,
+        "discount": discount,
+        "serviceCharge": service,
+        "vendorTin": str(parsed.get("vendorTin") or "—").strip() or "—",
+        "category": str(parsed.get("category") or "General"),
+        "department": str(parsed.get("department") or "General"),
+        "warning": " ".join(warnings) or None,
+        "items": items,
+        "totalQty": int(total_qty) if float(total_qty).is_integer() else total_qty,
+    }
+
+
 async def extract_receipt_with_gemini(
     image_bytes: bytes,
     mime_type: str = "image/jpeg",
     categories: Optional[List[str]] = None,
     departments: Optional[List[str]] = None,
 ) -> Optional[Dict[str, Any]]:
-    """
-    Executes Vision OCR extraction using Google Gemini Vision,
-    with fallback to OpenAI-compatible vision gateway if configured.
-    """
+    """Reads a receipt photo with Gemini Vision and returns the normalized scan result."""
     prompt = build_ocr_prompt(
         categories or ["Meals", "Transport", "Office supplies", "Utilities", "Other"],
         departments or ["Administration", "Sales", "Engineering", "Operations", "General"]
     )
 
-    # Google Gemini Vision OCR
     try:
         client = genai.Client(api_key=settings.GEMINI_API_KEY)
-        response = client.models.generate_content(
+        # Async client so one slow scan doesn't block other requests.
+        response = await client.aio.models.generate_content(
             model=settings.GEMINI_MODEL,
             contents=[
                 types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
                 prompt,
             ],
+            config=types.GenerateContentConfig(response_mime_type="application/json"),
         )
-
-        raw_text = response.text or ""
-        parsed = parse_json_from_llm(raw_text)
+        parsed = parse_json_from_llm(response.text or "")
         if parsed:
-            # Parse line items
-            raw_items = parsed.get("items") or []
-            parsed_items: List[Dict[str, Any]] = []
-            if isinstance(raw_items, list):
-                for it in raw_items:
-                    if isinstance(it, dict):
-                        name = str(it.get("name") or it.get("description") or "").strip()
-                        if not name:
-                            continue
-                        try:
-                            qty_val = float(it.get("qty", 1) or 1)
-                        except (ValueError, TypeError):
-                            qty_val = 1.0
-                        try:
-                            unit_price = float(it.get("unitPrice") or it.get("unit_price") or 0.0) if (it.get("unitPrice") is not None or it.get("unit_price") is not None) else None
-                        except (ValueError, TypeError):
-                            unit_price = None
-                        try:
-                            line_total = float(it.get("total", 0.0) or 0.0)
-                        except (ValueError, TypeError):
-                            line_total = 0.0
-
-                        if line_total <= 0 and unit_price is not None and unit_price > 0:
-                            line_total = round(unit_price * qty_val, 2)
-                        elif line_total > 0 and (unit_price is None or unit_price <= 0) and qty_val > 0:
-                            unit_price = round(line_total / qty_val, 2)
-
-                        parsed_items.append({
-                            "name": name,
-                            "qty": int(qty_val) if qty_val.is_integer() else qty_val,
-                            "unitPrice": unit_price,
-                            "total": line_total,
-                        })
-
-            total_qty = sum(float(it["qty"]) for it in parsed_items) if parsed_items else 1.0
-
-            # Direct line total sum: if items are extracted, total is the sum of items
-            items_sum = sum(float(it.get("total") or 0.0) for it in parsed_items)
-            raw_total = float(parsed.get("total", 0.0) or 0.0)
-            final_total = raw_total if (raw_total > 0 and abs(raw_total - items_sum) < 0.01) else (items_sum if items_sum > 0 else raw_total)
-
-            note = str(parsed.get("note", "")).strip()
-            if (not note or note.lower() in ("goods", "receipt", "purchase", "general")) and parsed_items:
-                note = ", ".join(f"{it['name']} (x{it['qty']} - ${it['total']:.2f})" if it.get("total") else f"{it['name']} (x{it['qty']})" for it in parsed_items)
-
-            return {
-                "vendor": str(parsed.get("vendor", "")).strip(),
-                "receiptNo": str(parsed.get("receiptNo", "")).strip() or "—",
-                "date": parsed.get("date") or "",
-                "currency": "USD" if str(parsed.get("currency", "")).upper() == "USD" else "KHR",
-                "total": final_total,
-                "amountExclVat": float(parsed.get("amountExclVat", 0.0) or 0.0) if parsed.get("amountExclVat") else final_total,
-                "vat": float(parsed.get("vat", 0.0) or 0.0),
-                "vendorTin": str(parsed.get("vendorTin", "—")).strip() or "—",
-                "category": str(parsed.get("category", "General")),
-                "department": str(parsed.get("department", "General")),
-                "confidence": int(parsed.get("confidence", 92) or 92),
-                "warning": parsed.get("warning") or None,
-                "note": note,
-                "items": parsed_items,
-                "totalQty": int(total_qty) if total_qty.is_integer() else total_qty,
-            }
+            return normalize_ocr_result(parsed)
     except Exception as e:
         logger.error(f"Google Gemini Vision API error: {e}")
         raise e

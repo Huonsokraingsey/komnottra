@@ -1,7 +1,6 @@
 import os
 import io
 import json
-import re
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
@@ -37,7 +36,7 @@ def _receipt_date_key(item: Any) -> date:
 
 
 def extract_items_from_receipt(r: Any) -> List[Dict[str, Any]]:
-    """Extracts line items list from dict or Receipt model, falling back to parsing description string if needed."""
+    """Extracts the line items saved with a receipt (dict or Receipt model)."""
     raw_items = []
     if isinstance(r, dict):
         raw_items = r.get("items") or []
@@ -188,69 +187,22 @@ def extract_items_from_receipt(r: Any) -> List[Dict[str, Any]]:
             if sidecar_items:
                 valid_items = sidecar_items
 
-    # If no explicit items array found, attempt to parse description if formatted with items/quantities (e.g. 'ICE-LATTE (x5 - $10.00), CAKE (x2 - $10.00)')
-    if not valid_items:
-        desc = ""
-        if isinstance(r, dict):
-            desc = str(r.get("description") or r.get("note") or "").strip()
-        else:
-            desc = str(getattr(r, "description", "") or getattr(r, "note", "") or "").strip()
-
-        if desc and ("," in desc or "\n" in desc or re.search(r"\(x\d+\)", desc, re.I)):
-            chunks = [c.strip() for c in desc.replace("\n", ",").split(",") if c.strip()]
-            parsed_chunks = []
-            for c in chunks:
-                tot_val = None
-                up_val = None
-
-                # Check price match in chunk
-                p_match = re.search(r"[\$៛]\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*[\$៛]", c)
-                if p_match:
-                    try:
-                        tot_val = float(p_match.group(1) or p_match.group(2))
-                    except Exception:
-                        tot_val = None
-
-                m = re.match(r"^(.*?)\s*\(\s*x?\s*(\d+(?:\.\d+)?)(?:\s*[-@:]\s*[\$៛]?\s*(\d+(?:\.\d+)?))?\s*\)$", c, re.I)
-                if m:
-                    name, q = m.group(1).strip(), float(m.group(2))
-                    if m.group(3):
-                        try:
-                            tot_val = float(m.group(3))
-                        except Exception:
-                            pass
-                    if tot_val is not None and q > 0:
-                        up_val = round(tot_val / q, 2)
-                    clean_name = re.sub(r"[\$៛]\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*[\$៛]", "", name).strip(" -:@")
-                    parsed_chunks.append({"name": clean_name or name, "qty": int(q) if q.is_integer() else q, "unitPrice": up_val, "total": tot_val})
-                    continue
-
-                m2 = re.match(r"^(\d+(?:\.\d+)?)\s*x\s*(.*)$", c, re.I)
-                if m2:
-                    q, name = float(m2.group(1)), m2.group(2).strip()
-                    if tot_val is not None and q > 0:
-                        up_val = round(tot_val / q, 2)
-                    clean_name = re.sub(r"[\$៛]\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*[\$៛]", "", name).strip(" -:@")
-                    parsed_chunks.append({"name": clean_name or name, "qty": int(q) if q.is_integer() else q, "unitPrice": up_val, "total": tot_val})
-                    continue
-
-                m3 = re.match(r"^(.*?)\s+x\s*(\d+(?:\.\d+)?)$", c, re.I)
-                if m3:
-                    name, q = m3.group(1).strip(), float(m3.group(2))
-                    if tot_val is not None and q > 0:
-                        up_val = round(tot_val / q, 2)
-                    clean_name = re.sub(r"[\$៛]\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*[\$៛]", "", name).strip(" -:@")
-                    parsed_chunks.append({"name": clean_name or name, "qty": int(q) if q.is_integer() else q, "unitPrice": up_val, "total": tot_val})
-                    continue
-
-                if len(chunks) > 1:
-                    clean_name = re.sub(r"[\$៛]\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*[\$៛]", "", c).strip(" -:@")
-                    parsed_chunks.append({"name": clean_name or c, "qty": 1, "unitPrice": tot_val, "total": tot_val})
-
-            if len(parsed_chunks) > 1:
-                valid_items = parsed_chunks
-
     return valid_items
+
+
+def gdt_description(user_desc: str, items: List[Dict[str, Any]], vendor: str, category: str, default: str) -> str:
+    """
+    Text for the GDT Description column when a receipt is shown as one row:
+    what the user typed, else the item names, else vendor and category.
+    """
+    if user_desc and user_desc.strip():
+        return user_desc.strip()
+    names = [str(it.get("name") or "").strip() for it in items]
+    names = [n for n in names if n]
+    if names:
+        return ", ".join(names)
+    parts = [p.strip() for p in (vendor, category) if p and p.strip() not in ("", "—", "-", "General")]
+    return " – ".join(parts) or default
 
 
 def _ledger_field(r: Any, attr: str, key: str, default: Any = None) -> Any:
@@ -656,23 +608,25 @@ def generate_gdt_sales_record_excel(
                 r_no = r.get("receiptNo") or r.get("receipt_no") or "—"
                 r_client = r.get("payee") or r.get("client") or "—"
                 r_tin = r.get("vendorTin") or r.get("vendor_tin") or ""
-                r_desc = r.get("description") or r.get("note") or "Sale of goods"
+                user_desc = str(r.get("description") or r.get("note") or "")
+                r_category = str(r.get("expenseCode") or r.get("category") or "")
                 raw_qty = r.get("qty", 1)
                 raw_total = float(r.get("total", 0.0) or 0.0)
                 raw_vat = float(r.get("vat", 0.0) or 0.0)
                 curr = (r.get("currency") or "USD").upper()
-                is_export = "export" in r_desc.lower() or "នាំចេញ" in r_desc
+                is_export = "export" in user_desc.lower() or "នាំចេញ" in user_desc
             else:
                 r_date = r.date or "—"
                 r_no = r.receipt_no or "—"
                 r_client = r.payee or "—"
                 r_tin = r.vendor_tin or ""
-                r_desc = r.description or "Sale of goods"
+                user_desc = r.description or ""
+                r_category = r.expense_code or ""
                 raw_qty = 1
                 raw_total = float(r.total or 0.0)
                 raw_vat = float(r.vat or 0.0)
                 curr = (r.currency or "USD").upper()
-                is_export = "export" in (r_desc or "").lower()
+                is_export = "export" in user_desc.lower() or "នាំចេញ" in user_desc
 
             # Convert to USD base if entered in KHR
             if curr == "KHR":
@@ -687,6 +641,7 @@ def generate_gdt_sales_record_excel(
 
             # Extract any line items
             valid_items = extract_items_from_receipt(r)
+            r_desc = gdt_description(user_desc, valid_items, r_client, r_category, "Sale of goods")
 
             has_item_prices = False
             if len(valid_items) > 1:
@@ -1183,25 +1138,27 @@ def generate_gdt_purchase_record_excel(
                 r_no = r.get("receiptNo") or r.get("receipt_no") or "—"
                 r_vendor = r.get("payee") or r.get("vendor") or "—"
                 r_tin = r.get("vendorTin") or r.get("vendor_tin") or ""
-                r_desc = r.get("description") or r.get("note") or "Purchase expense"
+                user_desc = str(r.get("description") or r.get("note") or "")
+                r_category = str(r.get("expenseCode") or r.get("category") or "")
                 raw_qty = r.get("qty", "")
                 raw_total = float(r.get("total", 0.0) or 0.0)
                 raw_vat = float(r.get("vat", 0.0) or 0.0)
                 raw_excl = float(r.get("amountExclVat", 0.0) or 0.0)
                 curr = (r.get("currency") or "USD").upper()
-                is_import = "import" in r_desc.lower() or "នាំចូល" in r_desc
+                is_import = "import" in user_desc.lower() or "នាំចូល" in user_desc
             else:
                 r_date = r.date or "—"
                 r_no = r.receipt_no or "—"
                 r_vendor = r.payee or "—"
                 r_tin = r.vendor_tin or ""
-                r_desc = r.description or "Purchase expense"
+                user_desc = r.description or ""
+                r_category = r.expense_code or ""
                 raw_qty = ""
                 raw_total = float(r.total or 0.0)
                 raw_vat = float(r.vat or 0.0)
                 raw_excl = float(r.amount_excl_vat or 0.0)
                 curr = (r.currency or "USD").upper()
-                is_import = "import" in (r_desc or "").lower()
+                is_import = "import" in user_desc.lower() or "នាំចូល" in user_desc
 
             # Convert to USD base if entered in KHR
             if curr == "KHR":
@@ -1217,6 +1174,7 @@ def generate_gdt_purchase_record_excel(
 
             # Extract any line items
             valid_items = extract_items_from_receipt(r)
+            r_desc = gdt_description(user_desc, valid_items, r_vendor, r_category, "Purchase expense")
 
             # Check if all items have separate line totals that sum to approximately raw_total
             has_item_prices = False
