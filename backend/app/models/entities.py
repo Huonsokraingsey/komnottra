@@ -39,6 +39,11 @@ class Workspace(Base):
     flag_missing_tin = Column(Boolean, default=True)
     invite_code = Column(String, unique=True, index=True, default=generate_uuid)
 
+    # Company details printed on GDT reports
+    company_tin = Column(String, nullable=True)
+    company_address = Column(Text, nullable=True)
+    name_km = Column(String, nullable=True)  # company name in Khmer
+
     # Stored as JSON strings
     departments = Column(Text, default='["Administration", "Sales", "Engineering", "Operations"]')
     expense_codes = Column(Text, default='["6100 Office", "6200 Meals", "6300 Transport", "6400 Utilities"]')
@@ -98,6 +103,7 @@ class Receipt(Base):
     project = Column(String, nullable=True)
     expense_code = Column(String, nullable=True)
     payment_method = Column(String, nullable=True)
+    type = Column(String, nullable=False, default="EXPENSE", server_default="EXPENSE")  # EXPENSE or INCOME
 
     # Dual currency calculations
     currency = Column(String, default="KHR")

@@ -13,6 +13,7 @@ class ReceiptCreateItem(BaseModel):
     project: Optional[str] = "General Expenses"
     expenseCode: Optional[str] = "General"
     paymentMethod: Optional[str] = "Cash"
+    type: Optional[str] = "EXPENSE"  # EXPENSE or INCOME
     currency: Optional[str] = "KHR"
     total: float = Field(default=0.0, ge=0.0)
     vat: Optional[float] = Field(default=0.0, ge=0.0)
@@ -38,6 +39,7 @@ class ReceiptUpdateRequest(BaseModel):
     project: Optional[str] = None
     expenseCode: Optional[str] = None
     paymentMethod: Optional[str] = None
+    type: Optional[str] = None  # EXPENSE or INCOME
     currency: Optional[str] = None
     total: Optional[float] = None
     vat: Optional[float] = None
@@ -70,6 +72,7 @@ class ReceiptItemResponse(BaseModel):
     project: Optional[str] = None
     expenseCode: Optional[str] = None
     paymentMethod: Optional[str] = None
+    type: str = "EXPENSE"
     currency: str
     rate: float
     amountExclVat: float

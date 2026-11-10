@@ -1192,7 +1192,7 @@ function ScanContent() {
         vendorTin: c.vendorTin || '—',
         description: c.description || 'Scanned expense claim',
         department: c.department || currentUser?.department || 'General',
-        project: c.type === 'INCOME' ? 'Income' : 'General Expenses',
+        type: c.type === 'INCOME' ? 'INCOME' : 'EXPENSE',
         expenseCode: c.category || 'General',
         currency: c.currency,
         total: parseFloat(String(c.total)) || 0,

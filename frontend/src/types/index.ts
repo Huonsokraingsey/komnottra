@@ -79,6 +79,10 @@ export interface WorkspaceSettings {
   exchangeRate: number;
   rateMode: string;
   flagMissingTin: boolean;
+  // Company details printed on GDT reports
+  companyTin?: string;
+  companyAddress?: string;
+  nameKm?: string;
   columns: Array<{ id: string; key: string; label: string; isVisible: boolean; isRequired: boolean; order: number }>;
   expenseCodes: string[];
   departments: string[];

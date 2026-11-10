@@ -46,15 +46,15 @@ def export_excel(
 
     # Route to GDT Monthly Sales Record if requested
     if template in ("sales_record", "sale_record", "gdt_sale"):
-        co_name = workspace.name if workspace else "Komnottra Co., Ltd."
+        co_name = (workspace.name_km or workspace.name) if workspace else ""
         co_rate = float(workspace.exchange_rate) if workspace and workspace.exchange_rate else 4100.0
         m_label = month or "November-2026"
 
         excel_stream = generate_gdt_sales_record_excel(
             receipts=receipts,
             company_name=co_name,
-            tin="K007- 9017XX869",
-            address="#9X ផ្លូវ 24X សង្កាត់ ចតុមុខ ខណ្ឌដូនពេញ រាជធានីភ្នំពេញ",
+            tin=(workspace.company_tin if workspace else None) or "",
+            address=(workspace.company_address if workspace else None) or "",
             month_year=m_label,
             exchange_rate=co_rate,
         )
@@ -71,15 +71,15 @@ def export_excel(
 
     # Route to GDT Monthly Purchase Record if requested
     if template in ("purchase_record", "purchases_record", "gdt_purchase", "purchase"):
-        co_name = workspace.name if workspace else "Komnottra Co., Ltd."
+        co_name = (workspace.name_km or workspace.name) if workspace else ""
         co_rate = float(workspace.exchange_rate) if workspace and workspace.exchange_rate else 4092.0
         m_label = month or "September-2018"
 
         excel_stream = generate_gdt_purchase_record_excel(
             receipts=receipts,
             company_name=co_name,
-            tin="K007- 9017XX869",
-            address="#9X ផ្លូវ 24X សង្កាត់ ចតុមុខ ខណ្ឌដូនពេញ រាជធានីភ្នំពេញ",
+            tin=(workspace.company_tin if workspace else None) or "",
+            address=(workspace.company_address if workspace else None) or "",
             month_year=m_label,
             exchange_rate=co_rate,
             salary_exchange_rate=4100.0,
