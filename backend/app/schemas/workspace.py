@@ -1,4 +1,5 @@
-from pydantic import BaseModel
+from datetime import datetime
+from pydantic import BaseModel, Field
 from typing import Optional, List, Any
 
 
@@ -36,9 +37,8 @@ class WorkspaceUpdateRequest(BaseModel):
 
 
 class WorkspaceInviteRequest(BaseModel):
-    email: Optional[str] = None
+    email: str = Field(..., min_length=3, max_length=254)
     role: Optional[str] = "MEMBER"
-    inviteCode: Optional[str] = None
 
 
 class MemberBrief(BaseModel):
@@ -54,10 +54,35 @@ class MemberBrief(BaseModel):
 
 
 class InviteBrief(BaseModel):
+    """A pending invite as the workspace owner sees it on the Team page."""
     id: str
     email: str
     role: str
     status: str
+    invitedBy: Optional[str] = None
+    expiresAt: Optional[datetime] = None
+    isExpired: bool = False
 
-    class Config:
-        from_attributes = True
+
+class MyInvite(BaseModel):
+    """A pending invite addressed to the signed-in user (shown during onboarding)."""
+    id: str
+    workspaceName: str
+    invitedBy: Optional[str] = None
+    role: str
+    expiresAt: Optional[datetime] = None
+
+
+class InviteDetails(BaseModel):
+    """What the /join/<id> page needs. The email is masked unless it belongs to the viewer."""
+    id: str
+    workspaceName: str
+    invitedBy: Optional[str] = None
+    email: str
+    status: str  # PENDING, ACCEPTED, CANCELLED, EXPIRED
+    expiresAt: Optional[datetime] = None
+    signedIn: bool = False
+    emailMatches: bool = False
+    isMember: bool = False
+    inOtherWorkspace: bool = False
+    viewerEmail: Optional[str] = None

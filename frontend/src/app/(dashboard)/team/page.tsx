@@ -1,22 +1,236 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Users,
   RefreshCw,
-  Copy,
-  Link as LinkIcon,
   Shield,
   User,
+  UserPlus,
+  Link as LinkIcon,
+  Check,
+  Clock,
+  RotateCw,
 } from 'lucide-react';
 import { useWorkspace } from '@/context/WorkspaceContext';
+import type { PendingInvite } from '@/types';
 import styles from '@/app/page.module.css';
+
+type Notice = { kind: 'success' | 'error'; text: string } | null;
+
+function formatDate(iso?: string | null): string {
+  if (!iso) return '';
+  // Backend sends UTC without a zone suffix; treat it as UTC.
+  const d = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : `${iso}Z`);
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}
+
+function inviteLink(id: string): string {
+  return `${window.location.origin}/join/${id}`;
+}
+
+/** Owner-only: invite by Google email, then share the link. */
+function InviteForm({ onDone }: { onDone: () => Promise<void> }) {
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState<'MEMBER' | 'OWNER'>('MEMBER');
+  const [isSending, setIsSending] = useState(false);
+  const [notice, setNotice] = useState<Notice>(null);
+  const [newLink, setNewLink] = useState<string>('');
+  const [copied, setCopied] = useState(false);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email.trim()) return;
+    setIsSending(true);
+    setNotice(null);
+    setNewLink('');
+    try {
+      const res = await fetch('/api/workspace/invite', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim(), role }),
+      });
+      const data = await res.json();
+      if (data.success && data.invite) {
+        setNotice({
+          kind: 'success',
+          text: data.emailSent
+            ? `Invite emailed to ${data.invite.email}. You can also share the link yourself:`
+            : data.message || `Invite ready for ${data.invite.email}. Send them this link:`,
+        });
+        setNewLink(inviteLink(data.invite.id));
+        setEmail('');
+        setRole('MEMBER');
+        await onDone();
+      } else {
+        setNotice({ kind: 'error', text: data.error || 'Could not create the invite.' });
+      }
+    } catch {
+      setNotice({ kind: 'error', text: 'Could not reach the server. Please try again.' });
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const copyNewLink = async () => {
+    try {
+      await navigator.clipboard.writeText(newLink);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Clipboard can be blocked; the link stays visible to copy by hand.
+    }
+  };
+
+  return (
+    <div id="invite" className={styles.settingsCard} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+      <div className={styles.settingsCardHeader}>
+        <div>
+          <div className={styles.settingsCardTitle} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <UserPlus size={17} /> Invite people
+          </div>
+          <div className={styles.settingsCardDesc}>
+            Use the Google email they sign in with. The invite only works for that account and expires after 7 days.
+          </div>
+        </div>
+      </div>
+
+      <form onSubmit={submit} className={styles.inviteForm}>
+        <input
+          type="email"
+          required
+          className={styles.onboardingInput}
+          placeholder="name@gmail.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          aria-label="Email to invite"
+        />
+        <select
+          className={styles.inviteRoleSelect}
+          value={role}
+          onChange={(e) => setRole(e.target.value as 'MEMBER' | 'OWNER')}
+          aria-label="Role"
+        >
+          <option value="MEMBER">Member</option>
+          <option value="OWNER">Owner</option>
+        </select>
+        <button type="submit" className={styles.inviteSubmitBtn} disabled={isSending}>
+          {isSending ? 'Inviting…' : 'Invite'}
+        </button>
+      </form>
+
+      {notice && (
+        <div className={notice.kind === 'success' ? styles.inviteNoticeSuccess : styles.inviteNoticeError} role="status">
+          {notice.text}
+          {newLink && (
+            <div className={styles.inviteLinkRow}>
+              <code className={styles.inviteLinkText}>{newLink}</code>
+              <button type="button" className={styles.btnOutlineWarm} onClick={copyNewLink}>
+                {copied ? <Check size={13} /> : <LinkIcon size={13} />}
+                {copied ? 'Copied!' : 'Copy link'}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PendingInviteRow({ invite, onChanged }: { invite: PendingInvite; onChanged: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(inviteLink(invite.id));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setError('Copy blocked by the browser.');
+    }
+  };
+
+  const act = async (request: () => Promise<Response>) => {
+    setBusy(true);
+    setError('');
+    setInfo('');
+    try {
+      const res = await request();
+      const data = await res.json();
+      if (!data.success) setError(data.error || data.detail || 'Something went wrong.');
+      else if (data.emailSent !== undefined) {
+        if (data.emailSent) setInfo('Email sent.');
+        else setError(data.message || 'Email not sent. Copy the link instead.');
+      }
+      await onChanged();
+    } catch {
+      setError('Could not reach the server.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resend = () => act(() => fetch(`/api/workspace/invites/${invite.id}/resend`, { method: 'POST' }));
+  const cancel = () => {
+    if (!confirm(`Cancel the invite for ${invite.email}? The link will stop working.`)) return;
+    act(() =>
+      fetch('/api/workspace/members', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ inviteId: invite.id }),
+      })
+    );
+  };
+
+  return (
+    <div className={styles.memberRow} style={{ flexWrap: 'wrap', gap: '10px' }}>
+      <div className={styles.memberLeft}>
+        <div className={styles.memberAvatar} style={{ background: '#E6DCCD', color: '#6F655D' }}>
+          <Clock size={16} />
+        </div>
+        <div>
+          <div className={styles.memberName}>{invite.email}</div>
+          <div className={styles.memberEmail}>
+            {invite.role === 'OWNER' ? 'Owner' : 'Member'}
+            {invite.invitedBy ? ` · invited by ${invite.invitedBy}` : ''}
+            {' · '}
+            {invite.isExpired ? (
+              <span style={{ color: '#BE123C', fontWeight: 700 }}>expired</span>
+            ) : (
+              `expires ${formatDate(invite.expiresAt)}`
+            )}
+          </div>
+          {error && <div style={{ fontSize: '11px', color: '#BE123C', marginTop: '2px' }}>{error}</div>}
+          {info && <div style={{ fontSize: '11px', color: '#15803D', marginTop: '2px' }}>{info}</div>}
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+        {!invite.isExpired && (
+          <button type="button" className={styles.btnOutlineWarm} onClick={copy} disabled={busy}>
+            {copied ? <Check size={13} /> : <LinkIcon size={13} />}
+            {copied ? 'Copied!' : 'Copy link'}
+          </button>
+        )}
+        <button type="button" className={styles.btnOutlineWarm} onClick={resend} disabled={busy} title="Email the invite again and give it another 7 days">
+          <RotateCw size={13} /> {invite.isExpired ? 'Renew' : 'Resend'}
+        </button>
+        <button type="button" className={styles.btnDangerSm} onClick={cancel} disabled={busy}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export default function TeamPage() {
   const {
     currentUser,
-    workspaceSettings,
     members,
+    pendingInvites,
     fetchMembers,
     isRefreshingMembers,
     handleRemoveMember,
@@ -30,10 +244,12 @@ export default function TeamPage() {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
           <div>
             <h2 style={{ fontFamily: 'var(--font-primary)', fontSize: '28px', fontWeight: 800, letterSpacing: '-0.02em', color: '#1F1916', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Users size={24} /> Team &amp; Workspace Members
+              <Users size={24} /> Team
             </h2>
             <p style={{ fontSize: '13px', color: '#8C8075', margin: '4px 0 0 0' }}>
-              Manage company members and share your workspace invite code or direct link to collaborate.
+              {isOwner
+                ? `Manage who can access ${currentUser?.workspaceName || 'your workspace'}.`
+                : `People in ${currentUser?.workspaceName || 'your workspace'}. Ask an owner to invite someone new.`}
             </p>
           </div>
 
@@ -42,77 +258,41 @@ export default function TeamPage() {
             className={styles.btnOutlineWarm}
             onClick={fetchMembers}
             disabled={isRefreshingMembers}
-            title="Sync and refresh active team members"
+            title="Refresh the member list"
           >
             <RefreshCw size={14} className={isRefreshingMembers ? styles.spinning : ''} />
-            <span>{isRefreshingMembers ? 'Syncing...' : 'Refresh Members'}</span>
+            <span>{isRefreshingMembers ? 'Refreshing...' : 'Refresh'}</span>
           </button>
         </div>
       </div>
 
-      {/* Invite Code & Shareable Link Banner */}
-      <div className={styles.inviteCodeBanner}>
-        <div className={styles.inviteBannerLeft}>
-          <div style={{ fontSize: '12px', textTransform: 'uppercase', letterSpacing: '0.08em', color: '#E8BA5A', fontWeight: 700 }}>
-            Company Workspace Invite Access
-          </div>
-          <div style={{ fontSize: '18px', fontWeight: 700 }}>
-            {currentUser?.workspaceName || 'Your Company Workspace'}
-          </div>
-          <div style={{ fontSize: '12px', color: '#E2D9CD', marginTop: '2px' }}>
-            Share this code or direct link with team members to join with their Google account.
-          </div>
-        </div>
+      {isOwner && <InviteForm onDone={fetchMembers} />}
 
-        <div className={styles.inviteBannerCodeGroup}>
-          <div className={styles.inviteCodeBadge}>
-            {currentUser?.inviteCode || workspaceSettings.inviteCode || '—'}
+      {isOwner && pendingInvites.length > 0 && (
+        <div className={styles.settingsCard} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div className={styles.settingsCardHeader}>
+            <div>
+              <div className={styles.settingsCardTitle}>Pending invites ({pendingInvites.length})</div>
+              <div className={styles.settingsCardDesc}>
+                Waiting for these people to sign in with Google and click Join.
+              </div>
+            </div>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            <button
-              type="button"
-              className={styles.btnCopyWhite}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-              onClick={() => {
-                const code = currentUser?.inviteCode || workspaceSettings.inviteCode;
-                if (code) {
-                  navigator.clipboard.writeText(code);
-                  alert(`Invite code "${code}" copied to clipboard!`);
-                } else {
-                  alert('Invite code is being generated or synchronized.');
-                }
-              }}
-            >
-              <Copy size={13} /> Copy Code
-            </button>
-            <button
-              type="button"
-              className={styles.btnCopyWhite}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-              onClick={() => {
-                const code = currentUser?.inviteCode || workspaceSettings.inviteCode;
-                if (code) {
-                  const url = `${window.location.origin}/login?invite=${code}`;
-                  navigator.clipboard.writeText(url);
-                  alert(`Invite link copied to clipboard!\n${url}`);
-                } else {
-                  alert('Invite link unavailable until workspace is loaded.');
-                }
-              }}
-            >
-              <LinkIcon size={13} /> Copy Direct Link
-            </button>
+          <div className={styles.membersList}>
+            {pendingInvites.map((invite) => (
+              <PendingInviteRow key={invite.id} invite={invite} onChanged={fetchMembers} />
+            ))}
           </div>
         </div>
-      </div>
+      )}
 
       {/* Active Members Card */}
       <div className={styles.settingsCard} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
         <div className={styles.settingsCardHeader}>
           <div>
-            <div className={styles.settingsCardTitle}>Active Members ({members.length})</div>
+            <div className={styles.settingsCardTitle}>Members ({members.length})</div>
             <div className={styles.settingsCardDesc}>
-              Colleagues currently collaborating in this workspace.
+              People currently working in this workspace.
             </div>
           </div>
         </div>
@@ -120,7 +300,7 @@ export default function TeamPage() {
         <div className={styles.membersList}>
           {members.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '24px', color: '#8C8075', fontSize: '13px' }}>
-              No members loaded. Click Refresh to synchronize.
+              No members loaded. Click Refresh to try again.
             </div>
           ) : (
             members.map((member) => {
@@ -177,4 +357,3 @@ export default function TeamPage() {
     </div>
   );
 }
-

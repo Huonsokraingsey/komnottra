@@ -1,27 +1,145 @@
 'use client';
 
-import React, { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import {
+  Home,
+  Camera,
+  CheckSquare,
+  FileSpreadsheet,
+  Settings,
+  Users,
+  Archive,
+  Layers,
+  UserPlus,
+  LogOut,
+  ChevronDown,
+} from 'lucide-react';
 import { WorkspaceProvider, useWorkspace } from '@/context/WorkspaceContext';
-import { Sidebar } from '@/components/navigation/Sidebar';
-import { Header } from '@/components/navigation/Header';
-import { MobileNav } from '@/components/navigation/MobileNav';
 import { EditReceiptModal } from '@/components/modals/EditReceiptModal';
 import { LightboxModal } from '@/components/modals/LightboxModal';
 import { WebcamModal } from '@/components/modals/WebcamModal';
 import { OnboardingWizard } from '@/components/onboarding/OnboardingWizard';
 import { ReceiptIcon } from '@/components/ReceiptIcon';
-import styles from '@/app/page.module.css';
+import pageStyles from '@/app/page.module.css';
+import styles from '@/styles/dashboard.module.css';
+
+const MAIN_NAV = [
+  { href: '/home', label: 'Dashboard', mobileLabel: 'Home', icon: Home },
+  { href: '/scan', label: 'Scan Receipt', mobileLabel: 'Scan', icon: Camera },
+  { href: '/approvals', label: 'Approvals', mobileLabel: 'Approvals', icon: CheckSquare },
+  { href: '/reports', label: 'Export', mobileLabel: 'Export', icon: FileSpreadsheet },
+  { href: '/settings', label: 'Settings', mobileLabel: 'Settings', icon: Settings },
+] as const;
+
+const MORE_NAV = [
+  { href: '/team', label: 'Team', icon: Users },
+  { href: '/archive', label: 'Archive', icon: Archive },
+  { href: '/batch-review', label: 'Batch review', icon: Layers },
+] as const;
+
+/** Avatar button + dropdown: account info, secondary pages, invite people (owners), sign out. */
+function ProfileMenu() {
+  const pathname = usePathname();
+  const { currentUser, getUserInitials, handleLogout } = useWorkspace();
+  const [open, setOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  // Close on outside click / Escape
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  if (!currentUser) return null;
+  const isOwner = currentUser.role === 'OWNER';
+  const isMoreActive = MORE_NAV.some((item) => pathname === item.href);
+
+  return (
+    <div className={styles.profileMenu} ref={menuRef}>
+      <button
+        type="button"
+        className={`${styles.profileTrigger} ${isMoreActive ? styles.profileTriggerActive : ''}`}
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="Account menu"
+      >
+        <span className={styles.profileAvatar}>{getUserInitials(currentUser)}</span>
+        <ChevronDown size={14} className={styles.profileChevron} />
+      </button>
+
+      {open && (
+        <div className={styles.profileDropdown} role="menu">
+          <div className={styles.profileHeader}>
+            <span className={styles.profileAvatarLg}>{getUserInitials(currentUser)}</span>
+            <div className={styles.profileIdentity}>
+              <span className={styles.profileName}>{currentUser.name}</span>
+              <span className={styles.profileEmail}>{currentUser.email}</span>
+              <span className={styles.profileRole}>
+                {currentUser.role === 'OWNER' ? 'Owner' : 'Member'}
+                {currentUser.workspaceName ? ` · ${currentUser.workspaceName}` : ''}
+              </span>
+            </div>
+          </div>
+
+          <div className={styles.profileSection}>
+            {MORE_NAV.map(({ href, label, icon: Icon }) => (
+              <Link
+                key={href}
+                href={href}
+                role="menuitem"
+                className={`${styles.profileItem} ${pathname === href ? styles.profileItemActive : ''}`}
+                onClick={() => setOpen(false)}
+              >
+                <Icon size={15} /> {label}
+              </Link>
+            ))}
+          </div>
+
+          {isOwner && (
+            <div className={styles.profileSection}>
+              <Link
+                href="/team#invite"
+                role="menuitem"
+                className={styles.profileItem}
+                onClick={() => setOpen(false)}
+              >
+                <UserPlus size={15} /> Invite people
+              </Link>
+            </div>
+          )}
+
+          <div className={styles.profileSection}>
+            <button
+              type="button"
+              role="menuitem"
+              className={`${styles.profileItem} ${styles.profileItemDanger}`}
+              onClick={handleLogout}
+            >
+              <LogOut size={15} /> Sign out
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function DashboardShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const {
-    currentUser,
-    isAuthLoading,
-    settingsNotice,
-    isMobileSidebarOpen,
-    setIsMobileSidebarOpen,
-  } = useWorkspace();
+  const pathname = usePathname();
+  const { currentUser, isAuthLoading, settingsNotice, approvalQueue } = useWorkspace();
 
   useEffect(() => {
     if (!isAuthLoading && !currentUser) {
@@ -31,9 +149,9 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
 
   if (isAuthLoading) {
     return (
-      <div className={styles.authContainer}>
+      <div className={pageStyles.authContainer}>
         <div style={{ textAlign: 'center', color: '#7A222B', fontWeight: 700 }}>
-          <div className={styles.logoBox} style={{ margin: '0 auto 16px auto', width: '56px', height: '56px' }}>
+          <div className={pageStyles.logoBox} style={{ margin: '0 auto 16px auto', width: '56px', height: '56px' }}>
             <ReceiptIcon size={40} />
           </div>
           <div style={{ fontFamily: 'var(--font-sans), sans-serif', fontSize: '22px', fontWeight: 800, letterSpacing: '-0.02em', color: '#1F1916' }}>
@@ -51,45 +169,106 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
     return null; // Will redirect to /login
   }
 
-  // Workspace Onboarding Gate: User is authenticated with Google, but not yet attached to a workspace
+  // Workspace Onboarding Gate: signed in with Google, but not yet attached to a workspace
   if (!currentUser.workspaceId) {
     return <OnboardingWizard />;
   }
 
+  const pendingCount = approvalQueue.length;
+  const isActive = (href: string) => pathname === href || (href === '/home' && pathname === '/');
+
   return (
-    <div className={styles.appContainer}>
-      <div className={styles.desktopShell}>
-        <Sidebar />
-
-        <main className={styles.mainViewport}>
-          <Header />
-
-          {/* Real-Time User Feedback Banner */}
-          {settingsNotice && (
-            <div className={styles.settingsAlertNotice}>
-              {settingsNotice}
+    <div className={styles.demoShell}>
+      {/* Top Navbar */}
+      <header className={styles.navbar}>
+        <div className={styles.navContainer}>
+          <Link href="/home" className={styles.brandLink}>
+            <div className={styles.logoIcon}>
+              <ReceiptIcon size={26} />
             </div>
-          )}
+            <div className={styles.brandText}>
+              <span className={styles.brandName}>Komnottra</span>
+              <span className={styles.brandSub}>
+                កំណត់ត្រា{currentUser.workspaceName ? ` · ${currentUser.workspaceName}` : ''}
+              </span>
+            </div>
+          </Link>
 
-          {children}
-        </main>
+          <div className={styles.navRight}>
+            <nav className={styles.navMenu} aria-label="Main">
+              {MAIN_NAV.map(({ href, label, icon: Icon }) => (
+                <Link
+                  key={href}
+                  href={href}
+                  className={`${styles.navItem} ${isActive(href) ? styles.navItemActive : ''}`}
+                >
+                  <Icon size={16} /> {label}
+                  {href === '/approvals' && pendingCount > 0 && (
+                    <span className={styles.badgePill}>{pendingCount}</span>
+                  )}
+                </Link>
+              ))}
+            </nav>
+            <ProfileMenu />
+          </div>
+        </div>
+      </header>
 
-        <MobileNav />
+      {/* Real-time feedback banner */}
+      {settingsNotice && <div className={pageStyles.settingsAlertNotice}>{settingsNotice}</div>}
 
-        {/* Global Modals */}
-        <EditReceiptModal />
-        <LightboxModal />
-        <WebcamModal />
+      {/* Main Page Area */}
+      <main className={styles.mainContent}>{children}</main>
 
-        {/* Backdrop Overlay for Mobile Drawer */}
-        {isMobileSidebarOpen && (
-          <div
-            className={styles.sidebarBackdrop}
-            onClick={() => setIsMobileSidebarOpen(false)}
-            aria-label="Close sidebar backdrop"
-          />
-        )}
-      </div>
+      {/* Mobile Bottom Tabs */}
+      <nav className={styles.mobileTabs} aria-label="Main">
+        <Link href="/home" className={`${styles.mobileTabItem} ${isActive('/home') ? styles.mobileTabItemActive : ''}`}>
+          <Home size={19} />
+          <span>Home</span>
+        </Link>
+
+        <Link
+          href="/approvals"
+          className={`${styles.mobileTabItem} ${isActive('/approvals') ? styles.mobileTabItemActive : ''}`}
+        >
+          <div className={styles.tabIconWrapper}>
+            <CheckSquare size={19} />
+            {pendingCount > 0 && <span className={styles.mobileBadge}>{pendingCount}</span>}
+          </div>
+          <span>Approvals</span>
+        </Link>
+
+        <Link
+          href="/scan"
+          className={`${styles.mobileTabCenter} ${isActive('/scan') ? styles.mobileTabCenterActive : ''}`}
+        >
+          <div className={styles.mobileTabCenterIcon}>
+            <Camera size={22} />
+          </div>
+          <span>Scan</span>
+        </Link>
+
+        <Link
+          href="/reports"
+          className={`${styles.mobileTabItem} ${isActive('/reports') ? styles.mobileTabItemActive : ''}`}
+        >
+          <FileSpreadsheet size={19} />
+          <span>Export</span>
+        </Link>
+
+        <Link
+          href="/settings"
+          className={`${styles.mobileTabItem} ${isActive('/settings') ? styles.mobileTabItemActive : ''}`}
+        >
+          <Settings size={19} />
+          <span>Settings</span>
+        </Link>
+      </nav>
+
+      {/* Global Modals */}
+      <EditReceiptModal />
+      <LightboxModal />
+      <WebcamModal />
     </div>
   );
 }
@@ -101,4 +280,3 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     </WorkspaceProvider>
   );
 }
-

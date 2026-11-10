@@ -31,7 +31,12 @@ services:
       - SECRET_KEY=${JWT_SECRET:?JWT_SECRET is required in .env}
       - GEMINI_API_KEY=${GEMINI_API_KEY:?GEMINI_API_KEY is required in .env}
       - GEMINI_MODEL=${GEMINI_MODEL:?GEMINI_MODEL is required in .env}
-      - CORS_ORIGINS=["http://localhost:3000","http://localhost:3001","http://127.0.0.1:3000","http://127.0.0.1:3001","http://frontend:3000"]
+      - CORS_ORIGINS  # optional, from .env (JSON array); defaults live in app/config.py
+      - GOOGLE_CLIENT_ID      # optional until Google login is set up
+      - GOOGLE_CLIENT_SECRET
+      - APP_URL               # used for links in invite emails
+      - RESEND_API_KEY        # optional: invite emails are skipped without it
+      - EMAIL_FROM
     volumes:
       - ./backend/uploads:/app/uploads
     depends_on:
@@ -48,12 +53,12 @@ services:
       - "127.0.0.1:3001:3000"
     environment:
       - BACKEND_API_URL=http://backend:8000
-      - NEXT_PUBLIC_BACKEND_URL=http://localhost:8001
+      - APP_URL  # public URL, e.g. https://your-domain; used for the Google redirect
     depends_on:
       - backend
 
   tunnel:
-    image: cloudflare/cloudflared:latest
+    image: cloudflare/cloudflared:2026.10.7  # pinned; upgrade deliberately
     container_name: komnottra-tunnel
     restart: unless-stopped
     command: tunnel run

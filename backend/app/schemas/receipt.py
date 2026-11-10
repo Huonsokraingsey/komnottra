@@ -44,6 +44,8 @@ class ReceiptUpdateRequest(BaseModel):
     status: Optional[str] = None
     rejectionReason: Optional[str] = None
     imageUrl: Optional[str] = None
+    items: Optional[List[Dict[str, Any]]] = None
+    qty: Optional[float] = None
 
 
 class UserBrief(BaseModel):

@@ -3228,14 +3228,15 @@
 
 .onboardingSubtitle {
   font-size: 14px;
-  color: #8C8075;
-  max-width: 580px;
+  color: #6F655D;
+  max-width: 440px;
   line-height: 1.5;
+  margin: 0;
 }
 
 .onboardingGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
   gap: 24px;
 }
 
@@ -3252,9 +3253,144 @@
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-.onboardingCard:hover {
-  transform: translateY(-2px);
+.onboardingCard:focus-within {
+  border-color: #E3C9A8;
   box-shadow: 0 14px 36px rgba(44, 34, 30, 0.08);
+}
+
+/* Single-card onboarding: one focused form, with a link to switch create/join */
+.onboardingSingle {
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.onboardingSwitch {
+  text-align: center;
+  font-size: 14px;
+  color: #6F655D;
+  margin: 0;
+}
+
+.onboardingSwitchLink {
+  background: none;
+  border: none;
+  padding: 2px 0;
+  font: inherit;
+  font-weight: 700;
+  color: #7A222B;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.onboardingSwitchLink:hover {
+  color: #651C24;
+}
+
+.onboardingSwitchLink:focus-visible {
+  outline: 2px solid rgba(122, 34, 43, 0.4);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Form fills the card so both cards' buttons line up at the bottom */
+.onboardingForm {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.onboardingField {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.onboardingInput {
+  width: 100%;
+  box-sizing: border-box;
+  background: #FBF7F0;
+  border: 1px solid #E6DCCD;
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #1F1916;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.onboardingInput::placeholder {
+  color: #A89D92;
+  font-weight: 500;
+}
+
+.onboardingInput:focus {
+  background: #FFFFFF;
+  border-color: #7A222B;
+  box-shadow: 0 0 0 3px rgba(122, 34, 43, 0.12);
+}
+
+.onboardingHint {
+  flex: 1;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #6F655D;
+}
+
+.onboardingBtnPrimary,
+.onboardingBtnSecondary {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 20px;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.onboardingBtnPrimary {
+  background: #7A222B;
+  color: #FFFFFF;
+  border: 1.5px solid #7A222B;
+}
+
+.onboardingBtnPrimary:hover:not(:disabled) {
+  background: #651C24;
+}
+
+.onboardingBtnSecondary {
+  background: #FFFFFF;
+  color: #7A222B;
+  border: 1.5px solid #7A222B;
+}
+
+.onboardingBtnSecondary:hover:not(:disabled) {
+  background: #FAF1EF;
+}
+
+.onboardingBtnPrimary:focus-visible,
+.onboardingBtnSecondary:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(122, 34, 43, 0.25);
+}
+
+.onboardingBtnPrimary:disabled,
+.onboardingBtnSecondary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .onboardingCardIcon {
@@ -3278,8 +3414,9 @@
 
 .onboardingCardDesc {
   font-size: 13px;
-  color: #8C8075;
-  line-height: 1.4;
+  color: #6F655D;
+  line-height: 1.5;
+  margin-top: 4px;
 }
 
 /* Workspace Creation Wizard Styles */
@@ -3659,60 +3796,260 @@
   max-width: 1050px;
 }
 
-.inviteCodeBanner {
-  background: linear-gradient(135deg, #7A222B 0%, #54171E 100%);
-  border-radius: 20px;
-  padding: 24px 28px;
-  color: #FFFFFF;
+/* Team page: invite by email */
+.inviteForm {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  gap: 10px;
+  align-items: stretch;
   flex-wrap: wrap;
-  gap: 20px;
-  box-shadow: 0 8px 24px rgba(122, 34, 43, 0.2);
 }
 
-.inviteBannerLeft {
+.inviteForm > input {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.inviteRoleSelect {
+  background: #FBF7F0;
+  border: 1px solid #E6DCCD;
+  border-radius: 12px;
+  padding: 0 12px;
+  min-height: 46px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1F1916;
+  cursor: pointer;
+}
+
+.inviteRoleSelect:focus {
+  outline: none;
+  border-color: #7A222B;
+  box-shadow: 0 0 0 3px rgba(122, 34, 43, 0.12);
+}
+
+.inviteSubmitBtn {
+  background: #7A222B;
+  color: #FFFFFF;
+  border: none;
+  border-radius: 12px;
+  padding: 0 22px;
+  min-height: 46px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.inviteSubmitBtn:hover:not(:disabled) {
+  background: #651C24;
+}
+
+.inviteSubmitBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.inviteNoticeSuccess,
+.inviteNoticeError {
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.5;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 10px;
 }
 
-.inviteBannerCodeGroup {
+.inviteNoticeSuccess {
+  background: #F0FDF4;
+  border: 1px solid #BBF7D0;
+  color: #166534;
+}
+
+.inviteNoticeError {
+  background: #FFF1F2;
+  border: 1px solid #FECDD3;
+  color: #9F1239;
+}
+
+.inviteLinkRow {
   display: flex;
   align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.inviteLinkText {
+  flex: 1 1 220px;
+  min-width: 0;
+  background: #FFFFFF;
+  border: 1px solid #DCFCE7;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  color: #1F1916;
+  overflow-wrap: anywhere;
+}
+
+/* Onboarding: invites waiting for this Google email */
+.onboardingInviteList {
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 }
 
-.inviteCodeBadge {
-  background: rgba(255, 255, 255, 0.15);
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  padding: 8px 18px;
-  border-radius: 12px;
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  color: #E8BA5A;
+.onboardingInviteCard {
+  background: #FFFFFF;
+  border: 1.5px solid #E3C9A8;
+  border-radius: 18px;
+  padding: 18px 20px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  box-shadow: 0 10px 30px rgba(44, 34, 30, 0.06);
 }
 
-.btnCopyWhite {
-  background: #FFFFFF;
+.onboardingInviteIcon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #FAF1EF;
   color: #7A222B;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.onboardingInviteText {
+  flex: 1;
+  min-width: 0;
+}
+
+.onboardingInviteLabel {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8C8075;
+}
+
+.onboardingInviteName {
+  font-size: 17px;
+  font-weight: 800;
+  color: #1F1916;
+  overflow-wrap: anywhere;
+}
+
+.onboardingInviteMeta {
+  font-size: 12px;
+  color: #6F655D;
+}
+
+.onboardingInviteJoin {
+  background: #7A222B;
+  color: #FFFFFF;
   border: none;
-  padding: 9px 16px;
   border-radius: 10px;
-  font-size: 13px;
+  padding: 10px 20px;
+  font: inherit;
+  font-size: 14px;
   font-weight: 700;
   cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  transition: all 0.2s ease;
+  flex-shrink: 0;
 }
 
-.btnCopyWhite:hover {
-  background: #F5EFE6;
-  transform: translateY(-1px);
+.onboardingInviteJoin:hover:not(:disabled) {
+  background: #651C24;
+}
+
+.onboardingInviteJoin:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.onboardingDivider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #8C8075;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.onboardingDivider::before,
+.onboardingDivider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #E6DCCD;
+}
+
+/* /join/<id> page */
+.joinBody {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+  margin-top: 22px;
+}
+
+.joinBody > button {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.joinKicker {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #6F655D;
+}
+
+.joinTitle {
+  margin: 0;
+  font-family: var(--font-primary);
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #1F1916;
+  overflow-wrap: anywhere;
+}
+
+.joinText {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #6F655D;
+  overflow-wrap: anywhere;
+}
+
+.joinIconInvite,
+.joinIconGood,
+.joinIconBad {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.joinIconInvite {
+  background: #FAF1EF;
+  color: #7A222B;
+}
+
+.joinIconGood {
+  background: #F0FDF4;
+  color: #166534;
+}
+
+.joinIconBad {
+  background: #FFF7ED;
+  color: #C2410C;
 }
 
 .btnOutlineWarm {
@@ -3838,12 +4175,6 @@
 .memberRoleMember {
   background: #E0E7FF;
   color: #3730A3;
-}
-
-.inviteFormRow {
-  display: flex;
-  gap: 10px;
-  align-items: center;
 }
 
 .btnDangerSm {

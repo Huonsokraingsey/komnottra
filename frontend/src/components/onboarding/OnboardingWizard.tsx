@@ -1,19 +1,73 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Building2,
-  Link as LinkIcon,
   ArrowRight,
   ChevronLeft,
   ChevronRight,
   Plus,
   X,
   Rocket,
+  Mail,
 } from 'lucide-react';
 import { ReceiptIcon } from '@/components/ReceiptIcon';
 import { useWorkspace } from '@/context/WorkspaceContext';
+import type { MyInvite } from '@/types';
 import styles from '@/app/page.module.css';
+
+/** Invites addressed to the signed-in user's Google email, each with a Join button. */
+function MyInvites({ invites, onJoined }: { invites: MyInvite[]; onJoined: () => Promise<void> }) {
+  const [joiningId, setJoiningId] = useState<string>('');
+  const [error, setError] = useState<string>('');
+
+  const join = async (id: string) => {
+    setJoiningId(id);
+    setError('');
+    try {
+      const res = await fetch(`/api/workspace/invites/${id}/accept`, { method: 'POST' });
+      const data = await res.json();
+      if (data.success) {
+        await onJoined();
+      } else {
+        setError(data.error || 'Could not join this workspace.');
+      }
+    } catch {
+      setError('Could not reach the server. Please try again.');
+    } finally {
+      setJoiningId('');
+    }
+  };
+
+  return (
+    <div className={styles.onboardingInviteList}>
+      {invites.map((inv) => (
+        <div key={inv.id} className={styles.onboardingInviteCard}>
+          <div className={styles.onboardingInviteIcon}>
+            <Mail size={18} />
+          </div>
+          <div className={styles.onboardingInviteText}>
+            <div className={styles.onboardingInviteLabel}>You&apos;re invited to</div>
+            <div className={styles.onboardingInviteName}>{inv.workspaceName}</div>
+            <div className={styles.onboardingInviteMeta}>
+              {inv.invitedBy ? `Invited by ${inv.invitedBy}` : 'Workspace invite'}
+              {inv.role === 'OWNER' ? ' · as Owner' : ''}
+            </div>
+          </div>
+          <button
+            type="button"
+            className={styles.onboardingInviteJoin}
+            onClick={() => join(inv.id)}
+            disabled={!!joiningId}
+          >
+            {joiningId === inv.id ? 'Joining…' : 'Join'}
+          </button>
+        </div>
+      ))}
+      {error && <div className={styles.inviteNoticeError} role="alert">{error}</div>}
+    </div>
+  );
+}
 
 export function OnboardingWizard() {
   const { currentUser, fetchSession, handleLogout } = useWorkspace();
@@ -39,8 +93,24 @@ export function OnboardingWizard() {
     'Engineering / IT',
   ]);
   const [wizardDeptInput, setWizardDeptInput] = useState<string>('');
-  const [joinInviteCode, setJoinInviteCode] = useState<string>('');
   const [isCreatingWs, setIsCreatingWs] = useState<boolean>(false);
+  const [myInvites, setMyInvites] = useState<MyInvite[]>([]);
+
+  // Show any pending invites for this Google email above the "create" form.
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/workspace/invites/mine')
+      .then((res) => res.json())
+      .then((data) => {
+        if (!cancelled && data.success) setMyInvites(data.invites || []);
+      })
+      .catch(() => {
+        // No invites shown; creating a workspace still works.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleProceedToWizard = (e: React.FormEvent) => {
     e.preventDefault();
@@ -104,29 +174,6 @@ export function OnboardingWizard() {
     }
   };
 
-  const handleJoinWorkspace = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!joinInviteCode.trim()) return;
-    setIsCreatingWs(true);
-    try {
-      const res = await fetch('/api/workspace/invite', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ inviteCode: joinInviteCode.trim() }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        await fetchSession();
-      } else {
-        alert(data.error || 'Invalid invite code');
-      }
-    } catch (err: any) {
-      alert('Error joining workspace: ' + err.message);
-    } finally {
-      setIsCreatingWs(false);
-    }
-  };
-
   if (!currentUser) return null;
 
   return (
@@ -139,95 +186,71 @@ export function OnboardingWizard() {
           <div className={styles.onboardingWelcome}>
             <span>Welcome, {currentUser.name}!</span>
           </div>
-          <h1 className={styles.onboardingTitle}>Setup Your Workspace</h1>
+          <h1 className={styles.onboardingTitle}>
+            {creationStep !== 0
+              ? 'Set up your workspace'
+              : myInvites.length > 0
+                ? 'Join your team'
+                : 'Create your workspace'}
+          </h1>
+          {creationStep === 0 && (
+            <p className={styles.onboardingSubtitle}>
+              {myInvites.length > 0
+                ? 'You have an invite waiting. Join it, or create a separate workspace below.'
+                : 'A workspace holds your company’s receipts, approvals, and reports. You can invite your team afterwards.'}
+            </p>
+          )}
         </div>
 
         {creationStep === 0 && (
-          <div className={styles.onboardingGrid}>
-            {/* Option 1: Create New Workspace */}
-            <div className={styles.onboardingCard}>
-              <div className={styles.onboardingCardIcon}>
-                <Building2 size={24} color="#7A222B" />
-              </div>
-              <div>
-                <div className={styles.onboardingCardTitle}>Create New Workspace</div>
-                <div className={styles.onboardingCardDesc}>
-                  Start an organization workspace for your company.
+          <div className={styles.onboardingSingle}>
+            {myInvites.length > 0 && (
+              <>
+                <MyInvites invites={myInvites} onJoined={fetchSession} />
+                <div className={styles.onboardingDivider}>
+                  <span>or create your own workspace</span>
                 </div>
-              </div>
+              </>
+            )}
 
-              <form onSubmit={handleProceedToWizard} style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginTop: '8px' }}>
-                <div>
-                  <label className={styles.settingsLabel}>Company / Workspace Name</label>
+            <div className={styles.onboardingCard}>
+              <form onSubmit={handleProceedToWizard} className={styles.onboardingForm}>
+                <div className={styles.onboardingField}>
+                  <label htmlFor="onboarding-workspace-name" className={styles.settingsLabel}>
+                    Company / Workspace Name
+                  </label>
                   <input
+                    id="onboarding-workspace-name"
                     type="text"
                     required
-                    className={styles.warmInput}
+                    className={styles.onboardingInput}
                     placeholder="e.g. Phnom Penh Trading Co., Ltd."
                     value={newWorkspaceName}
                     onChange={(e) => setNewWorkspaceName(e.target.value)}
-                    autoFocus
+                    autoFocus={myInvites.length === 0}
                   />
                 </div>
 
-                <div style={{ flex: 1, minHeight: '44px' }}>
-                  <span style={{ fontSize: '12px', color: '#8C8075' }}>
-                    Next, you will configure your primary reporting currency, exchange rate, and team departments in a quick 2-step setup wizard.
-                  </span>
-                </div>
+                <p className={styles.onboardingHint}>
+                  Next, you&apos;ll set your reporting currency, exchange rate, and team departments in a quick 2-step setup.
+                </p>
 
-                <button
-                  type="submit"
-                  className={styles.btnApproveReport}
-                  style={{ width: '100%', marginTop: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
-                >
-                  <span>Continue to Setup</span>
+                <button type="submit" className={styles.onboardingBtnPrimary}>
+                  <span>Continue to setup</span>
                   <ArrowRight size={16} />
                 </button>
               </form>
             </div>
 
-            {/* Option 2: Join with Invite Code */}
-            <div className={styles.onboardingCard}>
-              <div className={styles.onboardingCardIcon}>
-                <LinkIcon size={24} color="#7A222B" />
-              </div>
-              <div>
-                <div className={styles.onboardingCardTitle}>Join Existing Workspace</div>
-                <div className={styles.onboardingCardDesc}>
-                  Received a team invite code (e.g. <code>KOM-1234</code>) from your finance manager or company owner? Enter it below to join.
-                </div>
-              </div>
-
-              <form onSubmit={handleJoinWorkspace} style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginTop: '8px' }}>
-                <div>
-                  <label className={styles.settingsLabel}>Workspace Invite Code</label>
-                  <input
-                    type="text"
-                    required
-                    className={styles.warmInput}
-                    placeholder="e.g. KOM-1234"
-                    value={joinInviteCode}
-                    onChange={(e) => setJoinInviteCode(e.target.value.toUpperCase())}
-                  />
-                </div>
-
-                <div style={{ flex: 1, minHeight: '44px' }}>
-                  <span style={{ fontSize: '12px', color: '#8C8075' }}>
-                    Once joined, you can scan receipts on mobile/desktop and submit claims directly to your team&apos;s ledger.
-                  </span>
-                </div>
-
-                <button
-                  type="submit"
-                  className={styles.btnOutlineWarm}
-                  style={{ width: '100%', padding: '12px', borderRadius: '12px', fontWeight: 700, borderColor: '#7A222B', color: '#7A222B', cursor: 'pointer', marginTop: '6px' }}
-                  disabled={isCreatingWs}
-                >
-                  {isCreatingWs ? 'Joining...' : 'Join Company Team'}
+            {myInvites.length === 0 && (
+              <p className={styles.onboardingSwitch}>
+                Joining your company? Ask the owner to invite <b>{currentUser.email}</b>.{' '}
+                Signed in with the wrong account?{' '}
+                <button type="button" className={styles.onboardingSwitchLink} onClick={handleLogout}>
+                  Switch account
                 </button>
-              </form>
-            </div>
+              </p>
+            )}
           </div>
         )}
 

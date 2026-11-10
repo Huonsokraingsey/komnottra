@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="100%" height="100%">
+  <!-- Viewfinder Frame Corners (Gold for dark/red backgrounds) -->
+  <g fill="none" stroke="#E8BA5A" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Top Left -->
+    <path d="M 38 60 L 38 44 A 8 8 0 0 1 46 36 L 62 36" />
+    <!-- Top Right -->
+    <path d="M 138 36 L 154 36 A 8 8 0 0 1 162 44 L 162 60" />
+    <!-- Bottom Left -->
+    <path d="M 38 140 L 38 156 A 8 8 0 0 0 46 164 L 62 164" />
+    <!-- Bottom Right -->
+    <path d="M 138 164 L 154 164 A 8 8 0 0 0 162 156 L 162 140" />
+  </g>
+
+  <!-- Receipt Body (Crisp White Paper) -->
+  <path d="
+    M 72 54
+    A 8 8 0 0 1 80 46
+    L 120 46
+    A 8 8 0 0 1 128 54
+    L 128 148
+    L 122 142
+    L 116 148
+    L 110 142
+    L 100 148
+    L 90 142
+    L 84 148
+    L 78 142
+    L 72 148
+    Z"
+    fill="#FFFFFF"
+  />
+
+  <!-- Top Text lines on receipt (Muted receipt text) -->
+  <rect x="83" y="60" width="34" height="5" rx="2.5" fill="#D5C8B8" />
+  <rect x="83" y="72" width="24" height="5" rx="2.5" fill="#D5C8B8" />
+
+  <!-- Scan Laser Bar (Vibrant Gold) -->
+  <rect x="50" y="93" width="100" height="8" rx="4" fill="#E8BA5A" />
+
+  <!-- Data Bar Chart (Digital output below scan line, Burgundy brand color) -->
+  <rect x="80" y="120" width="9" height="20" rx="3" fill="#7D1D2D" />
+  <rect x="94" y="112" width="9" height="28" rx="3" fill="#7D1D2D" />
+  <rect x="108" y="104" width="9" height="36" rx="3" fill="#7D1D2D" />
+</svg>
+

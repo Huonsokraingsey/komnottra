@@ -1,3 +1,10 @@
+export interface ReceiptLineItem {
+  name: string;
+  qty: number;
+  unitPrice?: number | null;
+  total?: number | null;
+}
+
 export interface StagedReceipt {
   id: string;
   file: File;
@@ -31,6 +38,8 @@ export interface ReceiptData {
   claimant?: { name: string; email: string };
   approvedBy?: { name: string; email: string };
   type?: 'EXPENSE' | 'INCOME';
+  qty?: number | string;
+  items?: ReceiptLineItem[];
 }
 
 export interface CurrentUser {
@@ -41,7 +50,26 @@ export interface CurrentUser {
   department?: string;
   workspaceId?: string;
   workspaceName?: string;
-  inviteCode?: string;
+}
+
+/** A pending invite as the owner sees it on the Team page. */
+export interface PendingInvite {
+  id: string;
+  email: string;
+  role: 'OWNER' | 'MEMBER';
+  status: string;
+  invitedBy?: string | null;
+  expiresAt?: string | null;
+  isExpired: boolean;
+}
+
+/** A pending invite addressed to the signed-in user (onboarding). */
+export interface MyInvite {
+  id: string;
+  workspaceName: string;
+  invitedBy?: string | null;
+  role: 'OWNER' | 'MEMBER';
+  expiresAt?: string | null;
 }
 
 export interface WorkspaceSettings {
@@ -51,7 +79,6 @@ export interface WorkspaceSettings {
   exchangeRate: number;
   rateMode: string;
   flagMissingTin: boolean;
-  inviteCode?: string;
   columns: Array<{ id: string; key: string; label: string; isVisible: boolean; isRequired: boolean; order: number }>;
   expenseCodes: string[];
   departments: string[];
@@ -68,6 +95,9 @@ export interface EditFormData {
   expenseCode: string;
   department: string;
   description: string;
+  type?: 'EXPENSE' | 'INCOME';
+  items?: ReceiptLineItem[];
+  qty?: number | string;
 }
 
 export interface ReviewFormData {

@@ -6,7 +6,6 @@ import os
 import logging
 
 from app.config import settings
-from app.database import engine, Base
 from app.routers import auth, scan, receipts, workspace, export
 
 # Configure structured logging
@@ -16,8 +15,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger("komnottra.api")
 
-# Auto-create tables on startup
-Base.metadata.create_all(bind=engine)
+# Schema is managed by Alembic; run `python -m app.migrate` before starting.
 
 app = FastAPI(
     title=settings.PROJECT_NAME,

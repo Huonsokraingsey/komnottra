@@ -14,14 +14,24 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 30  # 30 days
     COOKIE_NAME: str = "komnottra_session"
 
-    # CORS Whitelist
+    # CORS Whitelist (local dev defaults). Override with CORS_ORIGINS in .env as a JSON array.
+    # Browsers only talk to the Next.js BFF, so production normally needs nothing extra here.
     CORS_ORIGINS: List[str] = [
         "http://localhost:3000",
         "http://localhost:3001",
         "http://127.0.0.1:3000",
         "http://127.0.0.1:3001",
-        "https://komnottra.runbuddies.win",
     ]
+
+    # Google Sign-In (OAuth client from Google Cloud Console). Optional so the API
+    # still boots without them; the Google login endpoints return 503 until set.
+    GOOGLE_CLIENT_ID: Optional[str] = None
+    GOOGLE_CLIENT_SECRET: Optional[str] = None
+
+    # Invite emails via Resend. Optional: without them invites still work (copy the link).
+    RESEND_API_KEY: Optional[str] = None
+    EMAIL_FROM: Optional[str] = None  # e.g. "Komnottra <invites@komnottra.org>"
+    APP_URL: Optional[str] = None  # public site URL, used for links in emails
 
     # Google Gemini Vision OCR
     GEMINI_API_KEY: str

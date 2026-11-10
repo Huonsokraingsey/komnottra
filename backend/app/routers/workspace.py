@@ -1,8 +1,9 @@
+from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, status, Request, Response
 from sqlalchemy.orm import Session
-from typing import Optional, List, Dict, Any
+from typing import Optional, List
 import json
-import random
+import re
 
 from app.database import get_db
 from app.models.entities import Workspace, WorkspaceColumn, WorkspaceInvite, User
@@ -12,13 +13,97 @@ from app.schemas.workspace import (
     WorkspaceInviteRequest,
     MemberBrief,
     InviteBrief,
+    MyInvite,
+    InviteDetails,
 )
 from app.core.dependencies import get_current_user, require_owner
-from app.core.security import create_access_token
+from app.routers.auth import set_session_cookie
 from app.config import settings
+from app.services.email import email_enabled, send_invite_email
 
 router = APIRouter(prefix="/api/workspace", tags=["Workspace & Settings"])
 
+INVITE_LIFETIME = timedelta(days=7)
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+# ---------------------------------------------------------------------------
+# Invite helpers
+# ---------------------------------------------------------------------------
+
+def _invite_status(invite: WorkspaceInvite) -> str:
+    """PENDING, ACCEPTED or CANCELLED as stored, or EXPIRED once a pending invite is past its date."""
+    if invite.status == "PENDING" and invite.expires_at and invite.expires_at < datetime.utcnow():
+        return "EXPIRED"
+    return invite.status or "PENDING"
+
+
+def _inviter_name(invite: WorkspaceInvite) -> Optional[str]:
+    if not invite.invited_by:
+        return None
+    return invite.invited_by.name or invite.invited_by.email.split("@")[0]
+
+
+def _mask_email(email: str) -> str:
+    """sokha@gmail.com -> s***a@gmail.com, so a forwarded link doesn't reveal who was invited."""
+    local, _, domain = email.partition("@")
+    if len(local) <= 2:
+        return f"{local[:1]}*@{domain}"
+    return f"{local[0]}***{local[-1]}@{domain}"
+
+
+def _optional_user(request: Request, db: Session) -> Optional[User]:
+    try:
+        return get_current_user(request=request, credentials=None, db=db)
+    except HTTPException:
+        return None
+
+
+def _invite_brief(invite: WorkspaceInvite) -> InviteBrief:
+    return InviteBrief(
+        id=invite.id,
+        email=invite.email,
+        role=invite.role or "MEMBER",
+        status=invite.status or "PENDING",
+        invitedBy=_inviter_name(invite),
+        expiresAt=invite.expires_at,
+        isExpired=_invite_status(invite) == "EXPIRED",
+    )
+
+
+def _email_invite(invite: WorkspaceInvite, sender: User) -> bool:
+    """Emails the invite link. Failure never blocks the invite: the owner can still copy the link."""
+    if not email_enabled() or not invite.workspace:
+        return False
+    return send_invite_email(
+        to=invite.email,
+        invite_id=invite.id,
+        workspace_name=invite.workspace.name,
+        inviter_name=sender.name or sender.email,
+        inviter_email=sender.email,
+        role=invite.role or "MEMBER",
+        expires_at=invite.expires_at,
+    )
+
+
+def _sent_message(email: str, sent: bool, action: str) -> str:
+    if sent:
+        return f"Invite {action} — we emailed {email}."
+    if email_enabled():
+        return f"Invite {action}, but the email to {email} couldn't be sent. Copy the link and send it yourself."
+    return f"Invite {action} for {email}. Copy the link and send it to them."
+
+
+def _get_invite_or_404(db: Session, invite_id: str) -> WorkspaceInvite:
+    invite = db.query(WorkspaceInvite).filter(WorkspaceInvite.id == invite_id).first()
+    if not invite or not invite.workspace:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="This invite doesn't exist.")
+    return invite
+
+
+# ---------------------------------------------------------------------------
+# Workspace settings
+# ---------------------------------------------------------------------------
 
 @router.get("")
 def get_workspace(
@@ -53,7 +138,6 @@ def get_workspace(
             "exchangeRate": ws.exchange_rate,
             "rateMode": ws.rate_mode,
             "flagMissingTin": ws.flag_missing_tin,
-            "inviteCode": ws.invite_code,
             "departments": safe_json_load(ws.departments, ["Administration", "Sales", "Engineering", "Operations"]),
             "expenseCodes": safe_json_load(ws.expense_codes, ["Meals", "Transport", "Office supplies", "Utilities", "Other"]),
             "projects": safe_json_load(ws.projects, ["GA-2026 General admin", "TRN-09 Staff training", "BD-2026 Business dev."]),
@@ -126,8 +210,8 @@ def create_workspace(
     """Creates a new workspace and sets current user as OWNER."""
     if not payload.name or not payload.name.strip():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Workspace name is required.")
-
-    invite_code = f"KOM-{random.randint(1000, 9999)}"
+    if current_user.workspace_id:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="You're already in a workspace.")
 
     departments = payload.departments or ["Administration", "Sales & Marketing", "Engineering & IT", "Operations", "Finance & Accounting"]
     categories = payload.categories or payload.expenseCodes or ["Meals & Dining", "Transport & Fuel", "Office Supplies", "Utilities & Internet", "Lodging & Travel"]
@@ -139,7 +223,6 @@ def create_workspace(
         exchange_rate=payload.exchangeRate or settings.NBC_EXCHANGE_RATE,
         rate_mode="NBC_AUTO",
         flag_missing_tin=True,
-        invite_code=invite_code,
         departments=json.dumps(departments),
         expense_codes=json.dumps(categories),
         projects=json.dumps(["GA-2026 General admin", "TRN-09 Staff training", "BD-2026 Business dev."]),
@@ -183,117 +266,205 @@ def create_workspace(
     current_user.workspace_id = new_ws.id
     current_user.role = "OWNER"
     db.commit()
+    db.refresh(current_user)
 
-    # Update session token
-    session_payload = {
-        "userId": current_user.id,
-        "email": current_user.email,
-        "name": current_user.name,
-        "role": "OWNER",
-        "workspaceId": new_ws.id,
-        "workspaceName": new_ws.name,
-        "department": current_user.department,
-    }
-    token = create_access_token(session_payload)
+    set_session_cookie(response, current_user)
+    return {"success": True, "workspace": {"id": new_ws.id, "name": new_ws.name}}
 
-    response.set_cookie(
-        key=settings.COOKIE_NAME,
-        value=token,
-        httponly=True,
-        secure=settings.ENVIRONMENT == "production",
-        samesite="lax",
-        max_age=30 * 24 * 60 * 60,
-        path="/",
-    )
 
-    return {"success": True, "workspace": {"id": new_ws.id, "name": new_ws.name, "inviteCode": new_ws.invite_code}}
-
+# ---------------------------------------------------------------------------
+# Invites (email only: the invited Google email must match to join)
+# ---------------------------------------------------------------------------
 
 @router.post("/invite")
-def invite_or_join(
+def invite_by_email(
     payload: WorkspaceInviteRequest,
+    current_user: User = Depends(require_owner),
+    db: Session = Depends(get_db),
+):
+    """Creates (or refreshes) a pending invite for an email address. Owners only."""
+    if not current_user.workspace_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Must belong to a workspace to invite.")
+
+    email = payload.email.lower().strip()
+    if not _EMAIL_RE.match(email):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Please enter a valid email address.")
+    if email == current_user.email.lower():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You're already in this workspace.")
+
+    already_member = db.query(User).filter(
+        User.email == email,
+        User.workspace_id == current_user.workspace_id,
+    ).first()
+    if already_member:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"{email} is already a member of this workspace.")
+
+    role = "OWNER" if payload.role == "OWNER" else "MEMBER"
+    invite = db.query(WorkspaceInvite).filter(
+        WorkspaceInvite.workspace_id == current_user.workspace_id,
+        WorkspaceInvite.email == email,
+    ).first()
+
+    if invite:
+        # One invite per email per workspace: re-inviting reopens it with a fresh 7 days.
+        invite.role = role
+        invite.status = "PENDING"
+        invite.invited_by_id = current_user.id
+        invite.expires_at = datetime.utcnow() + INVITE_LIFETIME
+    else:
+        invite = WorkspaceInvite(
+            workspace_id=current_user.workspace_id,
+            email=email,
+            role=role,
+            status="PENDING",
+            invited_by_id=current_user.id,
+            expires_at=datetime.utcnow() + INVITE_LIFETIME,
+        )
+        db.add(invite)
+
+    db.commit()
+    db.refresh(invite)
+    sent = _email_invite(invite, current_user)
+    return {
+        "success": True,
+        "message": _sent_message(email, sent, "created"),
+        "emailSent": sent,
+        "invite": _invite_brief(invite),
+    }
+
+
+@router.get("/invites/mine")
+def list_my_invites(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Pending, unexpired invites addressed to the signed-in user's email (for onboarding)."""
+    invites = db.query(WorkspaceInvite).filter(
+        WorkspaceInvite.email == current_user.email.lower(),
+        WorkspaceInvite.status == "PENDING",
+    ).order_by(WorkspaceInvite.created_at.desc()).all()
+
+    return {
+        "success": True,
+        "invites": [
+            MyInvite(
+                id=i.id,
+                workspaceName=i.workspace.name,
+                invitedBy=_inviter_name(i),
+                role=i.role or "MEMBER",
+                expiresAt=i.expires_at,
+            )
+            for i in invites
+            if i.workspace and _invite_status(i) == "PENDING"
+        ],
+    }
+
+
+@router.get("/invites/{invite_id}")
+def get_invite(invite_id: str, request: Request, db: Session = Depends(get_db)):
+    """
+    Details for the /join/<id> page. Works signed out too (the id is an unguessable UUID),
+    but only the invited person sees the full email address.
+    """
+    invite = _get_invite_or_404(db, invite_id)
+    viewer = _optional_user(request, db)
+    email_matches = bool(viewer and viewer.email.lower() == invite.email.lower())
+
+    return {
+        "success": True,
+        "invite": InviteDetails(
+            id=invite.id,
+            workspaceName=invite.workspace.name,
+            invitedBy=_inviter_name(invite),
+            email=invite.email if email_matches else _mask_email(invite.email),
+            status=_invite_status(invite),
+            expiresAt=invite.expires_at,
+            signedIn=viewer is not None,
+            emailMatches=email_matches,
+            isMember=bool(viewer and viewer.workspace_id == invite.workspace_id),
+            inOtherWorkspace=bool(viewer and viewer.workspace_id and viewer.workspace_id != invite.workspace_id),
+            viewerEmail=viewer.email if viewer else None,
+        ),
+    }
+
+
+@router.post("/invites/{invite_id}/accept")
+def accept_invite(
+    invite_id: str,
     response: Response,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """
-    Handles two flows:
-    1. Joining a workspace using an invite code (if payload.inviteCode).
-    2. Inviting a colleague to the current workspace by email (if payload.email).
-    """
-    # 1. Join via invite code
-    if payload.inviteCode:
-        code = payload.inviteCode.strip().upper()
-        target_ws = db.query(Workspace).filter(Workspace.invite_code == code).first()
-        if not target_ws:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Invalid invite code: {code}")
+    """Joins the invited workspace. The signed-in Google email must match the invite."""
+    invite = _get_invite_or_404(db, invite_id)
 
-        current_user.workspace_id = target_ws.id
-        current_user.role = "MEMBER"
-        db.commit()
+    if current_user.email.lower() != invite.email.lower():
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This invite was sent to a different email address.")
 
-        session_payload = {
-            "userId": current_user.id,
-            "email": current_user.email,
-            "name": current_user.name,
-            "role": "MEMBER",
-            "workspaceId": target_ws.id,
-            "workspaceName": target_ws.name,
-            "department": current_user.department,
-        }
-        token = create_access_token(session_payload)
+    if current_user.workspace_id == invite.workspace_id:
+        return {"success": True, "message": f"You're already a member of {invite.workspace.name}."}
 
-        response.set_cookie(
-            key=settings.COOKIE_NAME,
-            value=token,
-            httponly=True,
-            secure=settings.ENVIRONMENT == "production",
-            samesite="lax",
-            max_age=30 * 24 * 60 * 60,
-            path="/",
-        )
-        return {"success": True, "message": f"Successfully joined {target_ws.name}!"}
+    invite_status = _invite_status(invite)
+    if invite_status == "EXPIRED":
+        raise HTTPException(status_code=status.HTTP_410_GONE, detail="This invite has expired. Ask the owner to send a new one.")
+    if invite_status == "CANCELLED":
+        raise HTTPException(status_code=status.HTTP_410_GONE, detail="This invite was cancelled by the workspace owner.")
+    if invite_status == "ACCEPTED":
+        raise HTTPException(status_code=status.HTTP_410_GONE, detail="This invite has already been used.")
 
-    # 2. Invite member by email
-    if not current_user.workspace_id:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Must belong to a workspace to invite.")
+    if current_user.workspace_id:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="You're already in another workspace.")
 
-    if not payload.email:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email is required.")
-
-    clean_email = payload.email.lower().strip()
-    target_role = "OWNER" if payload.role == "OWNER" else "MEMBER"
-
-    # Check if user already exists
-    existing_user = db.query(User).filter(User.email == clean_email).first()
-
-    existing_invite = db.query(WorkspaceInvite).filter(
-        WorkspaceInvite.workspace_id == current_user.workspace_id,
-        WorkspaceInvite.email == clean_email,
-    ).first()
-
-    if not existing_invite:
-        db.add(WorkspaceInvite(
-            workspace_id=current_user.workspace_id,
-            email=clean_email,
-            role=target_role,
-            status="ACCEPTED" if existing_user else "PENDING",
-        ))
-
-    if existing_user and (not existing_user.workspace_id or existing_user.workspace_id == current_user.workspace_id):
-        existing_user.workspace_id = current_user.workspace_id
-        existing_user.role = target_role
-
+    current_user.workspace_id = invite.workspace_id
+    current_user.role = invite.role or "MEMBER"
+    invite.status = "ACCEPTED"
     db.commit()
-    return {"success": True, "message": f"User {clean_email} invited as {target_role}!"}
+    db.refresh(current_user)
 
+    set_session_cookie(response, current_user)
+    return {"success": True, "message": f"You joined {invite.workspace.name}!"}
+
+
+@router.post("/invites/{invite_id}/resend")
+def resend_invite(
+    invite_id: str,
+    current_user: User = Depends(require_owner),
+    db: Session = Depends(get_db),
+):
+    """Reopens an invite with a fresh 7 days (Owner only)."""
+    invite = db.query(WorkspaceInvite).filter(
+        WorkspaceInvite.id == invite_id,
+        WorkspaceInvite.workspace_id == current_user.workspace_id,
+    ).first()
+    if not invite:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invite not found.")
+    if invite.status == "ACCEPTED":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This invite has already been accepted.")
+
+    invite.status = "PENDING"
+    invite.invited_by_id = current_user.id
+    invite.expires_at = datetime.utcnow() + INVITE_LIFETIME
+    db.commit()
+    db.refresh(invite)
+    sent = _email_invite(invite, current_user)
+    return {
+        "success": True,
+        "message": _sent_message(invite.email, sent, "renewed for 7 days"),
+        "emailSent": sent,
+        "invite": _invite_brief(invite),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Members
+# ---------------------------------------------------------------------------
 
 @router.get("/members")
 def get_members(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Retrieves all workspace members and pending invites."""
+    """Workspace members, plus pending invites for owners."""
     if not current_user.workspace_id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No active workspace.")
 
@@ -301,10 +472,12 @@ def get_members(
         User.workspace_id == current_user.workspace_id
     ).order_by(User.created_at.asc()).all()
 
-    invites = db.query(WorkspaceInvite).filter(
-        WorkspaceInvite.workspace_id == current_user.workspace_id,
-        WorkspaceInvite.status == "PENDING",
-    ).order_by(WorkspaceInvite.created_at.desc()).all()
+    invites: List[WorkspaceInvite] = []
+    if current_user.role == "OWNER":
+        invites = db.query(WorkspaceInvite).filter(
+            WorkspaceInvite.workspace_id == current_user.workspace_id,
+            WorkspaceInvite.status == "PENDING",
+        ).order_by(WorkspaceInvite.created_at.desc()).all()
 
     ws = db.query(Workspace).filter(Workspace.id == current_user.workspace_id).first()
 
@@ -321,16 +494,7 @@ def get_members(
             )
             for m in members
         ],
-        "invites": [
-            InviteBrief(
-                id=i.id,
-                email=i.email,
-                role=i.role,
-                status=i.status,
-            )
-            for i in invites
-        ],
-        "inviteCode": ws.invite_code if ws else None,
+        "invites": [_invite_brief(i) for i in invites],
         "workspaceName": ws.name if ws else None,
     }
 
@@ -351,8 +515,9 @@ async def remove_member(
             WorkspaceInvite.id == invite_id,
             WorkspaceInvite.workspace_id == current_user.workspace_id,
         ).first()
-        if invite:
-            db.delete(invite)
+        if invite and invite.status == "PENDING":
+            # Keep the row so the link can say "cancelled" instead of "not found".
+            invite.status = "CANCELLED"
             db.commit()
         return {"success": True, "message": "Invite cancelled."}
 

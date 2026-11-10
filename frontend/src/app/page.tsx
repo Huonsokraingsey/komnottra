@@ -12,8 +12,9 @@ export default function LandingPage() {
   useEffect(() => {
     // Check if user already has an active session
     fetch('/api/auth/me')
-      .then((res) => {
-        if (res.ok) {
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.authenticated && data.user) {
           setIsLoggedIn(true);
         }
       })
@@ -79,24 +80,6 @@ export default function LandingPage() {
 
           {/* Nav Actions */}
           <div className={styles.navRight}>
-            <Link
-              href="/demo/home"
-              style={{
-                background: 'rgba(122, 34, 43, 0.08)',
-                color: '#7A222B',
-                border: '1px solid rgba(122, 34, 43, 0.25)',
-                padding: '6px 12px',
-                borderRadius: '8px',
-                fontSize: '13px',
-                fontWeight: 700,
-                textDecoration: 'none',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '5px',
-              }}
-            >
-              <span>⚡ Live Demo</span>
-            </Link>
             {isLoggedIn ? (
               <Link href="/home" className={styles.startFreeBtn}>
                 Go to Dashboard →
@@ -135,11 +118,8 @@ export default function LandingPage() {
             </p>
 
             <div className={styles.heroActions}>
-              <Link href="/demo/home" className={styles.primaryCta}>
-                ⚡ Try Live Demo (No Login) →
-              </Link>
-              <Link href={isLoggedIn ? '/home' : '/login'} className={styles.telegramCta}>
-                {isLoggedIn ? 'Go to Dashboard' : 'Sign in / Register'}
+              <Link href={isLoggedIn ? '/home' : '/login'} className={styles.primaryCta}>
+                {isLoggedIn ? 'Go to Dashboard →' : 'Get started →'}
               </Link>
             </div>
 

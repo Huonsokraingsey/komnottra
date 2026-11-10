@@ -3,358 +3,282 @@
 import React from 'react';
 import Link from 'next/link';
 import {
-  Clock,
   Camera,
-  Upload,
+  CheckCircle2,
+  AlertCircle,
+  ShieldCheck,
   Receipt,
-  Lightbulb,
-  ChevronRight,
-  Car,
-  Store,
-  ShoppingBag,
-  Coffee,
+  ArrowUpRight,
+  ArrowDownLeft,
 } from 'lucide-react';
 import { useWorkspace } from '@/context/WorkspaceContext';
-import { CATEGORY_COLORS } from '@/types';
-import styles from '@/app/page.module.css';
+import styles from '@/styles/dashboard.module.css';
+
+const usd = (n: number) =>
+  `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const khr = (n: number) => `${Math.round(n).toLocaleString()} ៛`;
 
 export default function DashboardHomePage() {
-  const {
-    currentUser,
-    workspaceSettings,
-    receipts,
-    approvalQueue,
-    isBaseUsd,
-    totalSpendKhr,
-    totalSpendUsd,
-    exchangeRate,
-    handleOpenEditReceipt,
-    t,
-  } = useWorkspace();
+  const { workspaceSettings, setWorkspaceSettings, receipts, exchangeRate, isBaseUsd, handleOpenEditReceipt } =
+    useWorkspace();
 
-  const currentMonthYear = new Date().toLocaleDateString('en-US', {
-    month: 'long',
-    year: 'numeric',
-  }).toUpperCase();
+  // Totals use approved/reimbursed receipts only, converted at the active rate
+  const approved = receipts.filter((r) => r.status === 'APPROVED' || r.status === 'REIMBURSED');
+  const sumIn = (list: typeof receipts, target: 'KHR' | 'USD') =>
+    list.reduce((acc, r) => {
+      if (r.currency === target) return acc + r.total;
+      return acc + (target === 'KHR' ? r.total * exchangeRate : r.total / exchangeRate);
+    }, 0);
+  const expenses = approved.filter((r) => r.type !== 'INCOME');
+  const income = approved.filter((r) => r.type === 'INCOME');
 
-  const approvedCount = receipts.filter(
-    (r) => r.status === 'APPROVED' || r.status === 'REIMBURSED'
-  ).length;
+  const totalExpenseKhr = sumIn(expenses, 'KHR');
+  const totalExpenseUsd = sumIn(expenses, 'USD');
+  const totalIncomeKhr = sumIn(income, 'KHR');
+  const totalIncomeUsd = sumIn(income, 'USD');
+  const approvedCount = approved.length;
+  const pendingCount = receipts.filter((r) => r.status === 'PENDING').length;
 
-  const totalUsdPortion = receipts
-    .filter((r) => r.currency === 'USD' && (r.status === 'APPROVED' || r.status === 'REIMBURSED'))
-    .reduce((acc, r) => acc + r.total, 0);
+  const displayIncome = isBaseUsd ? usd(totalIncomeUsd) : khr(totalIncomeKhr);
+  const subIncome = isBaseUsd ? `≈ ${khr(totalIncomeKhr)}` : `≈ $${totalIncomeUsd.toFixed(2)}`;
+  const displayExpense = isBaseUsd ? usd(totalExpenseUsd) : khr(totalExpenseKhr);
+  const subExpense = isBaseUsd ? `≈ ${khr(totalExpenseKhr)}` : `≈ $${totalExpenseUsd.toFixed(2)}`;
 
-  const totalKhrPortion = receipts
-    .filter((r) => r.currency === 'KHR' && (r.status === 'APPROVED' || r.status === 'REIMBURSED'))
-    .reduce((acc, r) => acc + r.total, 0);
-
-  const currentCategories =
-    workspaceSettings.expenseCodes && workspaceSettings.expenseCodes.length > 0
-      ? workspaceSettings.expenseCodes
-      : ['Meals', 'Transport', 'Office supplies', 'Utilities', 'Other'];
-
-  const getCategorySpend = (catName: string) => {
-    return receipts
-      .filter(
-        (r) =>
-          (r.expenseCode || '').toLowerCase() === catName.toLowerCase() &&
-          (r.status === 'APPROVED' || r.status === 'REIMBURSED')
-      )
-      .reduce((acc, r) => {
-        if (isBaseUsd) {
-          return acc + (r.currency === 'USD' ? r.total : r.total / exchangeRate);
-        }
-        return acc + (r.currency === 'USD' ? r.total * exchangeRate : r.total);
-      }, 0);
+  // Workspace-level settings (unchanged behaviour from the previous Home page)
+  const setBaseCurrency = async (currency: 'KHR' | 'USD') => {
+    setWorkspaceSettings((prev) => ({ ...prev, baseCurrency: currency }));
+    await fetch('/api/workspace', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ baseCurrency: currency }),
+    });
   };
 
-  const totalBaseSpend = isBaseUsd ? totalSpendUsd : totalSpendKhr;
-
-  const getCategoryPct = (catName: string) => {
-    if (totalBaseSpend <= 0) return 0;
-    const catTotal = getCategorySpend(catName);
-    return Math.round((catTotal / totalBaseSpend) * 100);
+  const setExchangeRate = async (rate: number) => {
+    setWorkspaceSettings((prev) => ({ ...prev, exchangeRate: rate }));
+    await fetch('/api/workspace', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ exchangeRate: rate, rateMode: 'MANUAL' }),
+    });
   };
 
-  const getCategoryDotColor = (code: string | null) => {
-    const idx = currentCategories.findIndex(
-      (c) => c.toLowerCase() === (code || '').toLowerCase()
-    );
-    return idx >= 0 ? CATEGORY_COLORS[idx % CATEGORY_COLORS.length] : '#8C8075';
-  };
-
-  const formatReceiptAmount = (total: number, currency: string) => {
-    if (currency === 'USD') {
-      return `$${total.toFixed(2)}`;
-    }
-    return `${Math.round(total).toLocaleString()} ៛`;
-  };
-
-  const getStatusBadgeClass = (status: string) => {
-    switch (status) {
-      case 'APPROVED':
-        return styles.statusApproved;
-      case 'REJECTED':
-        return styles.statusRejected;
-      case 'PENDING':
-        return styles.statusPending;
-      default:
-        return styles.statusDraft;
-    }
-  };
-
-  // Build donut background gradient
-  let cumulativePct = 0;
-  const gradientStops = currentCategories.map((cat, idx) => {
-    const pct = getCategoryPct(cat);
-    const color = CATEGORY_COLORS[idx % CATEGORY_COLORS.length];
-    const start = cumulativePct;
-    cumulativePct += pct;
-    return `${color} ${start}% ${cumulativePct}%`;
-  });
-
-  const dynamicDonutBg =
-    totalBaseSpend > 0 && gradientStops.length > 0
-      ? `conic-gradient(${gradientStops.join(', ')})`
-      : '#E8E2D9';
-
-  const topCategory = currentCategories.reduce(
-    (max, cat) => {
-      const spend = getCategorySpend(cat);
-      return spend > max.spend ? { name: cat, spend } : max;
-    },
-    { name: currentCategories[0] || 'General', spend: 0 }
-  );
-
-  const topCategoryPct = totalBaseSpend > 0 ? Math.round((topCategory.spend / totalBaseSpend) * 100) : 0;
-  const topCategoryName = topCategory.name;
+  const baseCurrency = workspaceSettings.baseCurrency === 'USD' ? 'USD' : 'KHR';
 
   return (
-    <div className={styles.homeDashboardContainer}>
-      {/* Top Section */}
-      <div className={styles.dashboardTopGrid}>
-        {/* Left Column */}
-        <div className={styles.dashboardLeft}>
-          <div className={styles.heroSpendCard}>
-            <div className={styles.heroLabel}>
-              {currentMonthYear} SPENDING ({isBaseUsd ? 'USD BASE' : 'KHR BASE'})
-            </div>
-            <div className={styles.heroAmount}>
-              {isBaseUsd
-                ? `$${totalSpendUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                : `${totalSpendKhr.toLocaleString()} ៛`}
-            </div>
-            <div className={styles.heroAmountSub}>
-              {receipts.length === 0
-                ? 'No expenses logged yet in this workspace'
-                : isBaseUsd
-                ? `Dual-currency total · Equiv. to ${Math.round(totalSpendKhr).toLocaleString()} ៛ · Includes ${Math.round(totalKhrPortion).toLocaleString()} ៛ in local cash receipts`
-                : totalUsdPortion > 0
-                ? `Dual-currency total · Includes $${totalUsdPortion.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD converted at active rate`
-                : `All expenses tracked in real-time`}
-            </div>
-            <div className={styles.heroBottomRow}>
-              <div className={styles.timeSavedPill}>
-                <Clock size={13} /> {receipts.length > 0 ? `${Math.max(1, Math.round(receipts.length * 0.25))} hours of typing saved` : 'Live Dual-Currency Expense Engine'}
-              </div>
-              <div className={styles.heroPeriod}>{currentUser?.workspaceName || 'Active Workspace'}</div>
-            </div>
+    <div className={styles.homeContainer}>
+      {/* Header Controls: Currency Toggle & Exchange Rate */}
+      <div className={styles.exchangeRateCard}>
+        <div className={styles.exchangeRateTitle}>Exchange rate</div>
+
+        <div className={styles.exchangeRateControls}>
+          {/* Currency Toggle */}
+          <div className={styles.currencyToggle}>
+            <button
+              type="button"
+              onClick={() => setBaseCurrency('KHR')}
+              className={`${styles.currencyToggleBtn} ${baseCurrency === 'KHR' ? styles.currencyToggleBtnActive : ''}`}
+            >
+              ៛ Khmer Riel
+            </button>
+            <button
+              type="button"
+              onClick={() => setBaseCurrency('USD')}
+              className={`${styles.currencyToggleBtn} ${baseCurrency === 'USD' ? styles.currencyToggleBtnActive : ''}`}
+            >
+              $ US Dollar
+            </button>
           </div>
 
-          <div className={styles.actionCardsRow}>
-            <Link href="/scan" className={styles.actionCard} style={{ textDecoration: 'none' }}>
-              <div className={styles.actionIconBubble}>
-                <Camera size={20} color="#7A222B" />
-              </div>
-              <div>
-                <div className={styles.actionTitle}>{t.scanReceipt}</div>
-                <div className={styles.actionDesc}>{t.scanDesc}</div>
-              </div>
-            </Link>
-            <Link href="/scan" className={styles.actionCard} style={{ textDecoration: 'none' }}>
-              <div className={styles.actionIconBubble}>
-                <Upload size={20} color="#7A222B" />
-              </div>
-              <div>
-                <div className={styles.actionTitle}>{t.uploadFiles}</div>
-                <div className={styles.actionDesc}>{t.uploadDesc}</div>
-              </div>
-            </Link>
-          </div>
-        </div>
-
-        {/* Right Column */}
-        <div className={styles.dashboardRight}>
-          <div className={styles.metricsRow}>
-            <div className={styles.metricCard}>
-              <span className={styles.metricTitle}>{t.receiptsCount}</span>
-              <span className={styles.metricNum}>{receipts.length}</span>
-              <span className={styles.metricSub}>{receipts.length === 0 ? 'Empty workspace' : `${receipts.length} claims`}</span>
-            </div>
-            <div className={styles.metricCard}>
-              <span className={styles.metricTitle}>{t.toReview}</span>
-              <span className={styles.metricNum} style={{ color: '#D97706' }}>{approvalQueue.length}</span>
-              <span className={styles.metricSub} style={{ color: '#8C8075' }}>{approvalQueue.length === 0 ? 'Zero pending' : t.openApprovals}</span>
-            </div>
-            <div className={styles.metricCard}>
-              <span className={styles.metricTitle}>{t.approved}</span>
-              <span className={styles.metricNum} style={{ color: '#15803D' }}>{approvedCount}</span>
-              <span className={styles.metricSub}>{receipts.length === 0 ? '0 approved' : `${Math.round((approvedCount / (receipts.length || 1)) * 100)}% approved`}</span>
-            </div>
-          </div>
-
-          <div className={styles.categoryCard}>
-            <div className={styles.categoryTitle}>{t.spendingByCategory}</div>
-
-            <div className={styles.donutVisualArea}>
-              <div className={styles.donutCircleMock} style={{ background: dynamicDonutBg }}>
-                <div className={styles.donutCenterHole}>
-                  <span className={styles.donutCenterNum}>
-                    {receipts.length === 0
-                      ? (isBaseUsd ? '$0.00' : '0 ៛')
-                      : isBaseUsd
-                      ? totalSpendUsd >= 1000
-                        ? `$${(totalSpendUsd / 1000).toFixed(1)}k`
-                        : `$${totalSpendUsd.toFixed(2)}`
-                      : totalSpendKhr >= 1000000
-                      ? `${(totalSpendKhr / 1000000).toFixed(2)}M`
-                      : totalSpendKhr > 0
-                      ? `${(totalSpendKhr / 1000).toFixed(0)}k ៛`
-                      : '0 ៛'}
-                  </span>
-                  <span className={styles.donutCenterSub}>
-                    {receipts.length === 0
-                      ? 'Zero spend'
-                      : isBaseUsd
-                      ? 'USD Base Total'
-                      : t.rielTotal}
-                  </span>
-                </div>
-              </div>
-
-              <div className={styles.categoryLegend}>
-                {currentCategories.map((cat, idx) => {
-                  const color = CATEGORY_COLORS[idx % CATEGORY_COLORS.length];
-                  return (
-                    <div key={cat} className={styles.legendRow}>
-                      <div className={styles.legendLeft}>
-                        <div className={styles.legendDot} style={{ background: color }} />
-                        <span>{cat}</span>
-                      </div>
-                      <span className={styles.legendPct}>{getCategoryPct(cat)}%</span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className={styles.categoryTip}>
-              <Lightbulb size={16} color="#D97706" style={{ flexShrink: 0, marginTop: '2px' }} />
-              <span>
-                {totalSpendKhr === 0
-                  ? `Live dual-currency engine: expenses automatically convert using your active exchange rate.`
-                  : `Highest spending category is ${topCategoryName} representing ${topCategoryPct}% of total claims.`}
-              </span>
-            </div>
+          {/* Live Rate Box */}
+          <div className={styles.liveRateBox}>
+            <span style={{ color: '#8C8075', fontWeight: 600 }}>1$ =</span>
+            <input
+              type="number"
+              aria-label="Exchange rate in riel per US dollar"
+              value={exchangeRate}
+              onChange={(e) => setExchangeRate(Number(e.target.value) || 4100)}
+              style={{
+                width: '56px',
+                border: 'none',
+                background: 'transparent',
+                fontWeight: 800,
+                color: '#7A222B',
+                textAlign: 'right',
+                outline: 'none',
+              }}
+            />
+            <span style={{ color: '#8C8075', fontWeight: 700 }}>៛</span>
           </div>
         </div>
       </div>
 
-      {/* Bottom Section: Recent Receipts */}
-      <div className={styles.recentCard}>
-        <div className={styles.recentCardHeader}>
-          <div className={styles.recentTitle}>{t.recentReceipts}</div>
-          <Link href="/reports" className={styles.seeAllLink} style={{ textDecoration: 'none' }}>
-            {t.seeAll}
-          </Link>
+      {/* KPI Cards Grid */}
+      <div className={styles.kpiGrid}>
+        {/* Total Income */}
+        <div className={styles.kpiCard}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#8C8075', marginBottom: '8px' }}>
+            <span style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase' }}>Total Income</span>
+            <ArrowDownLeft size={16} color="#0D9488" />
+          </div>
+          <div style={{ fontSize: '24px', fontWeight: 800, color: '#0D9488' }}>{displayIncome}</div>
+          <div style={{ fontSize: '12px', color: '#8C8075', marginTop: '4px' }}>{subIncome}</div>
         </div>
 
-        <div className={styles.recentTableWrapper}>
-          {receipts.length > 0 && (
-            <div className={styles.recentTableHeader}>
-              <div>RECEIPT &amp; VENDOR</div>
-              <div>DATE</div>
-              <div>CATEGORY</div>
-              <div className={styles.recentTableHeaderColRight}>AMOUNT</div>
-              <div className={styles.recentTableHeaderColCenter}>STATUS</div>
-              <div></div>
-            </div>
-          )}
-
-          <div className={styles.receiptItemList}>
-            {receipts.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '40px 16px', color: '#8C8075' }}>
-                <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '10px' }}>
-                  <Receipt size={38} color="#8C8075" />
-                </div>
-                <div style={{ fontWeight: 700, color: '#1F1916', fontSize: '15px' }}>No receipts submitted yet</div>
-                <div style={{ fontSize: '12px', marginTop: '6px', maxWidth: '380px', margin: '6px auto 0 auto', lineHeight: 1.5 }}>
-                  Your workspace is ready. Snap a receipt using your phone camera, upload a photo/PDF, or invite team members to submit claims.
-                </div>
-                <Link
-                  href="/scan"
-                  className={styles.btnApproveReport}
-                  style={{ textDecoration: 'none', margin: '16px auto 0 auto', width: 'auto', padding: '8px 20px', fontSize: '13px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-                >
-                  <Camera size={14} /> Scan First Receipt
-                </Link>
-              </div>
-            ) : (
-              receipts.slice(0, 6).map((r) => (
-                <div
-                  key={r.id}
-                  className={styles.receiptItemRow}
-                  onClick={() => handleOpenEditReceipt(r)}
-                  title="Click to view image and edit receipt info"
-                >
-                  {/* Col 1 */}
-                  <div className={styles.receiptItemLeft}>
-                    <div className={styles.merchantIcon} style={{ color: '#7A222B' }}>
-                      {r.payee.includes('PassApp') ? <Car size={18} /> : r.payee.includes('Shop') ? <Store size={18} /> : r.payee.includes('Supermarket') ? <ShoppingBag size={18} /> : <Coffee size={18} />}
-                    </div>
-                    <div className={styles.merchantInfo}>
-                      <div className={styles.merchantName}>{r.payee}</div>
-                      <div className={styles.receiptMeta}>{r.description || r.receiptNo || 'Receipt Claim'}</div>
-                    </div>
-                  </div>
-
-                  {/* Col 2 */}
-                  <div className={styles.receiptDateCol}>
-                    {r.date || '—'}
-                  </div>
-
-                  {/* Col 3 */}
-                  <div>
-                    <span className={styles.receiptCategoryBadge}>
-                      <span style={{ width: 6, height: 6, borderRadius: '50%', background: getCategoryDotColor(r.expenseCode), flexShrink: 0 }} />
-                      {r.expenseCode || 'General'}
-                    </span>
-                  </div>
-
-                  {/* Col 4 */}
-                  <div className={styles.receiptAmountCol}>
-                    {formatReceiptAmount(r.total, r.currency)}
-                  </div>
-
-                  {/* Col 5 */}
-                  <div className={styles.receiptStatusCol}>
-                    <span className={`${styles.statusBadge} ${getStatusBadgeClass(r.status)}`}>
-                      {r.status}
-                    </span>
-                  </div>
-
-                  {/* Col 6 */}
-                  <div className={styles.receiptRowChevron}>
-                    <ChevronRight size={16} />
-                  </div>
-                </div>
-              ))
-            )}
+        {/* Total Expenses */}
+        <div className={styles.kpiCard}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#8C8075', marginBottom: '8px' }}>
+            <span style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase' }}>Total Expenses</span>
+            <ArrowUpRight size={16} color="#7A222B" />
           </div>
+          <div style={{ fontSize: '24px', fontWeight: 800, color: '#7A222B' }}>{displayExpense}</div>
+          <div style={{ fontSize: '12px', color: '#8C8075', marginTop: '4px' }}>{subExpense}</div>
+        </div>
+
+        {/* Approved Receipts */}
+        <div className={styles.kpiCard}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#8C8075', marginBottom: '8px' }}>
+            <span style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase' }}>Approved Receipts</span>
+            <CheckCircle2 size={16} color="#10B981" />
+          </div>
+          <div style={{ fontSize: '24px', fontWeight: 800, color: '#1F1916' }}>{approvedCount} Receipts</div>
+        </div>
+
+        {/* Pending Approvals */}
+        <div className={styles.kpiCard}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#8C8075', marginBottom: '8px' }}>
+            <span style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase' }}>Pending Approvals</span>
+            <AlertCircle size={16} color="#F59E0B" />
+          </div>
+          <div style={{ fontSize: '24px', fontWeight: 800, color: pendingCount > 0 ? '#B45309' : '#1F1916' }}>
+            {pendingCount} Pending
+          </div>
+          <div style={{ fontSize: '12px', color: '#8C8075', marginTop: '4px' }}>
+            <Link href="/approvals" style={{ color: '#7A222B', fontWeight: 700, textDecoration: 'none' }}>
+              Review queue →
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* Receipts Table */}
+      <div style={{ background: '#FFFFFF', borderRadius: '14px', border: '1px solid #EFE8DE', overflow: 'hidden' }}>
+        <div style={{ padding: '18px 20px', borderBottom: '1px solid #EFE8DE', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+          <div>
+            <h2 style={{ fontSize: '16px', fontWeight: 800, margin: 0, color: '#1F1916' }}>Transactions</h2>
+            <div style={{ fontSize: '12px', color: '#8C8075', marginTop: '2px' }}>
+              Tap any receipt to inspect the line items, VAT, and breakdown
+            </div>
+          </div>
+        </div>
+
+        <div style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
+            <thead>
+              <tr style={{ background: '#F8F5EE', borderBottom: '1px solid #EFE8DE', color: '#6B5E55', fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                <th style={{ padding: '12px 16px' }}>Date</th>
+                <th style={{ padding: '12px 16px' }}>Vendor / Payee</th>
+                <th style={{ padding: '12px 16px' }}>Type</th>
+                <th style={{ padding: '12px 16px' }}>TIN Status</th>
+                <th style={{ padding: '12px 16px' }}>Category</th>
+                <th style={{ padding: '12px 16px' }}>Status</th>
+                <th style={{ padding: '12px 16px', textAlign: 'right' }}>Amount</th>
+                <th style={{ padding: '12px 16px', textAlign: 'center' }}>Inspect</th>
+              </tr>
+            </thead>
+            <tbody>
+              {receipts.length === 0 ? (
+                <tr>
+                  <td colSpan={8} style={{ textAlign: 'center', padding: '56px 20px', color: '#8C8075', background: '#FFFFFF' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', maxWidth: '360px', margin: '0 auto' }}>
+                      <div style={{ width: '52px', height: '52px', borderRadius: '50%', background: '#F8F5EE', border: '1px solid #EFE8DE', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#7A222B' }}>
+                        <Receipt size={24} />
+                      </div>
+                      <div style={{ fontSize: '16px', fontWeight: 800, color: '#1F1916' }}>No Transactions Yet</div>
+                      <div style={{ fontSize: '13px', color: '#6B5E55', lineHeight: 1.5 }}>
+                        Your ledger is clean. Scan or upload a receipt to begin tracking your expenses.
+                      </div>
+                      <Link
+                        href="/scan"
+                        style={{ marginTop: '6px', background: '#7A222B', color: '#FFFFFF', padding: '9px 18px', borderRadius: '8px', fontSize: '13px', fontWeight: 700, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px', boxShadow: '0 2px 8px rgba(122, 34, 43, 0.2)' }}
+                      >
+                        <Camera size={15} /> Scan Receipt
+                      </Link>
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+                receipts.map((r, idx) => {
+                  const isApproved = r.status === 'APPROVED' || r.status === 'REIMBURSED';
+                  const isIncome = r.type === 'INCOME';
+                  const hasTin = Boolean(r.vendorTin && r.vendorTin !== '—');
+                  return (
+                    <tr
+                      key={r.id || idx}
+                      onClick={() => handleOpenEditReceipt(r)}
+                      style={{ borderBottom: '1px solid #EFE8DE', cursor: 'pointer', transition: 'background 0.15s ease', backgroundColor: idx % 2 === 0 ? '#FFFFFF' : '#FCFAF7' }}
+                    >
+                      <td style={{ padding: '14px 16px', whiteSpace: 'nowrap', color: '#6B5E55' }}>{r.date}</td>
+                      <td style={{ padding: '14px 16px' }}>
+                        <div style={{ fontWeight: 700, color: '#1F1916' }}>{r.payee}</div>
+                        <div style={{ fontSize: '11px', color: '#8C8075' }}>#{r.receiptNo || '—'}</div>
+                      </td>
+                      <td style={{ padding: '14px 16px' }}>
+                        <span style={{ fontSize: '11px', fontWeight: 800, padding: '3px 8px', borderRadius: '6px', background: isIncome ? '#E6F4EA' : '#FCE8E6', color: isIncome ? '#0F766E' : '#7A222B', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                          {isIncome ? (
+                            <>
+                              <ArrowDownLeft size={11} /> Income
+                            </>
+                          ) : (
+                            <>
+                              <ArrowUpRight size={11} /> Expense
+                            </>
+                          )}
+                        </span>
+                      </td>
+                      <td style={{ padding: '14px 16px' }}>
+                        {hasTin ? (
+                          <span style={{ fontSize: '11px', color: '#0D9488', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                            <ShieldCheck size={13} /> {r.vendorTin}
+                          </span>
+                        ) : (
+                          <span style={{ fontSize: '11px', color: '#8C8075' }}>Unregistered</span>
+                        )}
+                      </td>
+                      <td style={{ padding: '14px 16px' }}>
+                        <span style={{ background: '#F4EFE6', color: '#6B5E55', fontSize: '11px', fontWeight: 700, padding: '3px 8px', borderRadius: '6px' }}>
+                          {r.expenseCode || 'General'}
+                        </span>
+                      </td>
+                      <td style={{ padding: '14px 16px' }}>
+                        <span style={{ fontSize: '11px', fontWeight: 800, padding: '3px 8px', borderRadius: '6px', background: isApproved ? '#E6F4EA' : r.status === 'REJECTED' ? '#FCE8E6' : '#FEF3C7', color: isApproved ? '#137333' : r.status === 'REJECTED' ? '#C5221F' : '#B45309' }}>
+                          {r.status}
+                        </span>
+                      </td>
+                      <td style={{ padding: '14px 16px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        <div style={{ fontWeight: 800, color: isIncome ? '#0D9488' : '#1F1916' }}>
+                          {isIncome ? '+' : '-'}
+                          {r.currency === 'USD' ? `$${r.total.toFixed(2)}` : `${r.total.toLocaleString()} ៛`}
+                        </div>
+                        <div style={{ fontSize: '10px', color: '#8C8075' }}>
+                          {r.currency === 'USD'
+                            ? `≈ ${(r.total * exchangeRate).toLocaleString()} ៛`
+                            : `≈ $${(r.total / exchangeRate).toFixed(2)}`}
+                        </div>
+                      </td>
+                      <td style={{ padding: '14px 16px', textAlign: 'center' }}>
+                        <button type="button" style={{ background: 'none', border: 'none', color: '#7A222B', fontWeight: 700, cursor: 'pointer', fontSize: '12px' }}>
+                          Inspect →
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>
   );
 }
-

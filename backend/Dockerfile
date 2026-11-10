@@ -30,4 +30,8 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
   CMD curl -f http://localhost:8000/healthz || exit 1
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# uvicorn reads its worker count from WEB_CONCURRENCY (override via docker-compose if needed)
+ENV WEB_CONCURRENCY=2
+
+# Apply pending database migrations, then start the API
+CMD ["sh", "-c", "python -m app.migrate && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
