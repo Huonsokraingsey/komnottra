@@ -187,7 +187,7 @@ export default function ApprovalsPage() {
           {filteredReceipts.map((r) => {
             const isPending = r.status === 'PENDING';
             const isApproved = r.status === 'APPROVED' || r.status === 'REIMBURSED';
-            const isIncome = r.project === 'Income' || (typeof r.total === 'number' && r.total < 0);
+            const isIncome = r.type === 'INCOME';
             const totalNum = Math.abs(r.total || 0);
             const isUsd = r.currency === 'USD';
             const formattedTotal = isUsd

@@ -295,6 +295,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           exchangeRate: loadedRate,
           rateMode: data.workspace.rateMode || 'NBC_AUTO',
           flagMissingTin: data.workspace.flagMissingTin ?? true,
+          companyTin: data.workspace.companyTin || '',
+          companyAddress: data.workspace.companyAddress || '',
+          nameKm: data.workspace.nameKm || '',
           columns: data.workspace.columns || [],
           expenseCodes: loadedCodes,
           departments: loadedDepts,
@@ -733,7 +736,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const handleOpenEditReceipt = (receipt: ReceiptData) => {
     setEditingReceipt(receipt);
     setModalMobileTab('both');
-    const isIncome = receipt.project === 'Income' || (typeof receipt.total === 'number' && receipt.total < 0);
+    const isIncome = receipt.type === 'INCOME';
     let initialItems = receipt.items && receipt.items.length > 0 ? [...receipt.items] : [];
     if (initialItems.length === 0 && receipt.description) {
       initialItems = parseItemsFromDescription(receipt.description);
@@ -769,7 +772,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     try {
       const parsedTotal = parseFloat(String(editFormData.total)) || 0;
       const parsedVat = parseFloat(String(editFormData.vat)) || 0;
-      const isIncome = editFormData.type === 'INCOME';
 
       const res = await fetch('/api/receipts', {
         method: 'PATCH',
@@ -788,7 +790,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           description: editFormData.description,
           items: editFormData.items,
           qty: editFormData.qty,
-          project: isIncome ? 'Income' : (editingReceipt.project || 'General Expenses'),
+          type: editFormData.type === 'INCOME' ? 'INCOME' : 'EXPENSE',
           status: 'APPROVED',
         }),
       });
@@ -1145,7 +1147,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const isBaseUsd = workspaceSettings.baseCurrency === 'USD';
   const exchangeRate = (workspaceSettings.exchangeRate && workspaceSettings.exchangeRate >= 1) ? workspaceSettings.exchangeRate : 4000;
 
-  const approvedReceipts = receipts.filter((r) => r.status === 'APPROVED' || r.status === 'REIMBURSED');
+  // Spend totals count approved expenses only (income is tracked separately).
+  const approvedReceipts = receipts.filter(
+    (r) => (r.status === 'APPROVED' || r.status === 'REIMBURSED') && r.type !== 'INCOME'
+  );
 
   const totalSpendKhr = approvedReceipts.reduce((acc, r) => {
     if (r.currency === 'USD') return acc + Math.round(r.total * exchangeRate);

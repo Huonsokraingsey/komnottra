@@ -138,6 +138,9 @@ def get_workspace(
             "exchangeRate": ws.exchange_rate,
             "rateMode": ws.rate_mode,
             "flagMissingTin": ws.flag_missing_tin,
+            "companyTin": ws.company_tin or "",
+            "companyAddress": ws.company_address or "",
+            "nameKm": ws.name_km or "",
             "departments": safe_json_load(ws.departments, ["Administration", "Sales", "Engineering", "Operations"]),
             "expenseCodes": safe_json_load(ws.expense_codes, ["Meals", "Transport", "Office supplies", "Utilities", "Other"]),
             "projects": safe_json_load(ws.projects, ["GA-2026 General admin", "TRN-09 Staff training", "BD-2026 Business dev."]),
@@ -177,6 +180,12 @@ def update_workspace(
         ws.rate_mode = payload.rateMode
     if payload.flagMissingTin is not None:
         ws.flag_missing_tin = payload.flagMissingTin
+    if payload.companyTin is not None:
+        ws.company_tin = payload.companyTin.strip() or None
+    if payload.companyAddress is not None:
+        ws.company_address = payload.companyAddress.strip() or None
+    if payload.nameKm is not None:
+        ws.name_km = payload.nameKm.strip() or None
     if payload.departments is not None:
         ws.departments = json.dumps(payload.departments)
     if payload.expenseCodes is not None:

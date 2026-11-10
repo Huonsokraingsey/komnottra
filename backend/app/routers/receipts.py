@@ -26,6 +26,11 @@ from app.config import settings
 router = APIRouter(prefix="/api/receipts", tags=["Receipts & Ledger"])
 
 
+def _receipt_type(value) -> str:
+    """Normalizes a receipt type; anything unknown counts as an expense."""
+    return "INCOME" if str(value or "").strip().upper() == "INCOME" else "EXPENSE"
+
+
 @router.get("", response_model=ReceiptsListResponse)
 def get_receipts(
     search: Optional[str] = Query(None),
@@ -141,6 +146,7 @@ def get_receipts(
                 project=r.project,
                 expenseCode=r.expense_code,
                 paymentMethod=r.payment_method,
+                type=r.type or "EXPENSE",
                 currency=r.currency,
                 rate=r.rate,
                 amountExclVat=r.amount_excl_vat,
@@ -244,6 +250,7 @@ async def create_receipt(
                 project=item.get("project", "General Expenses"),
                 expense_code=item.get("expenseCode", "General"),
                 payment_method=item.get("paymentMethod", "Cash"),
+                type=_receipt_type(item.get("type")),
                 currency=math_calc["currency"],
                 rate=math_calc["rate"],
                 amount_excl_vat=item.get("amountExclVat", math_calc["amountExclVat"]),
@@ -293,6 +300,7 @@ async def create_receipt(
         project=body.get("project", "General Expenses"),
         expense_code=body.get("expenseCode", "General"),
         payment_method=body.get("paymentMethod", "Cash"),
+        type=_receipt_type(body.get("type")),
         currency=math_calc["currency"],
         rate=math_calc["rate"],
         amount_excl_vat=body.get("amountExclVat", math_calc["amountExclVat"]),
@@ -375,6 +383,8 @@ def update_receipt(
         rec.expense_code = payload.expenseCode
     if payload.paymentMethod is not None:
         rec.payment_method = payload.paymentMethod
+    if payload.type is not None:
+        rec.type = _receipt_type(payload.type)
     if payload.imageUrl is not None:
         rec.image_url = payload.imageUrl
     if payload.items is not None:

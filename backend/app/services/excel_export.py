@@ -607,12 +607,11 @@ def generate_gdt_sales_record_excel(
     income_receipts = []
     for r in receipts:
         if isinstance(r, dict):
-            rtype = r.get("type") or ("INCOME" if r.get("project") == "Income" else "EXPENSE")
+            rtype = r.get("type") or "EXPENSE"
             if rtype == "INCOME":
                 income_receipts.append(r)
         else:
-            rtype = getattr(r, "project", "")
-            if rtype == "Income":
+            if (getattr(r, "type", None) or "EXPENSE") == "INCOME":
                 income_receipts.append(r)
 
     # Sort chronologically by date
@@ -1139,12 +1138,11 @@ def generate_gdt_purchase_record_excel(
     expense_receipts = []
     for r in receipts:
         if isinstance(r, dict):
-            rtype = r.get("type") or ("INCOME" if r.get("project") == "Income" else "EXPENSE")
+            rtype = r.get("type") or "EXPENSE"
             if rtype != "INCOME":
                 expense_receipts.append(r)
         else:
-            rtype = getattr(r, "project", "")
-            if rtype != "Income":
+            if (getattr(r, "type", None) or "EXPENSE") != "INCOME":
                 expense_receipts.append(r)
 
     # Sort chronologically by date

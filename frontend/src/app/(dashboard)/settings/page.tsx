@@ -159,6 +159,45 @@ export default function SettingsPage() {
           </div>
 
           <div className={styles.settingsFormGroup}>
+            <label className={styles.settingsLabel}>Company Name in Khmer</label>
+            <input
+              className={styles.warmInput}
+              value={workspaceSettings.nameKm || ''}
+              onChange={(e) => setWorkspaceSettings({ ...workspaceSettings, nameKm: e.target.value })}
+              placeholder="ឈ្មោះក្រុមហ៊ុន"
+              maxLength={200}
+              disabled={!isOwner}
+            />
+            <span style={{ fontSize: '11px', color: '#8C8075' }}>
+              Printed on GDT reports. If empty, the English name is used.
+            </span>
+          </div>
+
+          <div className={styles.settingsFormGroup}>
+            <label className={styles.settingsLabel}>Tax ID (TIN)</label>
+            <input
+              className={styles.warmInput}
+              value={workspaceSettings.companyTin || ''}
+              onChange={(e) => setWorkspaceSettings({ ...workspaceSettings, companyTin: e.target.value })}
+              placeholder="e.g. K001-901234567"
+              maxLength={50}
+              disabled={!isOwner}
+            />
+          </div>
+
+          <div className={styles.settingsFormGroup} style={{ gridColumn: '1 / -1' }}>
+            <label className={styles.settingsLabel}>Company Address</label>
+            <input
+              className={styles.warmInput}
+              value={workspaceSettings.companyAddress || ''}
+              onChange={(e) => setWorkspaceSettings({ ...workspaceSettings, companyAddress: e.target.value })}
+              placeholder="As registered with the GDT"
+              maxLength={500}
+              disabled={!isOwner}
+            />
+          </div>
+
+          <div className={styles.settingsFormGroup}>
             <label className={styles.settingsLabel}>Primary Reporting Currency</label>
             <div className={styles.segmentedToggle} style={{ width: '100%', height: '42px' }}>
               <button
