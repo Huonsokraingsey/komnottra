@@ -138,6 +138,13 @@ async def scan_receipt(
 
     if ocr_result:
         ocr_result["imageUrl"] = saved_image_url
+        if safe_filename:
+            json_file_path = os.path.join(settings.UPLOAD_DIR, os.path.splitext(safe_filename)[0] + ".json")
+            try:
+                with open(json_file_path, "w", encoding="utf-8") as jf:
+                    json.dump(ocr_result, jf, ensure_ascii=False)
+            except Exception as e:
+                pass
         return ScanResponse(success=True, extracted=ExtractedReceiptData(**ocr_result))
 
     # Fallback response for manual review

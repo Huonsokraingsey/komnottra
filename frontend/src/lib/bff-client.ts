@@ -1,9 +1,7 @@
 import { cookies } from 'next/headers';
 
-export const BACKEND_URL =
-  process.env.BACKEND_API_URL ||
-  process.env.NEXT_PUBLIC_BACKEND_URL ||
-  'http://127.0.0.1:8001';
+// Server-only: the browser never calls FastAPI directly (BFF pattern), so no NEXT_PUBLIC_ variable.
+export const BACKEND_URL = process.env.BACKEND_API_URL || 'http://127.0.0.1:8001';
 
 export const COOKIE_NAME = 'komnottra_session';
 

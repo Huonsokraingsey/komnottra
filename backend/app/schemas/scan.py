@@ -1,5 +1,12 @@
 from pydantic import BaseModel
-from typing import Optional, List
+from typing import Optional, List, Dict, Any
+
+
+class LineItem(BaseModel):
+    name: str = ""
+    qty: float = 1.0
+    unitPrice: Optional[float] = None
+    total: Optional[float] = None
 
 
 class ExtractedReceiptData(BaseModel):
@@ -17,6 +24,8 @@ class ExtractedReceiptData(BaseModel):
     warning: Optional[str] = None
     note: str = ""
     imageUrl: str = ""
+    items: List[LineItem] = []
+    totalQty: Optional[float] = 1.0
 
 
 class ScanResponse(BaseModel):

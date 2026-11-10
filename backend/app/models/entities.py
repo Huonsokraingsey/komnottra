@@ -59,10 +59,13 @@ class WorkspaceInvite(Base):
     workspace_id = Column(String, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False)
     email = Column(String, nullable=False, index=True)
     role = Column(String, default="MEMBER")
-    status = Column(String, default="PENDING")  # PENDING, ACCEPTED
+    status = Column(String, default="PENDING")  # PENDING, ACCEPTED, CANCELLED (expiry comes from expires_at)
+    invited_by_id = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    expires_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     workspace = relationship("Workspace", back_populates="invites")
+    invited_by = relationship("User", foreign_keys=[invited_by_id])
 
 
 class WorkspaceColumn(Base):

@@ -1,21 +1,19 @@
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, Field
 from typing import Optional
 
 
-class UserLoginRequest(BaseModel):
-    email: Optional[EmailStr] = None
-    password: Optional[str] = None
-    demoUser: Optional[str] = None
+class GoogleAuthorizeUrlRequest(BaseModel):
+    redirect_uri: str = Field(..., max_length=500)
+    state: str = Field(..., min_length=16, max_length=200)
 
 
-class UserRegisterRequest(BaseModel):
-    name: str = Field(..., min_length=2, max_length=100)
-    email: EmailStr
-    password: str = Field(..., min_length=6, max_length=128)
-    role: Optional[str] = "MEMBER"
-    inviteCode: Optional[str] = None
-    companyName: Optional[str] = None
-    department: Optional[str] = None
+class GoogleAuthorizeUrlResponse(BaseModel):
+    url: str
+
+
+class GoogleCallbackRequest(BaseModel):
+    code: str = Field(..., max_length=2000)
+    redirect_uri: str = Field(..., max_length=500)
 
 
 class UserResponse(BaseModel):
@@ -26,7 +24,6 @@ class UserResponse(BaseModel):
     department: Optional[str] = None
     workspaceId: Optional[str] = None
     workspaceName: Optional[str] = None
-    inviteCode: Optional[str] = None
 
     class Config:
         from_attributes = True

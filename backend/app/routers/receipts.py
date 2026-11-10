@@ -229,7 +229,7 @@ async def create_receipt(
                 base_currency=workspace.base_currency or "KHR"
             )
 
-            status_val = "APPROVED" if current_user.role == "OWNER" else item.get("status", "PENDING")
+            status_val = item.get("status", "PENDING")
             img_url = _save_data_uri_image(item.get("imageUrl", ""))
 
             rec = Receipt(
@@ -252,7 +252,11 @@ async def create_receipt(
                 total_base_equiv=math_calc["totalBaseEquiv"],
                 status=status_val,
                 image_url=img_url,
-                raw_extracted_json=json.dumps(item.get("rawExtractedJson")) if item.get("rawExtractedJson") else None,
+                raw_extracted_json=(
+                    item.get("rawExtractedJson")
+                    if isinstance(item.get("rawExtractedJson"), str)
+                    else (json.dumps(item.get("rawExtractedJson")) if item.get("rawExtractedJson") else None)
+                ),
             )
             db.add(rec)
             created_records.append(rec)
@@ -274,7 +278,7 @@ async def create_receipt(
         base_currency=workspace.base_currency or "KHR"
     )
 
-    status_val = "APPROVED" if current_user.role == "OWNER" else body.get("status", "PENDING")
+    status_val = body.get("status", "PENDING")
     img_url = _save_data_uri_image(body.get("imageUrl", ""))
 
     new_rec = Receipt(
@@ -297,7 +301,11 @@ async def create_receipt(
         total_base_equiv=math_calc["totalBaseEquiv"],
         status=status_val,
         image_url=img_url,
-        raw_extracted_json=json.dumps(body.get("rawExtractedJson")) if body.get("rawExtractedJson") else None,
+        raw_extracted_json=(
+            body.get("rawExtractedJson")
+            if isinstance(body.get("rawExtractedJson"), str)
+            else (json.dumps(body.get("rawExtractedJson")) if body.get("rawExtractedJson") else None)
+        ),
     )
     db.add(new_rec)
     db.commit()
@@ -369,6 +377,13 @@ def update_receipt(
         rec.payment_method = payload.paymentMethod
     if payload.imageUrl is not None:
         rec.image_url = payload.imageUrl
+    if payload.items is not None:
+        try:
+            curr_raw = json.loads(rec.raw_extracted_json) if rec.raw_extracted_json else {}
+            curr_raw["items"] = payload.items
+            rec.raw_extracted_json = json.dumps(curr_raw)
+        except Exception:
+            rec.raw_extracted_json = json.dumps({"items": payload.items})
 
     # Recalculate if amounts changed
     if payload.total is not None or payload.currency is not None:

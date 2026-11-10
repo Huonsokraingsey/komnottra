@@ -6,6 +6,15 @@ import { AlertTriangle } from 'lucide-react';
 import { ReceiptIcon } from '@/components/ReceiptIcon';
 import styles from '@/app/page.module.css';
 
+const LOGIN_ERRORS: Record<string, string> = {
+  google_not_configured:
+    'Google sign-in is not set up yet. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to the server .env.',
+  google_cancelled: 'Google sign-in was cancelled. Please try again.',
+  google_state_mismatch: 'Your sign-in session expired. Please try again.',
+  google_email_unverified: 'Your Google account email is not verified.',
+  google_failed: 'Could not sign in with Google. Please try again.',
+};
+
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -30,8 +39,9 @@ function LoginForm() {
     }
     checkExistingSession();
 
-    if (searchParams.get('error') === 'google_credentials_missing') {
-      setAuthError('Google Cloud OAuth is not configured yet. Please add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to your .env file.');
+    const error = searchParams.get('error');
+    if (error) {
+      setAuthError(LOGIN_ERRORS[error] ?? LOGIN_ERRORS.google_failed);
     }
   }, [router, searchParams]);
 

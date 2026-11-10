@@ -92,9 +92,9 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
-  --font-sans: 'Plus Jakarta Sans', 'Kantumruy Pro', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', 'Kantumruy Pro', sans-serif;
   --font-khmer: 'Kantumruy Pro', sans-serif;
-  --font-primary: 'Plus Jakarta Sans', 'Kantumruy Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-primary: 'Plus Jakarta Sans', 'Kantumruy Pro', sans-serif;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -112,7 +112,7 @@ html,
 body {
   max-width: 100vw;
   overflow-x: hidden;
-  font-family: 'Plus Jakarta Sans', 'Kantumruy Pro', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Kantumruy Pro', sans-serif;
 }
 
 /* Universal Khmer typography support: ensure Kantumruy Pro is applied to all Khmer text */
@@ -120,7 +120,8 @@ body {
 [lang="km"],
 .khmer,
 .khmerText,
-.brandKhmer {
+.brandKhmer,
+.khmerFont {
   font-family: 'Kantumruy Pro', sans-serif !important;
 }
 

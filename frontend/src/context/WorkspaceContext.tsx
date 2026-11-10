@@ -10,8 +10,11 @@ import {
   EditFormData,
   ReviewFormData,
   BatchProgress,
+  PendingInvite,
   TRANSLATIONS,
 } from '@/types';
+import { toIsoDate } from '@/lib/dateUtils';
+import { parseItemsFromDescription } from '@/lib/receiptItems';
 
 interface WorkspaceContextType {
   // Auth
@@ -32,6 +35,7 @@ interface WorkspaceContextType {
 
   // Team
   members: any[];
+  pendingInvites: PendingInvite[];
   fetchMembers: () => Promise<void>;
   isRefreshingMembers: boolean;
   handleRemoveMember: (memberId: string) => Promise<void>;
@@ -104,6 +108,7 @@ interface WorkspaceContextType {
   handleOpenEditReceipt: (receipt: ReceiptData) => void;
   handleCloseEditModal: () => void;
   handleSaveEditReceipt: (e?: React.FormEvent) => Promise<void>;
+  handleSaveAndApproveReceipt: () => Promise<void>;
   handleDeleteReceipt: (id: string) => Promise<void>;
 
   // Single Review Form
@@ -147,7 +152,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     exchangeRate: 4000,
     rateMode: 'NBC_AUTO',
     flagMissingTin: true,
-    inviteCode: '',
     columns: [],
     expenseCodes: ['Meals', 'Transport', 'Office supplies', 'Utilities', 'Other'],
     departments: ['Administration', 'Sales', 'Engineering', 'Operations'],
@@ -164,6 +168,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   // Team & Members
   const [members, setMembers] = useState<any[]>([]);
+  const [pendingInvites, setPendingInvites] = useState<PendingInvite[]>([]);
   const [isRefreshingMembers, setIsRefreshingMembers] = useState<boolean>(false);
 
   // Live Database Receipts
@@ -290,14 +295,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           exchangeRate: loadedRate,
           rateMode: data.workspace.rateMode || 'NBC_AUTO',
           flagMissingTin: data.workspace.flagMissingTin ?? true,
-          inviteCode: data.workspace.inviteCode || '',
           columns: data.workspace.columns || [],
           expenseCodes: loadedCodes,
           departments: loadedDepts,
         });
-        if (data.workspace.inviteCode) {
-          setCurrentUser((prev) => (prev ? { ...prev, inviteCode: data.workspace.inviteCode } : prev));
-        }
       }
     } catch (err) {
       console.error('Failed to load workspace settings:', err);
@@ -339,10 +340,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       const data = await res.json();
       if (data.success) {
         setMembers(data.members || []);
-        if (data.inviteCode) {
-          setWorkspaceSettings((prev) => ({ ...prev, inviteCode: data.inviteCode }));
-          setCurrentUser((prev) => (prev ? { ...prev, inviteCode: data.inviteCode } : prev));
-        }
+        setPendingInvites(data.invites || []);
       }
     } catch (err) {
       console.error('Failed to fetch members:', err);
@@ -735,22 +733,81 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const handleOpenEditReceipt = (receipt: ReceiptData) => {
     setEditingReceipt(receipt);
     setModalMobileTab('both');
+    const isIncome = receipt.project === 'Income' || (typeof receipt.total === 'number' && receipt.total < 0);
+    let initialItems = receipt.items && receipt.items.length > 0 ? [...receipt.items] : [];
+    if (initialItems.length === 0 && receipt.description) {
+      initialItems = parseItemsFromDescription(receipt.description);
+    }
     setEditFormData({
       payee: receipt.payee || '',
-      receiptNo: receipt.receiptNo || '',
-      date: receipt.date || new Date().toLocaleDateString('en-GB'),
-      total: String(receipt.total ?? 0),
+      receiptNo: receipt.receiptNo && receipt.receiptNo !== '—' ? receipt.receiptNo : '',
+      date: toIsoDate(receipt.date) || new Date().toISOString().split('T')[0],
+      total: String(Math.abs(receipt.total ?? 0)),
       currency: (receipt.currency === 'USD' ? 'USD' : 'KHR'),
       vat: String(receipt.vat ?? 0),
-      vendorTin: receipt.vendorTin || '',
-      expenseCode: receipt.expenseCode || 'General',
-      department: receipt.department || currentUser?.department || 'General',
+      vendorTin: receipt.vendorTin && receipt.vendorTin !== '—' ? receipt.vendorTin : '',
+      expenseCode: receipt.expenseCode || (workspaceSettings.expenseCodes[0] || 'General'),
+      department: receipt.department || currentUser?.department || (workspaceSettings.departments[0] || 'General'),
       description: receipt.description || '',
+      type: isIncome ? 'INCOME' : 'EXPENSE',
+      items: initialItems,
+      qty: receipt.qty || (initialItems.length > 0 ? initialItems.reduce((acc, it) => acc + (it.qty || 1), 0) : 1),
     });
   };
 
   const handleCloseEditModal = () => {
     setEditingReceipt(null);
+  };
+
+  const handleSaveAndApproveReceipt = async () => {
+    if (!editingReceipt) return;
+    if (currentUser?.role !== 'OWNER') {
+      alert('Only Workspace Owners have authority to approve expense claims into reports.');
+      return;
+    }
+    setIsSavingEdit(true);
+    try {
+      const parsedTotal = parseFloat(String(editFormData.total)) || 0;
+      const parsedVat = parseFloat(String(editFormData.vat)) || 0;
+      const isIncome = editFormData.type === 'INCOME';
+
+      const res = await fetch('/api/receipts', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: editingReceipt.id,
+          payee: editFormData.payee.trim() || 'Unknown Vendor',
+          receiptNo: editFormData.receiptNo.trim() || '—',
+          date: toIsoDate(editFormData.date) || editFormData.date || new Date().toISOString().split('T')[0],
+          total: parsedTotal,
+          currency: editFormData.currency,
+          vat: parsedVat,
+          vendorTin: editFormData.vendorTin.trim() || '—',
+          expenseCode: editFormData.expenseCode,
+          department: editFormData.department,
+          description: editFormData.description,
+          items: editFormData.items,
+          qty: editFormData.qty,
+          project: isIncome ? 'Income' : (editingReceipt.project || 'General Expenses'),
+          status: 'APPROVED',
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        await fetchLiveReceipts();
+        setEditingReceipt(null);
+        setSelectedAuditItem(null);
+        setSelectedApprovalIds((prev) => prev.filter((i) => i !== editingReceipt.id));
+        setSettingsNotice('Receipt approved and committed to the official tax ledger!');
+      } else {
+        alert(data.error || 'Failed to approve receipt');
+      }
+    } catch (err: any) {
+      console.error('Error approving receipt:', err);
+      alert('Failed to approve receipt: ' + err.message);
+    } finally {
+      setIsSavingEdit(false);
+    }
   };
 
   const handleSaveEditReceipt = async (e?: React.FormEvent) => {
@@ -775,6 +832,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         expenseCode: editFormData.expenseCode,
         department: editFormData.department,
         description: editFormData.description,
+        items: editFormData.items,
+        qty: editFormData.qty,
       };
       setParsedBatchReceipts((prev) =>
         prev.map((r) => (r.id === editingReceipt.id ? updatedReceipt : r))
@@ -793,7 +852,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           id: editingReceipt.id,
           payee: editFormData.payee,
           receiptNo: editFormData.receiptNo,
-          date: editFormData.date,
+          date: toIsoDate(editFormData.date) || editFormData.date,
           total: parseFloat(String(editFormData.total)) || 0,
           currency: editFormData.currency,
           vat: parseFloat(String(editFormData.vat)) || 0,
@@ -801,6 +860,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           expenseCode: editFormData.expenseCode,
           department: editFormData.department,
           description: editFormData.description,
+          items: editFormData.items,
+          qty: editFormData.qty,
         }),
       });
       const data = await res.json();
@@ -1114,6 +1175,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         setSettingsNotice,
 
         members,
+        pendingInvites,
         fetchMembers,
         isRefreshingMembers,
         handleRemoveMember,
@@ -1180,6 +1242,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         handleOpenEditReceipt,
         handleCloseEditModal,
         handleSaveEditReceipt,
+        handleSaveAndApproveReceipt,
         handleDeleteReceipt,
 
         reviewForm,

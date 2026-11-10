@@ -2,7 +2,7 @@ import re
 import os
 import uuid
 from io import BytesIO
-from PIL import Image
+from PIL import Image, ImageOps
 from fastapi import HTTPException, status
 from app.config import settings
 
@@ -61,20 +61,24 @@ def validate_and_sanitize_image(image_bytes: bytes, content_type: str) -> tuple[
     # Re-open for stripping EXIF / metadata
     try:
         with Image.open(BytesIO(image_bytes)) as img:
+            # Auto-orient based on EXIF tag before stripping EXIF metadata
+            transposed = ImageOps.exif_transpose(img)
+            target_img = transposed if transposed is not None else img
+
             # Normalize format
             output = BytesIO()
             if format_name in ("JPEG", "JPG"):
-                rgb_img = img.convert("RGB")
+                rgb_img = target_img.convert("RGB")
                 rgb_img.save(output, format="JPEG", quality=90, optimize=True)
                 return output.getvalue(), "image/jpeg"
             elif format_name == "PNG":
-                img.save(output, format="PNG", optimize=True)
+                target_img.save(output, format="PNG", optimize=True)
                 return output.getvalue(), "image/png"
             elif format_name == "WEBP":
-                img.save(output, format="WEBP", quality=90)
+                target_img.save(output, format="WEBP", quality=90)
                 return output.getvalue(), "image/webp"
             else:
-                rgb_img = img.convert("RGB")
+                rgb_img = target_img.convert("RGB")
                 rgb_img.save(output, format="JPEG", quality=90)
                 return output.getvalue(), "image/jpeg"
     except Exception:
