@@ -40,66 +40,8 @@ export interface StagedScanCard {
   isReviewed?: boolean;
   qty?: number | string;
   items?: ReceiptLineItem[];
-  note?: string;
   rotation?: number;
-}
-
-export function parseItemsFromDescription(desc: string): ReceiptLineItem[] {
-  if (!desc || !desc.trim()) return [];
-  const chunks = desc.split(/[,;\n|]+/).map((s) => s.trim()).filter(Boolean);
-  const items: ReceiptLineItem[] = [];
-
-  for (const chunk of chunks) {
-    let name = chunk;
-    let qty = 1;
-    let unitPrice: number | null = null;
-    let lineTotal: number | null = null;
-
-    const prefixMatch = chunk.match(/^(\d+(?:\.\d+)?)\s*x\s*(.+)$/i);
-    const suffixParenMatch = chunk.match(/^(.+?)\s*\(\s*x?\s*(\d+(?:\.\d+)?)(?:\s*[-@:]\s*[\$៛]?\s*(\d+(?:\.\d+)?))?\s*\)$/i);
-    const suffixXMatch = chunk.match(/^(.+?)\s+x\s*(\d+(?:\.\d+)?)$/i);
-
-    if (prefixMatch) {
-      qty = parseFloat(prefixMatch[1]) || 1;
-      name = prefixMatch[2].trim();
-    } else if (suffixParenMatch) {
-      name = suffixParenMatch[1].trim();
-      qty = parseFloat(suffixParenMatch[2]) || 1;
-      if (suffixParenMatch[3]) {
-        lineTotal = parseFloat(suffixParenMatch[3]);
-      }
-    } else if (suffixXMatch) {
-      name = suffixXMatch[1].trim();
-      qty = parseFloat(suffixXMatch[2]) || 1;
-    }
-
-    const priceMatch = name.match(/[\$៛]\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*[\$៛]/);
-    if (priceMatch) {
-      const p = parseFloat(priceMatch[1] || priceMatch[2]);
-      if (p && !isNaN(p)) {
-        lineTotal = p;
-        name = name.replace(/[\$៛]\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*[\$៛]/, '').trim();
-      }
-    }
-
-    if (lineTotal != null && unitPrice == null && qty > 0) {
-      unitPrice = parseFloat((lineTotal / qty).toFixed(2));
-    } else if (unitPrice != null && lineTotal == null && qty > 0) {
-      lineTotal = parseFloat((unitPrice * qty).toFixed(2));
-    }
-
-    const cleanName = name.replace(/^[-@:\s]+|[-@:\s]+$/g, '').trim();
-    if (cleanName) {
-      items.push({
-        name: cleanName,
-        qty,
-        unitPrice,
-        total: lineTotal,
-      });
-    }
-  }
-
-  return items;
+  warning?: string; // from the scan, e.g. items don't add up to the total
 }
 
 function StagedCardEditModal({
@@ -123,9 +65,6 @@ function StagedCardEditModal({
 }) {
   const [form, setForm] = useState<StagedScanCard>(() => {
     let initialItems = item.items && item.items.length > 0 ? [...item.items] : [];
-    if (initialItems.length === 0 && item.description) {
-      initialItems = parseItemsFromDescription(item.description);
-    }
     if (initialItems.length === 0) {
       initialItems = [
         {
@@ -185,16 +124,11 @@ function StagedCardEditModal({
 
       updated[index] = cur;
 
-      const nonBlank = updated.filter((it) => it.name && it.name.trim());
-      const newDesc = nonBlank.length > 0
-        ? nonBlank.map((it) => `${it.name.trim()} (x${it.qty || 1})`).join(', ')
-        : prev.description;
       const newTotalQty = updated.reduce((sum, it) => sum + (parseFloat(String(it.qty)) || 1), 0);
 
       return {
         ...prev,
         items: updated,
-        description: newDesc,
         qty: newTotalQty > 0 ? newTotalQty : prev.qty,
       };
     });
@@ -214,15 +148,10 @@ function StagedCardEditModal({
     setForm((prev) => {
       const updated = (prev.items || []).filter((_, idx) => idx !== index);
       const safeItems = updated.length > 0 ? updated : [{ name: '', qty: 1, unitPrice: null, total: null }];
-      const nonBlank = safeItems.filter((it) => it.name && it.name.trim());
-      const newDesc = nonBlank.length > 0
-        ? nonBlank.map((it) => `${it.name.trim()} (x${it.qty || 1})`).join(', ')
-        : '';
       const newTotalQty = safeItems.reduce((sum, it) => sum + (parseFloat(String(it.qty)) || 1), 0);
       return {
         ...prev,
         items: safeItems,
-        description: newDesc,
         qty: newTotalQty > 0 ? newTotalQty : 1,
       };
     });
@@ -235,21 +164,13 @@ function StagedCardEditModal({
     const vatNum = parseFloat(String(form.vat)) || 0;
     const cleanItems = (form.items || []).filter((it) => it.name && it.name.trim());
     const qtyVal = cleanItems.reduce((acc, it) => acc + (parseFloat(String(it.qty)) || 1), 0) || (parseFloat(String(form.qty)) || 1);
-    const newDesc = cleanItems.length > 0
-      ? cleanItems
-          .map(
-            (it) =>
-              `${it.name.trim()} (x${it.qty || 1}${it.total != null ? ` - $${Number(it.total).toFixed(2)}` : ''})`
-          )
-          .join(', ')
-      : (form.description || '');
 
     onSave({
       ...form,
       total: totalNum,
       vat: vatNum,
       qty: qtyVal,
-      description: newDesc,
+      description: (form.description || '').trim(),
       items: cleanItems.length > 0 ? cleanItems : (form.items || []),
       date: toIsoDate(form.date) || form.date || new Date().toISOString().split('T')[0],
       isReviewed: true,
@@ -894,15 +815,16 @@ function StagedCardEditModal({
               </div>
             </div>
 
-            {/* General Note / Memo */}
+            {/* Description: what the receipt was for. Used in the GDT report when there are no items. */}
             <div style={{ marginTop: '8px' }}>
-              <label className={styles.formLabel}>General Note / Memo (Optional)</label>
+              <label className={styles.formLabel}>Description (Optional)</label>
               <input
                 type="text"
                 className={styles.formInput}
-                value={form.note || ''}
-                onChange={(e) => handleFieldChange('note', e.target.value)}
-                placeholder="Optional memo or description for internal audit..."
+                value={form.description || ''}
+                onChange={(e) => handleFieldChange('description', e.target.value)}
+                placeholder="What was this for? e.g. Office electricity, October"
+                maxLength={300}
               />
             </div>
           </div>
@@ -1045,24 +967,16 @@ function ScanContent() {
               })
               .filter((it: ReceiptLineItem) => it.name)
           : [];
-        const itemsSummary =
-          itemsList.length > 0
-            ? itemsList
-                .map(
-                  (it) =>
-                    `${it.name} (x${it.qty}${it.total != null ? ` - $${Number(it.total).toFixed(2)}` : ''})`
-                )
-                .join(', ')
-            : '';
-
+        // The printed grand total wins; the items only fill in when no total was read.
         const itemsSum = itemsList.reduce((acc, it) => acc + (it.total || 0), 0);
-        const finalReceiptTotal = itemsSum > 0 ? itemsSum : Number(ext.total || ext.total_amount || 0);
+        const printedTotal = Number(ext.total || ext.total_amount || 0);
+        const finalReceiptTotal = printedTotal > 0 ? printedTotal : itemsSum;
 
         const staged: StagedScanCard = {
           id: `staged-${Date.now()}-${i}-${Math.random().toString(36).substring(2, 7)}`,
           imageUrl: ext.imageUrl || data.imageUrl || URL.createObjectURL(file),
           payee: ext.vendor || ext.merchant_name || `Scanned Vendor ${stagedCards.length + i + 1}`,
-          receiptNo: ext.receiptNo || ext.invoice_number || `REC-${Math.floor(1000 + Math.random() * 9000)}`,
+          receiptNo: ext.receiptNo || ext.invoice_number || '', // never invent a number
           date: toIsoDate(ext.date) || new Date().toISOString().split('T')[0],
           total: finalReceiptTotal,
           currency: ext.currency === 'USD' ? 'USD' : 'KHR',
@@ -1070,11 +984,12 @@ function ScanContent() {
           vendorTin: ext.vendorTin && ext.vendorTin !== '—' ? ext.vendorTin : ext.tax_id || '',
           category: ext.category || (workspaceSettings.expenseCodes[0] || 'Meals'),
           department: ext.department || currentUser?.department || (workspaceSettings.departments[0] || 'General'),
-          description: itemsSummary || ext.note || '',
+          description: '', // the user types this; items are kept separately
           type: 'EXPENSE',
           isReviewed: false,
           qty: ext.totalQty || (itemsList.length > 0 ? itemsList.reduce((acc: number, it: any) => acc + (Number(it.qty) || 1), 0) : 1),
           items: itemsList,
+          warning: ext.warning || undefined,
         };
         newItems.push(staged);
       } catch (err: any) {
@@ -1083,7 +998,7 @@ function ScanContent() {
           id: `staged-${Date.now()}-${i}-${Math.random().toString(36).substring(2, 7)}`,
           imageUrl: URL.createObjectURL(file),
           payee: `Receipt ${stagedCards.length + i + 1}`,
-          receiptNo: `REC-${Math.floor(1000 + Math.random() * 9000)}`,
+          receiptNo: '',
           date: new Date().toISOString().split('T')[0],
           total: 0,
           currency: 'USD',
@@ -1091,7 +1006,7 @@ function ScanContent() {
           vendorTin: '',
           category: workspaceSettings.expenseCodes[0] || 'Meals',
           department: currentUser?.department || workspaceSettings.departments[0] || 'General',
-          description: 'Manual review required',
+          description: '',
           type: 'EXPENSE',
           isReviewed: false,
         });
@@ -1154,7 +1069,7 @@ function ScanContent() {
           id: `staged-split-${Date.now()}-${idx}-${Math.random().toString(36).substring(2, 6)}`,
           imageUrl: target.imageUrl,
           payee: target.payee,
-          receiptNo: target.receiptNo ? `${target.receiptNo}` : `REC-${idx + 1}`,
+          receiptNo: target.receiptNo || '',
           date: target.date,
           total: Number(itemTotal.toFixed(2)),
           currency: target.currency,
@@ -1162,7 +1077,7 @@ function ScanContent() {
           vendorTin: target.vendorTin,
           category: target.category,
           department: target.department,
-          description: it.name,
+          description: target.description || '',
           qty: it.qty || 1,
           type: target.type,
           isReviewed: true,
@@ -1190,7 +1105,7 @@ function ScanContent() {
         receiptNo: c.receiptNo || '—',
         payee: c.payee || 'Unknown Vendor',
         vendorTin: c.vendorTin || '—',
-        description: c.description || 'Scanned expense claim',
+        description: (c.description || '').trim() || null,
         department: c.department || currentUser?.department || 'General',
         type: c.type === 'INCOME' ? 'INCOME' : 'EXPENSE',
         expenseCode: c.category || 'General',
@@ -1571,6 +1486,24 @@ function ScanContent() {
                       </span>
                     )}
                   </div>
+
+                  {card.warning && !card.isReviewed && (
+                    <div
+                      role="note"
+                      style={{
+                        marginTop: '8px',
+                        padding: '6px 8px',
+                        borderRadius: '6px',
+                        background: '#FEF3C7',
+                        color: '#92400E',
+                        fontSize: '11px',
+                        fontWeight: 600,
+                        lineHeight: 1.4,
+                      }}
+                    >
+                      ⚠ {card.warning}
+                    </div>
+                  )}
                 </div>
 
                 {/* Inspect Footer Link */}

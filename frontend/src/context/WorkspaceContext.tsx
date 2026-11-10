@@ -14,7 +14,6 @@ import {
   TRANSLATIONS,
 } from '@/types';
 import { toIsoDate } from '@/lib/dateUtils';
-import { parseItemsFromDescription } from '@/lib/receiptItems';
 
 interface WorkspaceContextType {
   // Auth
@@ -603,7 +602,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
             receiptNo: ext.receiptNo || '—',
             payee: ext.vendor || 'Scanned Vendor',
             vendorTin: ext.vendorTin || '—',
-            description: ext.note || `Batch scan (${index + 1}/${total})`,
+            description: '',
             department: ext.department || currentUser?.department || (workspaceSettings.departments[0] || 'General'),
             project: 'General Expenses',
             expenseCode: ext.category || (workspaceSettings.expenseCodes[0] || 'General'),
@@ -706,7 +705,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         expenseCode: draft.expenseCode || (workspaceSettings.expenseCodes[0] || 'General'),
         department: draft.department || currentUser?.department || (workspaceSettings.departments[0] || 'General'),
         project: draft.project || 'General Expenses',
-        note: draft.description || 'Batch claim',
+        description: draft.description || '',
         imageUrl: draft.imageUrl || '',
         status: 'PENDING',
         rawExtractedJson: draft.rawExtractedJson,
@@ -737,10 +736,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setEditingReceipt(receipt);
     setModalMobileTab('both');
     const isIncome = receipt.type === 'INCOME';
-    let initialItems = receipt.items && receipt.items.length > 0 ? [...receipt.items] : [];
-    if (initialItems.length === 0 && receipt.description) {
-      initialItems = parseItemsFromDescription(receipt.description);
-    }
+    const initialItems = receipt.items && receipt.items.length > 0 ? [...receipt.items] : [];
     setEditFormData({
       payee: receipt.payee || '',
       receiptNo: receipt.receiptNo && receipt.receiptNo !== '—' ? receipt.receiptNo : '',

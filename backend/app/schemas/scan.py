@@ -17,12 +17,13 @@ class ExtractedReceiptData(BaseModel):
     total: float = 0.0
     amountExclVat: float = 0.0
     vat: float = 0.0
+    discount: float = 0.0
+    serviceCharge: float = 0.0
     vendorTin: str = "—"
     category: str = "General"
     department: str = "General"
     confidence: int = 90
     warning: Optional[str] = None
-    note: str = ""
     imageUrl: str = ""
     items: List[LineItem] = []
     totalQty: Optional[float] = 1.0
