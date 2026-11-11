@@ -8,8 +8,6 @@ import {
   ReceiptData,
   StagedReceipt,
   EditFormData,
-  ReviewFormData,
-  BatchProgress,
   PendingInvite,
   TRANSLATIONS,
 } from '@/types';
@@ -64,9 +62,6 @@ interface WorkspaceContextType {
   handleAddFilesToStage: (files: FileList | File[]) => Promise<void>;
   handleRemoveStaged: (id: string) => void;
   handleClearStaged: () => void;
-  isBatchProcessing: boolean;
-  batchProgress: BatchProgress;
-  handleProcessBatch: () => Promise<void>;
 
   // Webcam
   isWebcamModalOpen: boolean;
@@ -83,18 +78,6 @@ interface WorkspaceContextType {
   fileInputRef: React.RefObject<HTMLInputElement | null>;
   isMobileDevice: boolean;
 
-  // Batch Review Staging
-  parsedBatchReceipts: ReceiptData[];
-  setParsedBatchReceipts: React.Dispatch<React.SetStateAction<ReceiptData[]>>;
-  selectedBatchIds: string[];
-  setSelectedBatchIds: React.Dispatch<React.SetStateAction<string[]>>;
-  handleToggleSelectAllBatch: () => void;
-  handleToggleSelectOneBatch: (id: string) => void;
-  handleDeleteDraftReceipt: (id: string) => void;
-  handleDeleteSelectedBatch: () => void;
-  handleSubmitBatchForApproval: () => Promise<void>;
-  isSubmittingBatch: boolean;
-
   // Edit / Inspect Modal
   editingReceipt: ReceiptData | null;
   setEditingReceipt: (receipt: ReceiptData | null) => void;
@@ -109,12 +92,6 @@ interface WorkspaceContextType {
   handleSaveEditReceipt: (e?: React.FormEvent) => Promise<void>;
   handleSaveAndApproveReceipt: () => Promise<void>;
   handleDeleteReceipt: (id: string) => Promise<void>;
-
-  // Single Review Form
-  reviewForm: ReviewFormData;
-  setReviewForm: React.Dispatch<React.SetStateAction<ReviewFormData>>;
-  handleReviewSingleStaged: (item: StagedReceipt) => Promise<void>;
-  handleApproveAndSave: () => Promise<void>;
 
   // Lightbox
   fullscreenPhotoUrl: string | null;
@@ -181,8 +158,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   // Staged Queue for Native Camera & Batch Scanning
   const [stagedReceipts, setStagedReceipts] = useState<StagedReceipt[]>([]);
-  const [isBatchProcessing, setIsBatchProcessing] = useState<boolean>(false);
-  const [batchProgress, setBatchProgress] = useState<BatchProgress>({ current: 0, total: 0, statusText: '' });
 
   // Camera & Mobile Refs
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -195,9 +170,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [isMobileDevice, setIsMobileDevice] = useState<boolean>(false);
 
   // Batch Review Screen & Edit Inspector Modal State
-  const [parsedBatchReceipts, setParsedBatchReceipts] = useState<ReceiptData[]>([]);
-  const [selectedBatchIds, setSelectedBatchIds] = useState<string[]>([]);
-  const [isSubmittingBatch, setIsSubmittingBatch] = useState<boolean>(false);
   const [editingReceipt, setEditingReceipt] = useState<ReceiptData | null>(null);
   const [editFormData, setEditFormData] = useState<EditFormData>({
     payee: '',
@@ -216,22 +188,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [modalMobileTab, setModalMobileTab] = useState<'both' | 'photo' | 'form'>('both');
   const [fullscreenPhotoUrl, setFullscreenPhotoUrl] = useState<string | null>(null);
   const [isLightboxZoomed, setIsLightboxZoomed] = useState<boolean>(false);
-
-  // Review Form (Single review)
-  const [reviewForm, setReviewForm] = useState<ReviewFormData>({
-    vendor: '',
-    receiptNo: '',
-    date: new Date().toLocaleDateString('en-GB'),
-    total: '',
-    currency: 'KHR',
-    vat: '',
-    vendorTin: '',
-    category: 'General',
-    department: 'General',
-    note: '',
-    imageUrl: '',
-    confidence: 100,
-  });
 
   // Mobile Drawer State
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState<boolean>(false);
@@ -564,183 +520,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  // Batch OCR
-  const handleProcessBatch = async () => {
-    if (stagedReceipts.length === 0) return;
-    setIsBatchProcessing(true);
-    const total = stagedReceipts.length;
-    let completedCount = 0;
-
-    setBatchProgress({
-      current: 0,
-      total,
-      statusText: `Starting extraction for ${total} receipt${total > 1 ? 's' : ''}...`,
-    });
-
-    let limitMessage = '';
-    const processSingleItem = async (item: StagedReceipt, index: number): Promise<ReceiptData | null> => {
-      if (limitMessage) return null; // plan limit reached: skip the rest
-      try {
-        const formData = new FormData();
-        formData.append('file', item.file);
-        formData.append('categories', JSON.stringify(workspaceSettings.expenseCodes));
-        formData.append('departments', JSON.stringify(workspaceSettings.departments));
-
-        const scanRes = await fetch('/api/scan', {
-          method: 'POST',
-          body: formData,
-        });
-        const scanData = await scanRes.json();
-        if (scanData.limitReached) {
-          limitMessage = scanData.error || 'You have reached your monthly receipt limit.';
-          return null;
-        }
-
-        if (scanData.success && scanData.extracted) {
-          const ext = scanData.extracted;
-          const parsedTotal = parseFloat(ext.total) || 0;
-          const parsedVat = parseFloat(ext.vat) || 0;
-          const exchangeRate = workspaceSettings.exchangeRate || 4000;
-
-          const draftReceipt: ReceiptData = {
-            id: `draft-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
-            date: ext.date || new Date().toLocaleDateString('en-GB'),
-            receiptNo: ext.receiptNo || '—',
-            payee: ext.vendor || 'Scanned Vendor',
-            vendorTin: ext.vendorTin || '—',
-            description: '',
-            department: ext.department || currentUser?.department || (workspaceSettings.departments[0] || 'General'),
-            project: 'General Expenses',
-            expenseCode: ext.category || (workspaceSettings.expenseCodes[0] || 'General'),
-            paymentMethod: 'Cash',
-            currency: (ext.currency as 'KHR' | 'USD') || 'KHR',
-            rate: exchangeRate,
-            amountExclVat: Math.max(0, parsedTotal - parsedVat),
-            vat: parsedVat,
-            total: parsedTotal,
-            totalBaseEquiv: ext.currency === 'USD' ? parsedTotal * exchangeRate : parsedTotal,
-            status: 'PENDING',
-            imageUrl: ext.imageUrl || item.previewUrl || '',
-            rawExtractedJson: JSON.stringify(ext),
-            claimant: currentUser ? { name: currentUser.name, email: currentUser.email } : undefined,
-          };
-          return draftReceipt;
-        }
-      } catch (err) {
-        console.error(`Parallel batch extraction error on receipt ${index + 1}:`, err);
-      } finally {
-        completedCount++;
-        setBatchProgress({
-          current: completedCount,
-          total,
-          statusText: `Extracting ${completedCount}/${total}...`,
-        });
-      }
-      return null;
-    };
-
-    const CONCURRENCY_LIMIT = 5;
-    const allResults: (ReceiptData | null)[] = [];
-    for (let i = 0; i < stagedReceipts.length; i += CONCURRENCY_LIMIT) {
-      const chunk = stagedReceipts.slice(i, i + CONCURRENCY_LIMIT);
-      const chunkResults = await Promise.all(
-        chunk.map((item, idx) => processSingleItem(item, i + idx))
-      );
-      allResults.push(...chunkResults);
-    }
-
-    const draftReceipts = allResults.filter((r): r is ReceiptData => r !== null);
-
-    handleClearStaged();
-    setIsBatchProcessing(false);
-
-    if (draftReceipts.length > 0) {
-      setParsedBatchReceipts(draftReceipts);
-      setSelectedBatchIds(draftReceipts.map((d) => d.id));
-      router.push('/batch-review');
-      setSettingsNotice(
-        limitMessage
-          ? `Extracted ${draftReceipts.length} of ${total}. ${limitMessage}`
-          : `Successfully extracted ${draftReceipts.length} receipt${draftReceipts.length > 1 ? 's' : ''}! Review draft receipts, select items, and submit for review.`
-      );
-    } else {
-      setSettingsNotice(limitMessage || 'No receipts were successfully extracted.');
-      router.push('/home');
-    }
-  };
-
-  // Batch Table Handlers
-  const handleToggleSelectAllBatch = () => {
-    if (selectedBatchIds.length === parsedBatchReceipts.length && parsedBatchReceipts.length > 0) {
-      setSelectedBatchIds([]);
-    } else {
-      setSelectedBatchIds(parsedBatchReceipts.map((r) => r.id));
-    }
-  };
-
-  const handleToggleSelectOneBatch = (id: string) => {
-    setSelectedBatchIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  };
-
-  const handleDeleteDraftReceipt = (id: string) => {
-    setParsedBatchReceipts((prev) => prev.filter((r) => r.id !== id));
-    setSelectedBatchIds((prev) => prev.filter((item) => item !== id));
-  };
-
-  const handleDeleteSelectedBatch = () => {
-    if (selectedBatchIds.length === 0) return;
-    if (!window.confirm(`Delete ${selectedBatchIds.length} selected draft receipt${selectedBatchIds.length > 1 ? 's' : ''}?`)) {
-      return;
-    }
-    setParsedBatchReceipts((prev) => prev.filter((r) => !selectedBatchIds.includes(r.id)));
-    setSelectedBatchIds([]);
-  };
-
-  const handleSubmitBatchForApproval = async () => {
-    if (selectedBatchIds.length === 0) return;
-    setIsSubmittingBatch(true);
-    try {
-      const selectedDrafts = parsedBatchReceipts.filter((r) => selectedBatchIds.includes(r.id));
-      
-      const payload = selectedDrafts.map((draft) => ({
-        payee: draft.payee || 'Scanned Vendor',
-        receiptNo: draft.receiptNo || '—',
-        date: draft.date || new Date().toLocaleDateString('en-GB'),
-        total: draft.total || 0,
-        currency: draft.currency || 'KHR',
-        vat: draft.vat || 0,
-        vendorTin: draft.vendorTin || '—',
-        expenseCode: draft.expenseCode || (workspaceSettings.expenseCodes[0] || 'General'),
-        department: draft.department || currentUser?.department || (workspaceSettings.departments[0] || 'General'),
-        project: draft.project || 'General Expenses',
-        description: draft.description || '',
-        imageUrl: draft.imageUrl || '',
-        status: 'PENDING',
-        rawExtractedJson: draft.rawExtractedJson,
-      }));
-
-      const res = await fetch('/api/receipts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ receipts: payload }),
-      });
-      const data = await res.json();
-      const submittedCount = data.success ? (data.count || payload.length) : 0;
-
-      setParsedBatchReceipts((prev) => prev.filter((r) => !selectedBatchIds.includes(r.id)));
-      setSelectedBatchIds([]);
-      await fetchLiveReceipts();
-      router.push('/approvals');
-      setSettingsNotice(`Submitted ${submittedCount} receipt${submittedCount > 1 ? 's' : ''} to Approvals! Review and approve them to add to Reports.`);
-    } catch (err: any) {
-      alert('Error submitting receipts: ' + err.message);
-    } finally {
-      setIsSubmittingBatch(false);
-    }
-  };
-
   // Inspect & Edit Receipt Modal
   const handleOpenEditReceipt = (receipt: ReceiptData) => {
     setEditingReceipt(receipt);
@@ -822,35 +601,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     if (e) e.preventDefault();
     if (!editingReceipt) return;
 
-    if (editingReceipt.id.startsWith('draft-')) {
-      const updatedTotal = parseFloat(String(editFormData.total)) || 0;
-      const updatedVat = parseFloat(String(editFormData.vat)) || 0;
-      const rate = workspaceSettings.exchangeRate || 4000;
-      const updatedReceipt: ReceiptData = {
-        ...editingReceipt,
-        payee: editFormData.payee,
-        receiptNo: editFormData.receiptNo,
-        date: editFormData.date,
-        total: updatedTotal,
-        currency: editFormData.currency,
-        vat: updatedVat,
-        amountExclVat: Math.max(0, updatedTotal - updatedVat),
-        totalBaseEquiv: editFormData.currency === 'USD' ? updatedTotal * rate : updatedTotal,
-        vendorTin: editFormData.vendorTin,
-        expenseCode: editFormData.expenseCode,
-        department: editFormData.department,
-        description: editFormData.description,
-        items: editFormData.items,
-        qty: editFormData.qty,
-      };
-      setParsedBatchReceipts((prev) =>
-        prev.map((r) => (r.id === editingReceipt.id ? updatedReceipt : r))
-      );
-      setEditingReceipt(null);
-      setSettingsNotice('Draft receipt details updated!');
-      return;
-    }
-
     setIsSavingEdit(true);
     try {
       const res = await fetch('/api/receipts', {
@@ -874,9 +624,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       });
       const data = await res.json();
       if (data.success && data.receipt) {
-        setParsedBatchReceipts((prev) =>
-          prev.map((r) => (r.id === data.receipt.id ? { ...r, ...data.receipt } : r))
-        );
         await fetchLiveReceipts();
         setEditingReceipt(null);
         setSettingsNotice('Receipt details successfully updated!');
@@ -896,13 +643,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    if (id.startsWith('draft-')) {
-      handleDeleteDraftReceipt(id);
-      setEditingReceipt(null);
-      setSettingsNotice('Draft receipt removed.');
-      return;
-    }
-
     setIsDeletingReceipt(true);
     try {
       const res = await fetch(`/api/receipts?id=${id}`, {
@@ -910,7 +650,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       });
       const data = await res.json();
       if (data.success) {
-        setParsedBatchReceipts((prev) => prev.filter((r) => r.id !== id));
         await fetchLiveReceipts();
         setEditingReceipt(null);
         setSettingsNotice('Receipt deleted successfully.');
@@ -922,78 +661,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       alert('Failed to delete receipt');
     } finally {
       setIsDeletingReceipt(false);
-    }
-  };
-
-  // Single Staged Review
-  const handleReviewSingleStaged = async (item: StagedReceipt) => {
-    try {
-      const formData = new FormData();
-      formData.append('file', item.file);
-      formData.append('categories', JSON.stringify(workspaceSettings.expenseCodes));
-      formData.append('departments', JSON.stringify(workspaceSettings.departments));
-
-      const res = await fetch('/api/scan', {
-        method: 'POST',
-        body: formData,
-      });
-      const data = await res.json();
-      if (data.limitReached) {
-        setSettingsNotice(data.error || 'You have reached your monthly receipt limit.');
-        return;
-      }
-      if (data.success && data.extracted) {
-        setReviewForm({
-          vendor: data.extracted.vendor || '',
-          receiptNo: data.extracted.receiptNo || '',
-          date: data.extracted.date || new Date().toLocaleDateString('en-GB'),
-          total: data.extracted.total ? data.extracted.total.toString() : '',
-          currency: (data.extracted.currency as 'KHR' | 'USD') || 'KHR',
-          vat: data.extracted.vat ? data.extracted.vat.toString() : '0',
-          vendorTin: data.extracted.vendorTin || '—',
-          category: data.extracted.category || (workspaceSettings.expenseCodes[0] || 'General'),
-          department: data.extracted.department || currentUser?.department || (workspaceSettings.departments[0] || 'General'),
-          note: data.extracted.note || '',
-          imageUrl: data.extracted.imageUrl || item.previewUrl || '',
-          confidence: data.extracted.confidence || 92,
-        });
-        handleRemoveStaged(item.id);
-        router.push('/scan?step=review');
-      }
-    } catch (err) {
-      console.error('Scan error:', err);
-    }
-  };
-
-  const handleApproveAndSave = async () => {
-    try {
-      const res = await fetch('/api/receipts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          payee: reviewForm.vendor || 'Unknown Vendor',
-          receiptNo: reviewForm.receiptNo || '—',
-          date: reviewForm.date || new Date().toLocaleDateString('en-GB'),
-          total: parseFloat(reviewForm.total) || 0,
-          currency: reviewForm.currency,
-          vat: parseFloat(reviewForm.vat) || 0,
-          vendorTin: reviewForm.vendorTin || '—',
-          expenseCode: reviewForm.category || (workspaceSettings.expenseCodes[0] || 'General'),
-          department: reviewForm.department || currentUser?.department || (workspaceSettings.departments[0] || 'General'),
-          project: 'General Expenses',
-          note: reviewForm.note,
-          imageUrl: reviewForm.imageUrl || '',
-          status: 'PENDING',
-        }),
-      });
-      const result = await res.json();
-      if (result.success) {
-        await fetchLiveReceipts();
-        router.push('/approvals');
-        setSettingsNotice('Receipt submitted for review! It has been placed in Approvals.');
-      }
-    } catch (err) {
-      console.error('Save error:', err);
     }
   };
 
@@ -1217,9 +884,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         handleAddFilesToStage,
         handleRemoveStaged,
         handleClearStaged,
-        isBatchProcessing,
-        batchProgress,
-        handleProcessBatch,
 
         isWebcamModalOpen,
         setIsWebcamModalOpen,
@@ -1235,17 +899,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         fileInputRef,
         isMobileDevice,
 
-        parsedBatchReceipts,
-        setParsedBatchReceipts,
-        selectedBatchIds,
-        setSelectedBatchIds,
-        handleToggleSelectAllBatch,
-        handleToggleSelectOneBatch,
-        handleDeleteDraftReceipt,
-        handleDeleteSelectedBatch,
-        handleSubmitBatchForApproval,
-        isSubmittingBatch,
-
         editingReceipt,
         setEditingReceipt,
         editFormData,
@@ -1259,11 +912,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         handleSaveEditReceipt,
         handleSaveAndApproveReceipt,
         handleDeleteReceipt,
-
-        reviewForm,
-        setReviewForm,
-        handleReviewSingleStaged,
-        handleApproveAndSave,
 
         fullscreenPhotoUrl,
         setFullscreenPhotoUrl,
