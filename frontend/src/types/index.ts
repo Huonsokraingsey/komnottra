@@ -104,27 +104,6 @@ export interface EditFormData {
   qty?: number | string;
 }
 
-export interface ReviewFormData {
-  vendor: string;
-  receiptNo: string;
-  date: string;
-  total: string;
-  currency: 'KHR' | 'USD';
-  vat: string;
-  vendorTin: string;
-  category: string;
-  department: string;
-  note: string;
-  imageUrl: string;
-  confidence: number;
-}
-
-export interface BatchProgress {
-  current: number;
-  total: number;
-  statusText: string;
-}
-
 export const CATEGORY_COLORS = [
   '#7A222B', // Burgundy
   '#E8BA5A', // Gold

@@ -11,7 +11,6 @@ import {
   Settings,
   Users,
   Archive,
-  Layers,
   UserPlus,
   LogOut,
   ChevronDown,
@@ -36,7 +35,6 @@ const MAIN_NAV = [
 const MORE_NAV = [
   { href: '/team', label: 'Team', icon: Users },
   { href: '/archive', label: 'Archive', icon: Archive },
-  { href: '/batch-review', label: 'Batch review', icon: Layers },
 ] as const;
 
 /** Avatar button + dropdown: account info, secondary pages, invite people (owners), sign out. */
