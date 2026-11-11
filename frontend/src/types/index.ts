@@ -5,14 +5,6 @@ export interface ReceiptLineItem {
   total?: number | null;
 }
 
-export interface StagedReceipt {
-  id: string;
-  file: File;
-  previewUrl: string;
-  name: string;
-  size: number;
-}
-
 export interface ReceiptData {
   id: string;
   no?: number;

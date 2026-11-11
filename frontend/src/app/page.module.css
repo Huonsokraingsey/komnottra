@@ -5244,3 +5244,8 @@
   color: #7A222B;
   font-weight: 700;
 }
+
+.btnWebcamDone:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

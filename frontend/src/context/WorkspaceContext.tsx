@@ -6,7 +6,6 @@ import {
   CurrentUser,
   WorkspaceSettings,
   ReceiptData,
-  StagedReceipt,
   EditFormData,
   PendingInvite,
   TRANSLATIONS,
@@ -56,18 +55,15 @@ interface WorkspaceContextType {
   handleRejectSelectedQueue: () => Promise<void>;
   isBatchApproving: boolean;
 
-  // Staged File Uploads & Camera
-  stagedReceipts: StagedReceipt[];
-  setStagedReceipts: React.Dispatch<React.SetStateAction<StagedReceipt[]>>;
-  handleAddFilesToStage: (files: FileList | File[]) => Promise<void>;
-  handleRemoveStaged: (id: string) => void;
-  handleClearStaged: () => void;
-
-  // Webcam
+  // Webcam (desktop camera). Snapped photos are handed to the Scan page to scan.
   isWebcamModalOpen: boolean;
   setIsWebcamModalOpen: (open: boolean) => void;
   handleOpenWebcamModal: () => void;
   handleCloseWebcamModal: () => void;
+  webcamShotCount: number;
+  handleFinishWebcam: () => void;
+  webcamHandoff: File[];
+  clearWebcamHandoff: () => void;
   webcamStream: MediaStream | null;
   webcamVideoRef: React.RefObject<HTMLVideoElement | null>;
   lastSnappedNotice: string;
@@ -156,8 +152,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [selectedApprovalIds, setSelectedApprovalIds] = useState<string[]>([]);
   const [isBatchApproving, setIsBatchApproving] = useState<boolean>(false);
 
-  // Staged Queue for Native Camera & Batch Scanning
-  const [stagedReceipts, setStagedReceipts] = useState<StagedReceipt[]>([]);
+  // Photos snapped in the webcam pop-up, then handed to the Scan page on "Scan"
+  const [webcamShots, setWebcamShots] = useState<File[]>([]);
+  const [webcamHandoff, setWebcamHandoff] = useState<File[]>([]);
 
   // Camera & Mobile Refs
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -332,112 +329,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     router.push('/login');
   };
 
-  // Image compression
-  const compressReceiptFile = (file: File): Promise<{ file: File; previewUrl: string; size: number }> => {
-    return new Promise((resolve) => {
-      if (file.type === 'application/pdf') {
-        resolve({ file, previewUrl: '', size: file.size });
-        return;
-      }
-
-      const img = new Image();
-      const objectUrl = URL.createObjectURL(file);
-
-      img.onload = () => {
-        URL.revokeObjectURL(objectUrl);
-        const MAX_DIMENSION = 1600;
-        let width = img.width;
-        let height = img.height;
-
-        if (width > MAX_DIMENSION || height > MAX_DIMENSION) {
-          if (width > height) {
-            height = Math.round((height * MAX_DIMENSION) / width);
-            width = MAX_DIMENSION;
-          } else {
-            width = Math.round((width * MAX_DIMENSION) / height);
-            height = MAX_DIMENSION;
-          }
-        }
-
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-
-        if (!ctx) {
-          resolve({ file, previewUrl: '', size: file.size });
-          return;
-        }
-
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(img, 0, 0, width, height);
-
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
-        canvas.toBlob(
-          (blob) => {
-            if (!blob) {
-              resolve({ file, previewUrl: dataUrl, size: file.size });
-              return;
-            }
-            const cleanName = file.name.replace(/\.[^/.]+$/, '') + '.jpg';
-            const compressedFile = new File([blob], cleanName, {
-              type: 'image/jpeg',
-              lastModified: Date.now(),
-            });
-            resolve({
-              file: compressedFile,
-              previewUrl: dataUrl,
-              size: blob.size,
-            });
-          },
-          'image/jpeg',
-          0.82
-        );
-      };
-
-      img.onerror = () => {
-        URL.revokeObjectURL(objectUrl);
-        resolve({ file, previewUrl: '', size: file.size });
-      };
-
-      img.src = objectUrl;
-    });
-  };
-
-  const handleAddFilesToStage = async (files: FileList | File[]) => {
-    const list = Array.from(files);
-    const results = await Promise.all(
-      list.map(async (file) => {
-        const isImg = file.type.startsWith('image/');
-        const isPdf = file.type === 'application/pdf';
-        if (!isImg && !isPdf) return null;
-
-        const { file: optimizedFile, previewUrl, size } = await compressReceiptFile(file);
-        return {
-          id: `staged-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-          file: optimizedFile,
-          previewUrl,
-          name: file.name,
-          size,
-        };
-      })
-    );
-
-    const valid = results.filter((item): item is StagedReceipt => item !== null);
-    if (valid.length > 0) {
-      setStagedReceipts((prev) => [...prev, ...valid]);
-    }
-  };
-
-  const handleRemoveStaged = (id: string) => {
-    setStagedReceipts((prev) => prev.filter((p) => p.id !== id));
-  };
-
-  const handleClearStaged = () => {
-    setStagedReceipts([]);
-  };
-
   // Camera stream
   const startWebcamStream = async () => {
     setWebcamError('');
@@ -478,10 +369,30 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     startWebcamStream();
   };
 
+  /** Closes the camera without scanning. Asks first if photos would be lost. */
   const handleCloseWebcamModal = () => {
+    if (
+      webcamShots.length > 0 &&
+      !window.confirm(`Discard ${webcamShots.length} photo${webcamShots.length > 1 ? 's' : ''}?`)
+    ) {
+      return;
+    }
     stopWebcamStream();
+    setWebcamShots([]);
     setIsWebcamModalOpen(false);
   };
+
+  /** Closes the camera and hands the snapped photos to the Scan page. */
+  const handleFinishWebcam = () => {
+    stopWebcamStream();
+    setIsWebcamModalOpen(false);
+    if (webcamShots.length > 0) {
+      setWebcamHandoff(webcamShots);
+      setWebcamShots([]);
+    }
+  };
+
+  const clearWebcamHandoff = () => setWebcamHandoff([]);
 
   const handleSnapWebcamFrame = () => {
     if (!webcamVideoRef.current) return;
@@ -493,21 +404,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     if (!ctx) return;
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
     canvas.toBlob((blob) => {
       if (!blob) return;
       const file = new File([blob], `receipt-snap-${Date.now()}.jpg`, { type: 'image/jpeg' });
-      setStagedReceipts((prev) => [
-        ...prev,
-        {
-          id: `staged-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-          file,
-          previewUrl: dataUrl,
-          name: `Receipt #${prev.length + 1} (Camera)`,
-          size: blob.size,
-        },
-      ]);
-      setLastSnappedNotice(`Receipt added to tray!`);
+      setWebcamShots((prev) => [...prev, file]);
+      setLastSnappedNotice('Photo taken');
       setTimeout(() => setLastSnappedNotice(''), 2000);
     }, 'image/jpeg', 0.82);
   };
@@ -879,16 +780,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         handleRejectSelectedQueue,
         isBatchApproving,
 
-        stagedReceipts,
-        setStagedReceipts,
-        handleAddFilesToStage,
-        handleRemoveStaged,
-        handleClearStaged,
-
         isWebcamModalOpen,
         setIsWebcamModalOpen,
         handleOpenWebcamModal,
         handleCloseWebcamModal,
+        webcamShotCount: webcamShots.length,
+        handleFinishWebcam,
+        webcamHandoff,
+        clearWebcamHandoff,
         webcamStream,
         webcamVideoRef,
         lastSnappedNotice,
