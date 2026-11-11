@@ -22,6 +22,9 @@ class WorkspaceCreateRequest(BaseModel):
     departments: Optional[List[str]] = None
     categories: Optional[List[str]] = None
     expenseCodes: Optional[List[str]] = None
+    companyTin: Optional[str] = Field(default=None, max_length=50)
+    companyAddress: Optional[str] = Field(default=None, max_length=500)
+    nameKm: Optional[str] = Field(default=None, max_length=200)
 
 
 class WorkspaceUpdateRequest(BaseModel):

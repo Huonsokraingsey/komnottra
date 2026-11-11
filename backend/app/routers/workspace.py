@@ -235,6 +235,9 @@ def create_workspace(
         departments=json.dumps(departments),
         expense_codes=json.dumps(categories),
         projects=json.dumps(["GA-2026 General admin", "TRN-09 Staff training", "BD-2026 Business dev."]),
+        company_tin=(payload.companyTin or "").strip() or None,
+        company_address=(payload.companyAddress or "").strip() or None,
+        name_km=(payload.nameKm or "").strip() or None,
     )
     db.add(new_ws)
     db.flush()
