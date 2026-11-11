@@ -25,8 +25,14 @@ export async function POST(req: NextRequest) {
     const data = await backendRes.json();
 
     if (!backendRes.ok) {
+      const detail = typeof data.detail === 'string' ? data.detail : '';
       return NextResponse.json(
-        { success: false, error: data.detail || data.error || 'Scan failed' },
+        {
+          success: false,
+          error: detail || data.error || 'Scan failed',
+          // Lets the scan screens stop a batch and show the upgrade message.
+          limitReached: backendRes.headers.get('x-komnottra-error') === 'PLAN_LIMIT',
+        },
         { status: backendRes.status }
       );
     }

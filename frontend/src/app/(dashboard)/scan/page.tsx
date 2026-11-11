@@ -17,11 +17,14 @@ import {
   TrendingUp,
   RotateCw,
   Split,
+  AlertTriangle,
 } from 'lucide-react';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { toIsoDate } from '@/lib/dateUtils';
+import { usePlanUsage, receiptsLeft, formatResetDate } from '@/lib/usePlanUsage';
 import { ReceiptLineItem } from '@/types';
 import styles from '@/styles/dashboard.module.css';
+import pageStyles from '@/app/page.module.css';
 
 export interface StagedScanCard {
   id: string;
@@ -920,13 +923,39 @@ function ScanContent() {
   const [stagedCards, setStagedCards] = useState<StagedScanCard[]>([]);
   const [activeCardForModal, setActiveCardForModal] = useState<StagedScanCard | null>(null);
 
+  // Monthly receipt limit from the workspace plan
+  const { usage, refresh: refreshUsage } = usePlanUsage();
+  const [limitMessage, setLimitMessage] = useState<string>('');
+  const left = receiptsLeft(usage);
+  const lowWarning =
+    usage && usage.receiptsLimit !== null && left !== null && left > 0 && left <= Math.max(1, Math.ceil(usage.receiptsLimit * 0.2));
+
+  const clearFileInputs = () => {
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    if (mobileCameraInputRef.current) mobileCameraInputRef.current.value = '';
+  };
+
   // Process files through real OCR backend /api/scan
   const processFiles = async (files: File[]) => {
     if (!files || files.length === 0) return;
+
+    // Already at the limit: don't upload anything (the backend would refuse anyway).
+    if (usage && left === 0) {
+      setLimitMessage(
+        `You've used all ${usage.receiptsLimit} receipts on the ${usage.planName} plan this month. ` +
+          `Upgrade your plan, or scanning resumes on ${formatResetDate(usage.resetsOn)}.`
+      );
+      clearFileInputs();
+      return;
+    }
+
+    setLimitMessage('');
     setIsScanning(true);
 
     const total = files.length;
     const newItems: StagedScanCard[] = [];
+    let stoppedAt = -1;
+    let stopMessage = '';
 
     for (let i = 0; i < total; i++) {
       const file = files[i];
@@ -944,6 +973,12 @@ function ScanContent() {
         });
 
         const data = await apiRes.json();
+        if (!apiRes.ok && data.limitReached) {
+          // Plan limit hit mid-batch: stop here instead of making empty cards.
+          stoppedAt = i;
+          stopMessage = data.error || 'You have reached your monthly receipt limit.';
+          break;
+        }
         const ext = apiRes.ok && data.success ? data.extracted || data.data || {} : {};
 
         const itemsList: ReceiptLineItem[] = Array.isArray(ext.items)
@@ -1017,8 +1052,13 @@ function ScanContent() {
     setIsScanning(false);
     setScanStepText('');
 
-    if (fileInputRef.current) fileInputRef.current.value = '';
-    if (mobileCameraInputRef.current) mobileCameraInputRef.current.value = '';
+    if (stoppedAt >= 0) {
+      setLimitMessage(
+        total > 1 ? `Scanned ${stoppedAt} of ${total} receipts. ${stopMessage}` : stopMessage
+      );
+    }
+    refreshUsage();
+    clearFileInputs();
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1204,6 +1244,24 @@ function ScanContent() {
           </p>
         </div>
       </div>
+
+      {limitMessage && (
+        <div className={pageStyles.onboardingError} role="alert">
+          <AlertTriangle size={16} />
+          <span>
+            {limitMessage} Contact <a href="mailto:support@komnottra.org">support@komnottra.org</a> to upgrade.
+          </span>
+        </div>
+      )}
+      {!limitMessage && lowWarning && usage && (
+        <div className={pageStyles.reportsWarning} role="status" style={{ marginBottom: 0 }}>
+          <AlertTriangle size={18} />
+          <span>
+            <b>{left} receipt{left === 1 ? '' : 's'} left this month</b> on the {usage.planName} plan. It resets on{' '}
+            {formatResetDate(usage.resetsOn)}.
+          </span>
+        </div>
+      )}
 
       {/* Centered Action Buttons when cards are staged */}
       {stagedCards.length > 0 && (

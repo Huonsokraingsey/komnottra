@@ -171,3 +171,15 @@ export const TRANSLATIONS = {
   },
 };
 
+
+/** This month's plan usage for the workspace (null limit = unlimited). */
+export interface PlanUsage {
+  plan: 'FREE' | 'SMART' | 'GROWTH' | 'ENTERPRISE';
+  planName: string;
+  month: string;
+  receiptsUsed: number;
+  receiptsLimit: number | null;
+  usersUsed: number;
+  usersLimit: number | null;
+  resetsOn: string;
+}
