@@ -13,7 +13,8 @@ export function WebcamModal() {
     lastSnappedNotice,
     webcamError,
     handleSnapWebcamFrame,
-    stagedReceipts,
+    handleFinishWebcam,
+    webcamShotCount,
   } = useWorkspace();
 
   if (!isWebcamModalOpen) return null;
@@ -28,15 +29,15 @@ export function WebcamModal() {
             </div>
             <div>
               <div style={{ fontSize: '16px', fontWeight: 800, color: '#1F1916', lineHeight: 1.2 }}>Laptop Webcam Snapshot</div>
-              <div style={{ fontSize: '12px', fontWeight: 500, color: '#8C8075', marginTop: '2px' }}>Align receipt in frame and snap to add to your tray</div>
+              <div style={{ fontSize: '12px', fontWeight: 500, color: '#8C8075', marginTop: '2px' }}>Snap each receipt, then press Scan.</div>
             </div>
           </div>
           <button
             type="button"
             className={styles.webcamModalClose}
             onClick={handleCloseWebcamModal}
-            title="Close Camera"
-            aria-label="Close Camera"
+            title="Close without scanning"
+            aria-label="Close without scanning"
           >
             <X size={16} />
           </button>
@@ -68,14 +69,18 @@ export function WebcamModal() {
             onClick={handleSnapWebcamFrame}
             disabled={!!webcamError}
           >
-            <Camera size={18} /> Snap Photo (#{stagedReceipts.length + 1})
+            <Camera size={18} /> Snap Photo (#{webcamShotCount + 1})
           </button>
           <button
             type="button"
             className={styles.btnWebcamDone}
-            onClick={handleCloseWebcamModal}
+            onClick={handleFinishWebcam}
+            disabled={webcamShotCount === 0}
           >
-            <Check size={16} /> Done ({stagedReceipts.length} in Tray)
+            <Check size={16} />{' '}
+            {webcamShotCount === 0
+              ? 'Scan'
+              : `Scan ${webcamShotCount} photo${webcamShotCount > 1 ? 's' : ''}`}
           </button>
         </div>
       </div>

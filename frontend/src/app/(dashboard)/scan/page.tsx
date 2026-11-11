@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, Suspense } from 'react';
+import React, { useState, useRef, useEffect, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Camera,
@@ -909,6 +909,8 @@ function ScanContent() {
     handleTriggerCamera,
     fileInputRef,
     mobileCameraInputRef,
+    webcamHandoff,
+    clearWebcamHandoff,
   } = useWorkspace();
 
   const exchangeRate = workspaceSettings.exchangeRate || 4100;
@@ -1060,6 +1062,17 @@ function ScanContent() {
     refreshUsage();
     clearFileInputs();
   };
+
+  // Desktop webcam: photos arrive here when "Scan" is pressed in the camera pop-up,
+  // and go through the same scanning as uploaded files.
+  useEffect(() => {
+    if (webcamHandoff.length === 0 || isScanning) return;
+    const files = webcamHandoff;
+    clearWebcamHandoff();
+    processFiles(files);
+    // Re-runs when a scan in progress finishes, so photos are never left waiting.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [webcamHandoff, isScanning]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
