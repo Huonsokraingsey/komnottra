@@ -1,16 +1,7 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import {
-  Building2,
-  ArrowRight,
-  ChevronLeft,
-  ChevronRight,
-  Plus,
-  X,
-  Rocket,
-  Mail,
-} from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowRight, ChevronLeft, Plus, X, Mail, Check, AlertCircle } from 'lucide-react';
 import { ReceiptIcon } from '@/components/ReceiptIcon';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import type { MyInvite } from '@/types';
@@ -69,32 +60,93 @@ function MyInvites({ invites, onJoined }: { invites: MyInvite[]; onJoined: () =>
   );
 }
 
+/** Steps: 0 create (name, currency, rate), 1 invite team, 2 invite problems (only if any failed). */
+const DEFAULT_RATE = 4100;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_INVITES = 20;
+
+interface Draft {
+  step: number;
+  name: string;
+  currency: 'KHR' | 'USD';
+  rate: string;
+  inviteEmails: string[];
+}
+
+interface InviteResult {
+  email: string;
+  ok: boolean;
+  message: string;
+}
+
+/** The setup is kept in this browser tab only, so a refresh doesn't lose it. */
+function draftKey(userId: string) {
+  return `komnottra:onboarding-draft:${userId}`;
+}
+
+function readDraft(userId: string): Partial<Draft> | null {
+  try {
+    const raw = window.sessionStorage.getItem(draftKey(userId));
+    return raw ? (JSON.parse(raw) as Partial<Draft>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function clearDraft(userId: string) {
+  try {
+    window.sessionStorage.removeItem(draftKey(userId));
+  } catch {
+    // Nothing to clear.
+  }
+}
+
+function parseRate(value: string): number | null {
+  const n = parseFloat(value);
+  return Number.isFinite(n) && n >= 1 ? n : null;
+}
+
 export function OnboardingWizard() {
   const { currentUser, fetchSession, handleLogout } = useWorkspace();
 
-  const [creationStep, setCreationStep] = useState<number>(0);
-  const [newWorkspaceName, setNewWorkspaceName] = useState<string>('');
-  const [newWorkspaceCurrency, setNewWorkspaceCurrency] = useState<'KHR' | 'USD'>('KHR');
-  const [newWorkspaceRate, setNewWorkspaceRate] = useState<number>(4100);
-  const [wizardCategories, setWizardCategories] = useState<string[]>([
-    'Meals & Dining',
-    'Transport & Fuel',
-    'Office Supplies',
-    'Utilities & Telecom',
-    'Lodging & Travel',
-    'Equipment & IT',
-  ]);
-  const [wizardCategoryInput, setWizardCategoryInput] = useState<string>('');
-  const [wizardDepartments, setWizardDepartments] = useState<string[]>([
-    'Administration',
-    'Operations',
-    'Sales & Marketing',
-    'Finance & Accounting',
-    'Engineering / IT',
-  ]);
-  const [wizardDeptInput, setWizardDeptInput] = useState<string>('');
-  const [isCreatingWs, setIsCreatingWs] = useState<boolean>(false);
+  const [step, setStep] = useState<number>(0);
+  const [name, setName] = useState<string>('');
+  const [currency, setCurrency] = useState<'KHR' | 'USD'>('KHR');
+  const [rate, setRate] = useState<string>(String(DEFAULT_RATE));
+  const [inviteEmails, setInviteEmails] = useState<string[]>([]);
+  const [inviteInput, setInviteInput] = useState<string>('');
+
+  const [error, setError] = useState<string>('');
+  const [isCreating, setIsCreating] = useState<boolean>(false);
+  const [inviteResults, setInviteResults] = useState<InviteResult[]>([]);
   const [myInvites, setMyInvites] = useState<MyInvite[]>([]);
+  const draftLoaded = useRef(false);
+
+  const userId = currentUser?.userId || '';
+
+  // Bring back a setup in progress after a refresh.
+  useEffect(() => {
+    if (!userId || draftLoaded.current) return;
+    draftLoaded.current = true;
+    const d = readDraft(userId);
+    if (!d) return;
+    if (typeof d.name === 'string') setName(d.name);
+    if (d.currency === 'KHR' || d.currency === 'USD') setCurrency(d.currency);
+    if (typeof d.rate === 'string') setRate(d.rate);
+    if (Array.isArray(d.inviteEmails)) setInviteEmails(d.inviteEmails.filter((e) => typeof e === 'string'));
+    if (d.step === 1 && typeof d.name === 'string' && d.name.trim()) setStep(1);
+  }, [userId]);
+
+  // Save the setup as it changes (not once the workspace exists).
+  useEffect(() => {
+    if (!userId || !draftLoaded.current || step >= 2) return;
+    const draft: Draft = { step, name, currency, rate, inviteEmails };
+    try {
+      window.sessionStorage.setItem(draftKey(userId), JSON.stringify(draft));
+    } catch {
+      // Private mode or storage full: setup still works, it just won't survive a refresh.
+    }
+  }, [userId, step, name, currency, rate, inviteEmails]);
 
   // Show any pending invites for this Google email above the "create" form.
   useEffect(() => {
@@ -112,69 +164,138 @@ export function OnboardingWizard() {
     };
   }, []);
 
-  const handleProceedToWizard = (e: React.FormEvent) => {
+  const handleContinue = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newWorkspaceName.trim()) {
-      alert('Please enter your company or workspace name.');
+    if (!name.trim()) {
+      setError('Please enter your company name.');
       return;
     }
-    setCreationStep(1);
-  };
-
-  const handleWizardAddCategory = () => {
-    const trimmed = wizardCategoryInput.trim();
-    if (trimmed && !wizardCategories.includes(trimmed)) {
-      setWizardCategories([...wizardCategories, trimmed]);
-      setWizardCategoryInput('');
+    if (parseRate(rate) === null) {
+      setError('Please enter an exchange rate, e.g. 4100.');
+      return;
     }
+    setError('');
+    setStep(1);
   };
 
-  const handleWizardRemoveCategory = (catToRemove: string) => {
-    setWizardCategories(wizardCategories.filter((c) => c !== catToRemove));
-  };
-
-  const handleWizardAddDepartment = () => {
-    const trimmed = wizardDeptInput.trim();
-    if (trimmed && !wizardDepartments.includes(trimmed)) {
-      setWizardDepartments([...wizardDepartments, trimmed]);
-      setWizardDeptInput('');
+  const handleAddInvite = () => {
+    const email = inviteInput.trim().toLowerCase();
+    if (!email) return;
+    if (!EMAIL_RE.test(email)) {
+      setError(`"${inviteInput.trim()}" doesn't look like an email address.`);
+      return;
     }
+    if (email === currentUser?.email?.toLowerCase()) {
+      setError("That's your own email. You'll be the owner.");
+      return;
+    }
+    if (inviteEmails.length >= MAX_INVITES) {
+      setError(`You can invite up to ${MAX_INVITES} people here. Add more later from the Team page.`);
+      return;
+    }
+    setError('');
+    if (!inviteEmails.includes(email)) setInviteEmails([...inviteEmails, email]);
+    setInviteInput('');
   };
 
-  const handleWizardRemoveDepartment = (deptToRemove: string) => {
-    setWizardDepartments(wizardDepartments.filter((d) => d !== deptToRemove));
+  const sendInvites = async (emails: string[]): Promise<InviteResult[]> => {
+    const results: InviteResult[] = [];
+    for (const email of emails) {
+      try {
+        const res = await fetch('/api/workspace/invite', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, role: 'MEMBER' }),
+        });
+        const data = await res.json();
+        if (data.success) {
+          results.push({
+            email,
+            ok: !!data.emailSent,
+            message: data.emailSent ? 'Invite emailed' : 'Invite saved, but the email didn’t send. Copy the link from the Team page.',
+          });
+        } else {
+          results.push({ email, ok: false, message: data.error || 'Could not invite.' });
+        }
+      } catch {
+        results.push({ email, ok: false, message: 'Could not reach the server.' });
+      }
+    }
+    return results;
   };
 
-  const handleCreateWorkspace = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (!newWorkspaceName.trim()) return;
-    setIsCreatingWs(true);
+  const handleLaunch = async (skipInvites: boolean) => {
+    if (!name.trim() || isCreating) return;
+    const rateNum = parseRate(rate);
+    if (rateNum === null) {
+      setError('Please enter a valid exchange rate.');
+      setStep(0);
+      return;
+    }
+
+    // Include an email typed but not added yet.
+    let emails = skipInvites ? [] : inviteEmails;
+    const pending = inviteInput.trim().toLowerCase();
+    if (!skipInvites && pending) {
+      if (!EMAIL_RE.test(pending)) {
+        setError(`"${inviteInput.trim()}" doesn't look like an email address. Fix it or clear the box.`);
+        return;
+      }
+      if (!emails.includes(pending) && pending !== currentUser?.email?.toLowerCase()) {
+        emails = [...emails, pending];
+      }
+    }
+
+    setIsCreating(true);
+    setError('');
     try {
       const res = await fetch('/api/workspace/create', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: newWorkspaceName.trim(),
-          baseCurrency: newWorkspaceCurrency,
-          exchangeRate: newWorkspaceRate,
-          departments: wizardDepartments,
-          categories: wizardCategories,
-        }),
+        body: JSON.stringify({ name: name.trim(), baseCurrency: currency, exchangeRate: rateNum }),
       });
       const data = await res.json();
-      if (data.success && data.workspace) {
-        await fetchSession();
-      } else {
-        alert(data.error || 'Failed to create workspace');
+      if (!data.success || !data.workspace) {
+        const detail = typeof data.detail === 'string' ? data.detail : '';
+        setError(data.error || detail || 'Could not create the workspace. Please try again.');
+        return;
       }
-    } catch (err: any) {
-      alert('Error creating workspace: ' + err.message);
+
+      clearDraft(userId);
+      // The workspace exists now, so the new owner can send invites.
+      const results = emails.length > 0 ? await sendInvites(emails) : [];
+      if (results.some((r) => !r.ok)) {
+        setInviteResults(results);
+        setStep(2);
+        return;
+      }
+      await fetchSession();
+    } catch {
+      setError('Could not reach the server. Please check your connection and try again.');
     } finally {
-      setIsCreatingWs(false);
+      setIsCreating(false);
     }
   };
 
   if (!currentUser) return null;
+
+  const errorBox = error ? (
+    <div className={styles.onboardingError} role="alert">
+      <AlertCircle size={16} />
+      <span>{error}</span>
+    </div>
+  ) : null;
+
+  const title =
+    step === 2 ? 'Your workspace is ready' : step === 1 ? 'Invite your team' : myInvites.length > 0 ? 'Join your team' : 'Create your workspace';
+  const subtitle =
+    step === 1
+      ? `Add the Google emails of people who'll submit receipts. You can also do this later.`
+      : step === 0
+        ? myInvites.length > 0
+          ? 'You have an invite waiting. Join it, or create your own workspace below.'
+          : 'Set up your company in a few seconds.'
+        : '';
 
   return (
     <div className={styles.onboardingContainer}>
@@ -186,23 +307,12 @@ export function OnboardingWizard() {
           <div className={styles.onboardingWelcome}>
             <span>Welcome, {currentUser.name}!</span>
           </div>
-          <h1 className={styles.onboardingTitle}>
-            {creationStep !== 0
-              ? 'Set up your workspace'
-              : myInvites.length > 0
-                ? 'Join your team'
-                : 'Create your workspace'}
-          </h1>
-          {creationStep === 0 && (
-            <p className={styles.onboardingSubtitle}>
-              {myInvites.length > 0
-                ? 'You have an invite waiting. Join it, or create a separate workspace below.'
-                : 'A workspace holds your company’s receipts, approvals, and reports. You can invite your team afterwards.'}
-            </p>
-          )}
+          <h1 className={styles.onboardingTitle}>{title}</h1>
+          {subtitle && <p className={styles.onboardingSubtitle}>{subtitle}</p>}
         </div>
 
-        {creationStep === 0 && (
+        {/* Step 0: name, currency, rate */}
+        {step === 0 && (
           <div className={styles.onboardingSingle}>
             {myInvites.length > 0 && (
               <>
@@ -214,29 +324,80 @@ export function OnboardingWizard() {
             )}
 
             <div className={styles.onboardingCard}>
-              <form onSubmit={handleProceedToWizard} className={styles.onboardingForm}>
+              <form onSubmit={handleContinue} className={styles.onboardingForm} noValidate>
                 <div className={styles.onboardingField}>
                   <label htmlFor="onboarding-workspace-name" className={styles.settingsLabel}>
-                    Company / Workspace Name
+                    Company name
                   </label>
                   <input
                     id="onboarding-workspace-name"
                     type="text"
-                    required
                     className={styles.onboardingInput}
-                    placeholder="e.g. Phnom Penh Trading Co., Ltd."
-                    value={newWorkspaceName}
-                    onChange={(e) => setNewWorkspaceName(e.target.value)}
+                    placeholder="e.g. Mekong Coffee"
+                    value={name}
+                    maxLength={200}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      if (error) setError('');
+                    }}
                     autoFocus={myInvites.length === 0}
                   />
                 </div>
 
+                <div className={styles.onboardingRow}>
+                  <fieldset className={styles.onboardingField} style={{ border: 'none', margin: 0, padding: 0, minWidth: 0 }}>
+                    <legend className={styles.settingsLabel}>Main currency</legend>
+                    <div className={styles.onboardingSegment} role="radiogroup">
+                      {(['KHR', 'USD'] as const).map((code) => (
+                        <label
+                          key={code}
+                          className={`${styles.onboardingSegmentOption} ${currency === code ? styles.onboardingSegmentActive : ''}`}
+                        >
+                          <input
+                            type="radio"
+                            name="onboarding-currency"
+                            value={code}
+                            checked={currency === code}
+                            onChange={() => setCurrency(code)}
+                            className={styles.visuallyHiddenInput}
+                          />
+                          {code}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+
+                  <div className={styles.onboardingField}>
+                    <label htmlFor="onboarding-rate" className={styles.settingsLabel}>
+                      1 USD =
+                    </label>
+                    <div className={styles.onboardingRateWrap}>
+                      <input
+                        id="onboarding-rate"
+                        type="number"
+                        inputMode="decimal"
+                        className={styles.onboardingInput}
+                        value={rate}
+                        min="1"
+                        step="10"
+                        onChange={(e) => {
+                          setRate(e.target.value);
+                          if (error) setError('');
+                        }}
+                      />
+                      <span className={styles.onboardingRateUnit}>riel</span>
+                    </div>
+                  </div>
+                </div>
+
+                {errorBox}
+
                 <p className={styles.onboardingHint}>
-                  Next, you&apos;ll set your reporting currency, exchange rate, and team departments in a quick 2-step setup.
+                  Categories, departments, and tax details can be changed anytime in Settings.
                 </p>
 
                 <button type="submit" className={styles.onboardingBtnPrimary}>
-                  <span>Continue to setup</span>
+                  <span>Continue</span>
                   <ArrowRight size={16} />
                 </button>
               </form>
@@ -244,265 +405,126 @@ export function OnboardingWizard() {
 
             {myInvites.length === 0 && (
               <p className={styles.onboardingSwitch}>
-                Joining your company? Ask the owner to invite <b>{currentUser.email}</b>.{' '}
-                Signed in with the wrong account?{' '}
-                <button type="button" className={styles.onboardingSwitchLink} onClick={handleLogout}>
-                  Switch account
-                </button>
+                Joining your company? Ask the owner to invite this email.
               </p>
             )}
           </div>
         )}
 
-        {/* Wizard Step 1: Currency & Exchange Rate */}
-        {creationStep === 1 && (
-          <div className={styles.wizardCard}>
-            <div className={styles.wizardHeaderRow}>
-              <div className={styles.wizardCompanyBadge}>
-                <Building2 size={14} />
-                <span>{newWorkspaceName}</span>
-              </div>
-              <div className={styles.wizardStepIndicator}>
-                <span className={styles.wizardStepBadge}>1</span>
-                <span>Step 1 of 2: Currency &amp; Rate</span>
-              </div>
-            </div>
-
-            <div>
-              <h2 className={styles.wizardStepTitle}>Primary Base Currency &amp; Exchange Rate</h2>
-              <p className={styles.wizardStepDesc}>
-                Select the primary reporting currency for <b>{newWorkspaceName}</b> and configure the conversion rate for automated USD/KHR receipt reconciliation.
-              </p>
-            </div>
-
-            <div>
-              <label className={styles.settingsLabel} style={{ marginBottom: '8px', display: 'block' }}>Primary Base Reporting Currency</label>
-              <div className={styles.wizardCurrencyGrid}>
-                <div
-                  className={`${styles.wizardCurrencyCard} ${newWorkspaceCurrency === 'KHR' ? styles.wizardCurrencyCardActive : ''}`}
-                  onClick={() => setNewWorkspaceCurrency('KHR')}
-                >
-                  <div className={styles.wizardCurrencyHeader}>
-                    <div className={styles.wizardCurrencySymbol}>៛</div>
-                    <input
-                      type="radio"
-                      checked={newWorkspaceCurrency === 'KHR'}
-                      onChange={() => setNewWorkspaceCurrency('KHR')}
-                      style={{ accentColor: '#7A222B' }}
-                    />
+        {/* Step 1: invite team (optional), then create */}
+        {step === 1 && (
+          <div className={styles.onboardingSingle}>
+            <div className={styles.onboardingCard}>
+              <div className={styles.onboardingForm}>
+                {inviteEmails.length > 0 && (
+                  <div className={styles.wizardChipsContainer}>
+                    {inviteEmails.map((email) => (
+                      <div key={email} className={styles.wizardChip}>
+                        <span>{email}</span>
+                        <button
+                          type="button"
+                          className={styles.wizardChipRemove}
+                          onClick={() => setInviteEmails(inviteEmails.filter((x) => x !== email))}
+                          title={`Remove ${email}`}
+                          aria-label={`Remove ${email}`}
+                        >
+                          <X size={12} />
+                        </button>
+                      </div>
+                    ))}
                   </div>
-                  <div className={styles.wizardCurrencyTitle}>Khmer Riel (KHR)</div>
-                  <div className={styles.wizardCurrencyDesc}>
-                    Cambodia standard reporting currency compliant with NBC &amp; GDT tax ledger rules.
-                  </div>
-                </div>
+                )}
 
-                <div
-                  className={`${styles.wizardCurrencyCard} ${newWorkspaceCurrency === 'USD' ? styles.wizardCurrencyCardActive : ''}`}
-                  onClick={() => setNewWorkspaceCurrency('USD')}
-                >
-                  <div className={styles.wizardCurrencyHeader}>
-                    <div className={styles.wizardCurrencySymbol}>$</div>
-                    <input
-                      type="radio"
-                      checked={newWorkspaceCurrency === 'USD'}
-                      onChange={() => setNewWorkspaceCurrency('USD')}
-                      style={{ accentColor: '#7A222B' }}
-                    />
-                  </div>
-                  <div className={styles.wizardCurrencyTitle}>US Dollar (USD)</div>
-                  <div className={styles.wizardCurrencyDesc}>
-                    Master book tracked in US Dollars. Khmer Riel cash expenses convert at the active rate.
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className={styles.wizardRateBox}>
-              <div className={styles.wizardRateRow}>
-                <div>
-                  <div className={styles.wizardRateLabel}>Active Conversion Rate</div>
-                  <div style={{ fontSize: '12px', color: '#8C8075' }}>1 US Dollar = Riel equivalent</div>
-                </div>
-                <div className={styles.wizardRateInputWrap}>
+                <div className={styles.wizardAddChipRow}>
                   <input
-                    type="number"
-                    className={styles.wizardRateInput}
-                    value={newWorkspaceRate}
-                    onChange={(e) => setNewWorkspaceRate(Math.max(1, parseFloat(e.target.value) || 4100))}
-                    min="1"
-                    step="10"
+                    type="email"
+                    inputMode="email"
+                    autoComplete="off"
+                    aria-label="Email to invite"
+                    className={styles.wizardAddChipInput}
+                    placeholder="name@gmail.com"
+                    value={inviteInput}
+                    maxLength={254}
+                    autoFocus
+                    onChange={(e) => {
+                      setInviteInput(e.target.value);
+                      if (error) setError('');
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddInvite();
+                      }
+                    }}
                   />
-                  <span style={{ fontWeight: 800, color: '#7A222B' }}>៛</span>
+                  <button type="button" className={styles.wizardAddChipBtn} onClick={handleAddInvite}>
+                    <Plus size={14} style={{ display: 'inline', verticalAlign: 'middle', marginRight: 4 }} />
+                    Add
+                  </button>
+                </div>
+
+                {errorBox}
+
+                <button
+                  type="button"
+                  className={styles.onboardingBtnPrimary}
+                  onClick={() => handleLaunch(false)}
+                  disabled={isCreating || (inviteEmails.length === 0 && !inviteInput.trim())}
+                >
+                  <span>{isCreating ? 'Setting up…' : 'Send invites & start'}</span>
+                  {!isCreating && <ArrowRight size={16} />}
+                </button>
+
+                <div className={styles.onboardingStepFooter}>
+                  <button
+                    type="button"
+                    className={styles.wizardSkipBtn}
+                    onClick={() => {
+                      setError('');
+                      setStep(0);
+                    }}
+                    disabled={isCreating}
+                  >
+                    <ChevronLeft size={14} style={{ display: 'inline', verticalAlign: 'middle' }} /> Back
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.wizardSkipBtn}
+                    onClick={() => handleLaunch(true)}
+                    disabled={isCreating}
+                  >
+                    Skip for now
+                  </button>
                 </div>
               </div>
-            </div>
-
-            <div className={styles.wizardNavRow}>
-              <button
-                type="button"
-                className={styles.wizardBackBtn}
-                onClick={() => setCreationStep(0)}
-              >
-                <ChevronLeft size={16} /> Back
-              </button>
-              <button
-                type="button"
-                className={styles.wizardNextBtn}
-                onClick={() => setCreationStep(2)}
-              >
-                Next: Categories &amp; Depts <ChevronRight size={16} />
-              </button>
             </div>
           </div>
         )}
 
-        {/* Wizard Step 2: Categories & Departments */}
-        {creationStep === 2 && (
-          <div className={styles.wizardCard}>
-            <div className={styles.wizardHeaderRow}>
-              <div className={styles.wizardCompanyBadge}>
-                <Building2 size={14} />
-                <span>{newWorkspaceName}</span>
-              </div>
-              <div className={styles.wizardStepIndicator}>
-                <span className={styles.wizardStepBadge}>2</span>
-                <span>Step 2 of 2: Categories &amp; Depts</span>
-              </div>
-            </div>
-
-            <div>
-              <h2 className={styles.wizardStepTitle}>Expense Categories &amp; Departments</h2>
-              <p className={styles.wizardStepDesc}>
-                Customize the categories and departments your team can select when filing expense receipts. You can add or remove items now, and adjust them anytime in Settings.
-              </p>
-            </div>
-
-            <div className={styles.wizardChipSection}>
-              <div className={styles.wizardSectionHeading}>
-                <span>Expense Categories ({wizardCategories.length})</span>
-                <span style={{ fontSize: '11px', color: '#8C8075', fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                  Tap <X size={11} style={{ display: 'inline' }} /> to remove
-                </span>
-              </div>
-
-              <div className={styles.wizardChipsContainer}>
-                {wizardCategories.map((cat) => (
-                  <div key={cat} className={styles.wizardChip}>
-                    <span>{cat}</span>
-                    <button
-                      type="button"
-                      className={styles.wizardChipRemove}
-                      onClick={() => handleWizardRemoveCategory(cat)}
-                      title={`Remove ${cat}`}
-                      aria-label={`Remove ${cat}`}
-                    >
-                      <X size={12} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-
-              <div className={styles.wizardAddChipRow}>
-                <input
-                  type="text"
-                  className={styles.wizardAddChipInput}
-                  placeholder="Add category (e.g. Client Entertainment, Marketing)..."
-                  value={wizardCategoryInput}
-                  onChange={(e) => setWizardCategoryInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      handleWizardAddCategory();
-                    }
-                  }}
-                />
-                <button
-                  type="button"
-                  className={styles.wizardAddChipBtn}
-                  onClick={handleWizardAddCategory}
-                >
-                  <Plus size={14} style={{ display: 'inline', verticalAlign: 'middle', marginRight: 4 }} />
-                  Add
+        {/* Step 2: only shown when an invite didn't go out */}
+        {step === 2 && (
+          <div className={styles.onboardingSingle}>
+            <div className={styles.onboardingCard}>
+              <div className={styles.onboardingForm}>
+                <p className={styles.onboardingHint} style={{ margin: 0 }}>
+                  <b>{name}</b> is set up, but some invites didn&apos;t go out. You can retry them from the Team page.
+                </p>
+                <ul className={styles.onboardingResultList}>
+                  {inviteResults.map((r) => (
+                    <li key={r.email} className={styles.onboardingResultItem}>
+                      <span className={r.ok ? styles.onboardingResultOk : styles.onboardingResultFail}>
+                        {r.ok ? <Check size={14} /> : <X size={14} />}
+                      </span>
+                      <span className={styles.onboardingResultEmail}>{r.email}</span>
+                      <span className={styles.onboardingResultMsg}>{r.message}</span>
+                    </li>
+                  ))}
+                </ul>
+                <button type="button" className={styles.onboardingBtnPrimary} onClick={() => fetchSession()}>
+                  <span>Go to dashboard</span>
+                  <ArrowRight size={16} />
                 </button>
               </div>
-            </div>
-
-            <div className={styles.wizardChipSection}>
-              <div className={styles.wizardSectionHeading}>
-                <span>Company Departments ({wizardDepartments.length})</span>
-                <span style={{ fontSize: '11px', color: '#8C8075', fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                  Tap <X size={11} style={{ display: 'inline' }} /> to remove
-                </span>
-              </div>
-
-              <div className={styles.wizardChipsContainer}>
-                {wizardDepartments.map((dept) => (
-                  <div key={dept} className={styles.wizardChip}>
-                    <span>{dept}</span>
-                    <button
-                      type="button"
-                      className={styles.wizardChipRemove}
-                      onClick={() => handleWizardRemoveDepartment(dept)}
-                      title={`Remove ${dept}`}
-                      aria-label={`Remove ${dept}`}
-                    >
-                      <X size={12} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-
-              <div className={styles.wizardAddChipRow}>
-                <input
-                  type="text"
-                  className={styles.wizardAddChipInput}
-                  placeholder="Add department (e.g. Logistics, Customer Support)..."
-                  value={wizardDeptInput}
-                  onChange={(e) => setWizardDeptInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      handleWizardAddDepartment();
-                    }
-                  }}
-                />
-                <button
-                  type="button"
-                  className={styles.wizardAddChipBtn}
-                  onClick={handleWizardAddDepartment}
-                >
-                  <Plus size={14} style={{ display: 'inline', verticalAlign: 'middle', marginRight: 4 }} />
-                  Add
-                </button>
-              </div>
-            </div>
-
-            <div className={styles.wizardNavRow}>
-              <button
-                type="button"
-                className={styles.wizardBackBtn}
-                onClick={() => setCreationStep(1)}
-                disabled={isCreatingWs}
-              >
-                <ChevronLeft size={16} /> Back
-              </button>
-              <button
-                type="button"
-                className={styles.wizardNextBtn}
-                onClick={() => handleCreateWorkspace()}
-                disabled={isCreatingWs || wizardCategories.length === 0 || wizardDepartments.length === 0}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
-              >
-                {isCreatingWs ? (
-                  'Creating Workspace...'
-                ) : (
-                  <>
-                    <Rocket size={16} />
-                    <span>Complete &amp; Launch Workspace</span>
-                  </>
-                )}
-              </button>
             </div>
           </div>
         )}
@@ -522,4 +544,3 @@ export function OnboardingWizard() {
 }
 
 export default OnboardingWizard;
-
