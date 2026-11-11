@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { CATEGORY_COLORS } from '@/types';
+import { PlanUsageCard } from '@/components/PlanUsageCard';
+import { usePlanUsage } from '@/lib/usePlanUsage';
 import styles from '@/app/page.module.css';
 
 export default function SettingsPage() {
@@ -26,6 +28,7 @@ export default function SettingsPage() {
   } = useWorkspace();
 
   const isOwner = currentUser?.role === 'OWNER';
+  const { usage } = usePlanUsage();
   const [newCategoryInput, setNewCategoryInput] = useState<string>('');
   const [newDeptInput, setNewDeptInput] = useState<string>('');
   const [isSavingSettings, setIsSavingSettings] = useState<boolean>(false);
@@ -133,6 +136,8 @@ export default function SettingsPage() {
           </div>
         )}
       </div>
+
+      <PlanUsageCard usage={usage} />
 
       {/* Card 1: Company Profile */}
       <div className={styles.settingsCard}>

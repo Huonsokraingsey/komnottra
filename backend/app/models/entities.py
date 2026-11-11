@@ -44,6 +44,10 @@ class Workspace(Base):
     company_address = Column(Text, nullable=True)
     name_km = Column(String, nullable=True)  # company name in Khmer
 
+    # Pricing plan (see app/core/plans.py) and an optional custom monthly receipt limit
+    plan = Column(String, nullable=False, default="FREE", server_default="FREE")
+    receipt_limit_override = Column(Integer, nullable=True)
+
     # Stored as JSON strings
     departments = Column(Text, default='["Administration", "Sales", "Engineering", "Operations"]')
     expense_codes = Column(Text, default='["6100 Office", "6200 Meals", "6300 Transport", "6400 Utilities"]')
@@ -55,6 +59,16 @@ class Workspace(Base):
     receipts = relationship("Receipt", back_populates="workspace", cascade="all, delete-orphan")
     columns = relationship("WorkspaceColumn", back_populates="workspace", cascade="all, delete-orphan")
     invites = relationship("WorkspaceInvite", back_populates="workspace", cascade="all, delete-orphan")
+
+
+class WorkspaceUsage(Base):
+    """Receipts scanned by a workspace in one month (YYYY-MM, Cambodia time)."""
+    __tablename__ = "workspace_usage"
+
+    workspace_id = Column(String, ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True)
+    month = Column(String(7), primary_key=True)
+    scans = Column(Integer, nullable=False, default=0, server_default="0")
+    updated_at = Column(DateTime, nullable=True)
 
 
 class WorkspaceInvite(Base):

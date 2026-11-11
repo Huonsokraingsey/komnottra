@@ -5165,3 +5165,82 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Plan & usage */
+.usagePlanBadge {
+  display: inline-flex;
+  align-items: center;
+  background: #F5EFE6;
+  color: #7A222B;
+  border: 1px solid #EBDDC8;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.usageMeters {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.usageMeter {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.usageMeterRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.usageMeterLabel {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #1F1916;
+}
+
+.usageMeterValue {
+  font-size: 13px;
+  font-weight: 700;
+  color: #6F655D;
+  font-variant-numeric: tabular-nums;
+}
+
+.usageBar {
+  height: 8px;
+  background: #F1EBE2;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.usageBarFill {
+  height: 100%;
+  background: #7A222B;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.usageBarWarn {
+  background: #C98A1B;
+}
+
+.usageBarFull {
+  background: #B42318;
+}
+
+.usageNote {
+  margin: 0;
+  font-size: 12.5px;
+  color: #8C8075;
+}
+
+.usageNote a {
+  color: #7A222B;
+  font-weight: 700;
+}

@@ -20,6 +20,7 @@ from app.core.dependencies import get_current_user, require_owner
 from app.routers.auth import set_session_cookie
 from app.config import settings
 from app.services.email import email_enabled, send_invite_email
+from app.services.usage import ensure_seat_for_invite, ensure_seat_for_join, usage_summary
 
 router = APIRouter(prefix="/api/workspace", tags=["Workspace & Settings"])
 
@@ -285,6 +286,24 @@ def create_workspace(
 
 
 # ---------------------------------------------------------------------------
+# Plan usage
+# ---------------------------------------------------------------------------
+
+@router.get("/usage")
+def get_usage(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """This month's receipts and the team's seats against the workspace plan."""
+    if not current_user.workspace_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Not in a workspace.")
+    workspace = db.query(Workspace).filter(Workspace.id == current_user.workspace_id).first()
+    if not workspace:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found.")
+    return {"success": True, "usage": usage_summary(db, workspace)}
+
+
+# ---------------------------------------------------------------------------
 # Invites (email only: the invited Google email must match to join)
 # ---------------------------------------------------------------------------
 
@@ -316,6 +335,12 @@ def invite_by_email(
         WorkspaceInvite.workspace_id == current_user.workspace_id,
         WorkspaceInvite.email == email,
     ).first()
+
+    # A still-pending invite already holds its seat; anything else needs a free one.
+    holds_seat = bool(invite and _invite_status(invite) == "PENDING")
+    workspace = db.query(Workspace).filter(Workspace.id == current_user.workspace_id).first()
+    if workspace:
+        ensure_seat_for_invite(db, workspace, exclude_invite_id=invite.id if holds_seat else None)
 
     if invite:
         # One invite per email per workspace: re-inviting reopens it with a fresh 7 days.
@@ -427,6 +452,8 @@ def accept_invite(
     if current_user.workspace_id:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="You're already in another workspace.")
 
+    ensure_seat_for_join(db, invite.workspace)
+
     current_user.workspace_id = invite.workspace_id
     current_user.role = invite.role or "MEMBER"
     invite.status = "ACCEPTED"
@@ -452,6 +479,9 @@ def resend_invite(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invite not found.")
     if invite.status == "ACCEPTED":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This invite has already been accepted.")
+
+    if _invite_status(invite) != "PENDING":
+        ensure_seat_for_invite(db, invite.workspace)
 
     invite.status = "PENDING"
     invite.invited_by_id = current_user.id

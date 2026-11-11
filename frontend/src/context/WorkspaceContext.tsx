@@ -577,7 +577,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       statusText: `Starting extraction for ${total} receipt${total > 1 ? 's' : ''}...`,
     });
 
+    let limitMessage = '';
     const processSingleItem = async (item: StagedReceipt, index: number): Promise<ReceiptData | null> => {
+      if (limitMessage) return null; // plan limit reached: skip the rest
       try {
         const formData = new FormData();
         formData.append('file', item.file);
@@ -589,6 +591,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           body: formData,
         });
         const scanData = await scanRes.json();
+        if (scanData.limitReached) {
+          limitMessage = scanData.error || 'You have reached your monthly receipt limit.';
+          return null;
+        }
 
         if (scanData.success && scanData.extracted) {
           const ext = scanData.extracted;
@@ -652,9 +658,13 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setParsedBatchReceipts(draftReceipts);
       setSelectedBatchIds(draftReceipts.map((d) => d.id));
       router.push('/batch-review');
-      setSettingsNotice(`Successfully extracted ${draftReceipts.length} receipt${draftReceipts.length > 1 ? 's' : ''}! Review draft receipts, select items, and submit for review.`);
+      setSettingsNotice(
+        limitMessage
+          ? `Extracted ${draftReceipts.length} of ${total}. ${limitMessage}`
+          : `Successfully extracted ${draftReceipts.length} receipt${draftReceipts.length > 1 ? 's' : ''}! Review draft receipts, select items, and submit for review.`
+      );
     } else {
-      setSettingsNotice('No receipts were successfully extracted.');
+      setSettingsNotice(limitMessage || 'No receipts were successfully extracted.');
       router.push('/home');
     }
   };
@@ -928,6 +938,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         body: formData,
       });
       const data = await res.json();
+      if (data.limitReached) {
+        setSettingsNotice(data.error || 'You have reached your monthly receipt limit.');
+        return;
+      }
       if (data.success && data.extracted) {
         setReviewForm({
           vendor: data.extracted.vendor || '',

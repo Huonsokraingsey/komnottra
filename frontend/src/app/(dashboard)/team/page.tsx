@@ -13,7 +13,8 @@ import {
   RotateCw,
 } from 'lucide-react';
 import { useWorkspace } from '@/context/WorkspaceContext';
-import type { PendingInvite } from '@/types';
+import { usePlanUsage } from '@/lib/usePlanUsage';
+import type { PendingInvite, PlanUsage } from '@/types';
 import styles from '@/app/page.module.css';
 
 type Notice = { kind: 'success' | 'error'; text: string } | null;
@@ -30,7 +31,8 @@ function inviteLink(id: string): string {
 }
 
 /** Owner-only: invite by Google email, then share the link. */
-function InviteForm({ onDone }: { onDone: () => Promise<void> }) {
+function InviteForm({ onDone, usage }: { onDone: () => Promise<void>; usage: PlanUsage | null }) {
+  const full = !!usage && usage.usersLimit !== null && usage.usersUsed >= usage.usersLimit;
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<'MEMBER' | 'OWNER'>('MEMBER');
   const [isSending, setIsSending] = useState(false);
@@ -93,7 +95,23 @@ function InviteForm({ onDone }: { onDone: () => Promise<void> }) {
             Use the Google email they sign in with. The invite only works for that account and expires after 7 days.
           </div>
         </div>
+        {usage && (
+          <span className={styles.usagePlanBadge} title="Members plus pending invites">
+            {usage.usersLimit === null
+              ? `${usage.usersUsed} users · ${usage.planName}`
+              : `${usage.usersUsed} / ${usage.usersLimit} users · ${usage.planName}`}
+          </span>
+        )}
       </div>
+
+      {full && (
+        <div className={styles.reportsWarning} role="status" style={{ marginBottom: 0 }}>
+          <span>
+            Your {usage?.planName} plan includes {usage?.usersLimit} user{usage?.usersLimit === 1 ? '' : 's'}, and it&apos;s full.
+            Cancel a pending invite, or contact <a href="mailto:support@komnottra.org">support@komnottra.org</a> to upgrade.
+          </span>
+        </div>
+      )}
 
       <form onSubmit={submit} className={styles.inviteForm}>
         <input
@@ -114,7 +132,7 @@ function InviteForm({ onDone }: { onDone: () => Promise<void> }) {
           <option value="MEMBER">Member</option>
           <option value="OWNER">Owner</option>
         </select>
-        <button type="submit" className={styles.inviteSubmitBtn} disabled={isSending}>
+        <button type="submit" className={styles.inviteSubmitBtn} disabled={isSending || full}>
           {isSending ? 'Inviting…' : 'Invite'}
         </button>
       </form>
@@ -237,6 +255,12 @@ export default function TeamPage() {
   } = useWorkspace();
 
   const isOwner = currentUser?.role === 'OWNER';
+  const { usage, refresh: refreshUsage } = usePlanUsage();
+  // Invites and cancellations change the seat count, so refresh both.
+  const refreshTeam = async () => {
+    await fetchMembers();
+    await refreshUsage();
+  };
 
   return (
     <div className={styles.teamContainer}>
@@ -256,7 +280,7 @@ export default function TeamPage() {
           <button
             type="button"
             className={styles.btnOutlineWarm}
-            onClick={fetchMembers}
+            onClick={refreshTeam}
             disabled={isRefreshingMembers}
             title="Refresh the member list"
           >
@@ -266,7 +290,7 @@ export default function TeamPage() {
         </div>
       </div>
 
-      {isOwner && <InviteForm onDone={fetchMembers} />}
+      {isOwner && <InviteForm onDone={refreshTeam} usage={usage} />}
 
       {isOwner && pendingInvites.length > 0 && (
         <div className={styles.settingsCard} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -280,7 +304,7 @@ export default function TeamPage() {
           </div>
           <div className={styles.membersList}>
             {pendingInvites.map((invite) => (
-              <PendingInviteRow key={invite.id} invite={invite} onChanged={fetchMembers} />
+              <PendingInviteRow key={invite.id} invite={invite} onChanged={refreshTeam} />
             ))}
           </div>
         </div>
@@ -341,7 +365,7 @@ export default function TeamPage() {
                       <button
                         type="button"
                         className={styles.btnDangerSm}
-                        onClick={() => handleRemoveMember(member.id)}
+                        onClick={async () => { await handleRemoveMember(member.id); await refreshUsage(); }}
                         title="Remove user from workspace"
                       >
                         Remove
