@@ -9,8 +9,10 @@ export async function GET(req: NextRequest) {
     });
 
     if (!backendRes.ok) {
+      const data = await backendRes.json().catch(() => ({}));
+      const detail = typeof data?.detail === 'string' ? data.detail : '';
       return NextResponse.json(
-        { success: false, error: 'Failed to generate Excel file' },
+        { success: false, error: detail || 'Failed to generate Excel file' },
         { status: backendRes.status }
       );
     }

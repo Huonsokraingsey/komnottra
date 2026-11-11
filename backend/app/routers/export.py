@@ -58,8 +58,8 @@ def export_excel(
     """
     Streams one of:
     1. Expense ledger (.xlsx): optional month filter
-    2. GDT Monthly Sales Record (income receipts, owners only)
-    3. GDT Monthly Purchase Record (expense receipts, owners only)
+    2. GDT Monthly Sales Record (approved income receipts)
+    3. GDT Monthly Purchase Record (approved expense receipts)
     """
     if not current_user.workspace_id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Must belong to an active workspace to export.")
@@ -68,10 +68,8 @@ def export_excel(
     if not workspace:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found.")
 
+    # Anyone in the workspace can download; members already see every receipt.
     is_gdt = template in SALES_TEMPLATES or template in PURCHASE_TEMPLATES
-    if is_gdt and current_user.role != "OWNER":
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only workspace owners can download GDT tax reports.")
-
     period = _parse_month(month, required=is_gdt)
 
     query = db.query(Receipt).filter(Receipt.workspace_id == current_user.workspace_id)
