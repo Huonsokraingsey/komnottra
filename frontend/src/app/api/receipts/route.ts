@@ -1,6 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { fetchBackend } from '@/lib/bff-client';
 
+/** Passes the backend reply on; on errors, turns FastAPI's `detail` into `error` for the pages. */
+function relay(data: any, status: number, fallback: string) {
+  if (status >= 400) {
+    const detail = typeof data?.detail === 'string' ? data.detail : '';
+    return NextResponse.json({ success: false, error: detail || data?.error || fallback }, { status });
+  }
+  return NextResponse.json(data, { status });
+}
+
 export async function GET(req: NextRequest) {
   try {
     const { search } = new URL(req.url);
@@ -9,7 +18,7 @@ export async function GET(req: NextRequest) {
     });
 
     const data = await backendRes.json();
-    return NextResponse.json(data, { status: backendRes.status });
+    return relay(data, backendRes.status, 'Failed to load receipts.');
   } catch (error: any) {
     console.error('BFF GET /receipts error:', error);
     return NextResponse.json(
@@ -29,7 +38,7 @@ export async function POST(req: NextRequest) {
     });
 
     const data = await backendRes.json();
-    return NextResponse.json(data, { status: backendRes.status });
+    return relay(data, backendRes.status, 'Failed to submit receipt.');
   } catch (error: any) {
     console.error('BFF POST /receipts error:', error);
     return NextResponse.json(
@@ -49,7 +58,7 @@ export async function PATCH(req: NextRequest) {
     });
 
     const data = await backendRes.json();
-    return NextResponse.json(data, { status: backendRes.status });
+    return relay(data, backendRes.status, 'Failed to update receipt.');
   } catch (error: any) {
     console.error('BFF PATCH /receipts error:', error);
     return NextResponse.json(
@@ -67,7 +76,7 @@ export async function DELETE(req: NextRequest) {
     });
 
     const data = await backendRes.json();
-    return NextResponse.json(data, { status: backendRes.status });
+    return relay(data, backendRes.status, 'Failed to delete receipt.');
   } catch (error: any) {
     console.error('BFF DELETE /receipts error:', error);
     return NextResponse.json(

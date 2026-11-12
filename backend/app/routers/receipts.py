@@ -31,6 +31,51 @@ def _receipt_type(value) -> str:
     return "INCOME" if str(value or "").strip().upper() == "INCOME" else "EXPENSE"
 
 
+# Receipt statuses. Only owners can move a receipt out of PENDING.
+VALID_STATUSES = {"PENDING", "APPROVED", "REJECTED", "REIMBURSED"}
+
+
+def _is_owner(user: User) -> bool:
+    return user.role == "OWNER"
+
+
+def _clean_status(value) -> Optional[str]:
+    """Upper-cased status if it's one we know, else None."""
+    s = str(value or "").strip().upper()
+    return s if s in VALID_STATUSES else None
+
+
+def _status_for_new_receipt(requested, user: User) -> str:
+    """Members always submit as PENDING; owners may record a receipt as already decided."""
+    if not _is_owner(user):
+        return "PENDING"
+    return _clean_status(requested) or "PENDING"
+
+
+def _require_owner_for_decision(user: User) -> None:
+    if not _is_owner(user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only workspace owners can approve, reject or reimburse receipts.",
+        )
+
+
+def _require_can_change(rec: Receipt, user: User, action: str) -> None:
+    """Owners can change any receipt; members only their own while it's still pending."""
+    if _is_owner(user):
+        return
+    if rec.claimant_id != user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"You can only {action} your own receipts.",
+        )
+    if rec.status != "PENDING":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"This receipt has already been {rec.status.lower()}, so it can't be changed. Ask an owner.",
+        )
+
+
 @router.get("", response_model=ReceiptsListResponse)
 def get_receipts(
     search: Optional[str] = Query(None),
@@ -235,7 +280,7 @@ async def create_receipt(
                 base_currency=workspace.base_currency or "KHR"
             )
 
-            status_val = item.get("status", "PENDING")
+            status_val = _status_for_new_receipt(item.get("status"), current_user)
             img_url = _save_data_uri_image(item.get("imageUrl", ""))
 
             rec = Receipt(
@@ -285,7 +330,7 @@ async def create_receipt(
         base_currency=workspace.base_currency or "KHR"
     )
 
-    status_val = body.get("status", "PENDING")
+    status_val = _status_for_new_receipt(body.get("status"), current_user)
     img_url = _save_data_uri_image(body.get("imageUrl", ""))
 
     new_rec = Receipt(
@@ -335,16 +380,20 @@ def update_receipt(
     if not current_user.workspace_id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No active workspace.")
 
-    # 1. Batch Approve / Reject
+    # 1. Batch Approve / Reject (owners only)
     if payload.ids and len(payload.ids) > 0:
+        _require_owner_for_decision(current_user)
+        new_status = _clean_status(payload.status) if payload.status else None
+        if payload.status and not new_status:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unknown receipt status.")
         query = db.query(Receipt).filter(
             Receipt.id.in_(payload.ids),
             Receipt.workspace_id == current_user.workspace_id,
         )
         update_data = {}
-        if payload.status:
-            update_data["status"] = payload.status
-            if payload.status in ("APPROVED", "REIMBURSED"):
+        if new_status:
+            update_data["status"] = new_status
+            if new_status in ("APPROVED", "REIMBURSED"):
                 update_data["approved_by_id"] = current_user.id
         if payload.rejectionReason is not None:
             update_data["rejection_reason"] = payload.rejectionReason
@@ -364,6 +413,17 @@ def update_receipt(
 
     if not rec:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Receipt not found.")
+
+    new_status = None
+    if payload.status:
+        new_status = _clean_status(payload.status)
+        if not new_status:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unknown receipt status.")
+        if new_status != rec.status:
+            _require_owner_for_decision(current_user)
+    if payload.rejectionReason is not None:
+        _require_owner_for_decision(current_user)
+    _require_can_change(rec, current_user, "edit")
 
     if payload.payee is not None:
         rec.payee = payload.payee.strip()
@@ -421,9 +481,9 @@ def update_receipt(
         rec.vat = payload.vat
         rec.amount_excl_vat = max(0.0, rec.total - payload.vat)
 
-    if payload.status:
-        rec.status = payload.status
-        if payload.status in ("APPROVED", "REIMBURSED"):
+    if new_status:
+        rec.status = new_status
+        if new_status in ("APPROVED", "REIMBURSED"):
             rec.approved_by_id = current_user.id
     if payload.rejectionReason is not None:
         rec.rejection_reason = payload.rejectionReason
@@ -453,6 +513,8 @@ def delete_receipt(
 
     if not rec:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Receipt not found.")
+
+    _require_can_change(rec, current_user, "delete")
 
     db.delete(rec)
     db.commit()
