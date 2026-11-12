@@ -17,18 +17,49 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { useWorkspace } from '@/context/WorkspaceContext';
+import { useBatchDecision, useReceiptDecision } from '@/hooks/useReceiptActions';
 import styles from '@/styles/dashboard.module.css';
 
 export default function ApprovalsPage() {
   const {
     currentUser,
     receipts,
-    handleQueueDecision,
-    handleApproveAllQueue,
-    isBatchApproving,
     exchangeRate,
     handleOpenEditReceipt,
+    setSettingsNotice,
   } = useWorkspace();
+
+  // Approve / reject (owners only; the backend enforces it and its reason is shown).
+  const decision = useReceiptDecision();
+  const batch = useBatchDecision();
+  const isBatchApproving = batch.isPending;
+
+  const handleQueueDecision = (id: string, action: 'approve' | 'reject') => {
+    decision.mutate(
+      { id, action },
+      {
+        onSuccess: () =>
+          setSettingsNotice(action === 'approve' ? 'Receipt approved and added to reports!' : 'Receipt claim rejected.'),
+        onError: (err) => setSettingsNotice(err.message),
+      }
+    );
+  };
+
+  const handleApproveAllQueue = () => {
+    const ids = receipts.filter((r) => r.status === 'PENDING').map((r) => r.id);
+    if (ids.length === 0) return;
+    const n = ids.length;
+    if (!window.confirm(`Approve all ${n} pending claim${n > 1 ? 's' : ''}? They will immediately be added to the monthly reports.`)) {
+      return;
+    }
+    batch.mutate(
+      { ids, action: 'approve' },
+      {
+        onSuccess: () => setSettingsNotice(`Approved ${n} claim${n > 1 ? 's' : ''}. They are now in Reports.`),
+        onError: (err) => setSettingsNotice(err.message),
+      }
+    );
+  };
 
   const [filter, setFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('PENDING');
   const isOwner = currentUser?.role === 'OWNER';

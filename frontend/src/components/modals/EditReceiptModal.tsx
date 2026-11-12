@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Receipt,
   X,
@@ -16,6 +16,7 @@ import {
   Plus,
 } from 'lucide-react';
 import { useWorkspace } from '@/context/WorkspaceContext';
+import { useDeleteReceipt, useReceiptDecision, useUpdateReceipt } from '@/hooks/useReceiptActions';
 import { toIsoDate } from '@/lib/dateUtils';
 import { ReceiptLineItem } from '@/types';
 import styles from '@/styles/dashboard.module.css';
@@ -24,21 +25,77 @@ export function EditReceiptModal() {
   const {
     editingReceipt,
     handleCloseEditModal,
-    handleSaveEditReceipt,
-    handleSaveAndApproveReceipt,
-    handleQueueDecision,
-    handleDeleteReceipt,
     editFormData,
     setEditFormData,
     workspaceSettings,
     currentUser,
-    isSavingEdit,
-    isDeletingReceipt,
     setFullscreenPhotoUrl,
     setIsLightboxZoomed,
+    setSettingsNotice,
   } = useWorkspace();
 
+  const updateReceipt = useUpdateReceipt();
+  const decision = useReceiptDecision();
+  const deleteReceipt = useDeleteReceipt();
+  const [actionError, setActionError] = useState<string>('');
+  const isSavingEdit = updateReceipt.isPending || decision.isPending;
+  const isDeletingReceipt = deleteReceipt.isPending;
+
   if (!editingReceipt) return null;
+
+  // The form's values, in the shape the backend expects.
+  const formChanges = () => ({
+    payee: editFormData.payee.trim() || 'Unknown Vendor',
+    receiptNo: editFormData.receiptNo.trim() || '—',
+    date: toIsoDate(editFormData.date) || editFormData.date || new Date().toISOString().split('T')[0],
+    total: parseFloat(String(editFormData.total)) || 0,
+    currency: editFormData.currency,
+    vat: parseFloat(String(editFormData.vat)) || 0,
+    vendorTin: editFormData.vendorTin.trim() || '—',
+    expenseCode: editFormData.expenseCode,
+    department: editFormData.department,
+    description: editFormData.description,
+    items: editFormData.items,
+    qty: editFormData.qty,
+    type: (editFormData.type === 'INCOME' ? 'INCOME' : 'EXPENSE') as 'INCOME' | 'EXPENSE',
+  });
+
+  // Errors (e.g. "You can only edit your own receipts.") show inside the pop-up.
+  const done = (notice: string) => {
+    setActionError('');
+    handleCloseEditModal();
+    setSettingsNotice(notice);
+  };
+  const failed = (err: Error) => setActionError(err.message);
+
+  const handleSaveEditReceipt = () => {
+    updateReceipt.mutate(
+      { id: editingReceipt.id, changes: formChanges() },
+      { onSuccess: () => done('Receipt details successfully updated!'), onError: failed }
+    );
+  };
+
+  const handleSaveAndApproveReceipt = () => {
+    updateReceipt.mutate(
+      { id: editingReceipt.id, changes: { ...formChanges(), status: 'APPROVED' } },
+      { onSuccess: () => done('Receipt approved and added to reports!'), onError: failed }
+    );
+  };
+
+  const handleReject = () => {
+    decision.mutate(
+      { id: editingReceipt.id, action: 'reject' },
+      { onSuccess: () => done('Receipt claim rejected.'), onError: failed }
+    );
+  };
+
+  const handleDeleteReceipt = () => {
+    if (!window.confirm('Are you sure you want to delete this receipt? This action cannot be undone.')) return;
+    deleteReceipt.mutate(editingReceipt.id, {
+      onSuccess: () => done('Receipt deleted successfully.'),
+      onError: failed,
+    });
+  };
 
   const isOwner = currentUser?.role === 'OWNER';
   const isPending = editingReceipt.status === 'PENDING';
@@ -747,11 +804,20 @@ export function EditReceiptModal() {
           </div>
         </div>
 
+        {actionError && (
+          <div
+            role="alert"
+            style={{ margin: '0 20px 12px', padding: '10px 12px', borderRadius: '10px', background: '#FFF1F2', border: '1px solid #F7C5C0', color: '#9F1D2A', fontSize: '13px' }}
+          >
+            {actionError}
+          </div>
+        )}
+
         {/* Modal Footer */}
         <div className={styles.modalFooter} style={{ justifyContent: 'space-between' }}>
           <button
             type="button"
-            onClick={() => handleDeleteReceipt(editingReceipt.id)}
+            onClick={handleDeleteReceipt}
             disabled={isDeletingReceipt || isSavingEdit}
             style={{
               background: '#FCE8E6',
@@ -794,10 +860,7 @@ export function EditReceiptModal() {
               <>
                 <button
                   type="button"
-                  onClick={async () => {
-                    await handleQueueDecision(editingReceipt.id, 'reject');
-                    handleCloseEditModal();
-                  }}
+                  onClick={handleReject}
                   disabled={isSavingEdit}
                   style={{
                     background: '#FEE2E2',
