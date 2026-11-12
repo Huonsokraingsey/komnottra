@@ -1,27 +1,34 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/lib/queryClient';
 import type { PlanUsage } from '@/types';
 
-/** Loads the workspace's plan usage. Call refresh() after a scan or an invite. */
+async function fetchPlanUsage(): Promise<PlanUsage> {
+  const res = await fetch('/api/workspace/usage', { cache: 'no-store' });
+  const data = await res.json();
+  if (!res.ok || !data.success || !data.usage) {
+    throw new Error(data.error || 'Failed to load usage.');
+  }
+  return data.usage;
+}
+
+/**
+ * The workspace's plan usage, shared by every page that shows it (one cached copy).
+ * Call refresh() after a scan or an invite. If it fails to load, usage is simply
+ * not shown; the backend still enforces the limits.
+ */
 export function usePlanUsage() {
-  const [usage, setUsage] = useState<PlanUsage | null>(null);
+  const queryClient = useQueryClient();
+  const { data } = useQuery({ queryKey: queryKeys.usage, queryFn: fetchPlanUsage });
 
-  const refresh = useCallback(async () => {
-    try {
-      const res = await fetch('/api/workspace/usage', { cache: 'no-store' });
-      const data = await res.json();
-      if (data.success && data.usage) setUsage(data.usage);
-    } catch {
-      // Usage is informational; the backend still enforces the limits.
-    }
-  }, []);
+  const refresh = useCallback(
+    () => queryClient.invalidateQueries({ queryKey: queryKeys.usage }),
+    [queryClient]
+  );
 
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
-
-  return { usage, refresh };
+  return { usage: data ?? null, refresh };
 }
 
 /** "1 December" from "2026-12-01". */
