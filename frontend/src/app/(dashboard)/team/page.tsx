@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useWorkspace } from '@/context/WorkspaceContext';
 import { usePlanUsage } from '@/lib/usePlanUsage';
+import { useMembers, useRefreshTeam, useRemoveMember } from '@/hooks/useMembers';
 import type { PendingInvite, PlanUsage } from '@/types';
 import styles from '@/app/page.module.css';
 
@@ -245,21 +246,18 @@ function PendingInviteRow({ invite, onChanged }: { invite: PendingInvite; onChan
 }
 
 export default function TeamPage() {
-  const {
-    currentUser,
-    members,
-    pendingInvites,
-    fetchMembers,
-    isRefreshingMembers,
-    handleRemoveMember,
-  } = useWorkspace();
-
+  const { currentUser } = useWorkspace();
   const isOwner = currentUser?.role === 'OWNER';
-  const { usage, refresh: refreshUsage } = usePlanUsage();
-  // Invites and cancellations change the seat count, so refresh both.
-  const refreshTeam = async () => {
-    await fetchMembers();
-    await refreshUsage();
+
+  const { members, pendingInvites, isLoading, isRefreshing: isRefreshingMembers, error: membersError } = useMembers();
+  const { usage } = usePlanUsage();
+  // Invites and cancellations change both the team and the seat count.
+  const refreshTeam = useRefreshTeam();
+  const removeMember = useRemoveMember();
+
+  const handleRemove = (memberId: string) => {
+    if (!confirm('Are you sure you want to remove this user from the workspace?')) return;
+    removeMember.mutate(memberId);
   };
 
   return (
@@ -280,7 +278,7 @@ export default function TeamPage() {
           <button
             type="button"
             className={styles.btnOutlineWarm}
-            onClick={refreshTeam}
+            onClick={() => refreshTeam()}
             disabled={isRefreshingMembers}
             title="Refresh the member list"
           >
@@ -290,7 +288,7 @@ export default function TeamPage() {
         </div>
       </div>
 
-      {isOwner && <InviteForm onDone={refreshTeam} usage={usage} />}
+      {isOwner && <InviteForm onDone={async () => { await refreshTeam(); }} usage={usage} />}
 
       {isOwner && pendingInvites.length > 0 && (
         <div className={styles.settingsCard} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -304,7 +302,7 @@ export default function TeamPage() {
           </div>
           <div className={styles.membersList}>
             {pendingInvites.map((invite) => (
-              <PendingInviteRow key={invite.id} invite={invite} onChanged={refreshTeam} />
+              <PendingInviteRow key={invite.id} invite={invite} onChanged={async () => { await refreshTeam(); }} />
             ))}
           </div>
         </div>
@@ -321,10 +319,20 @@ export default function TeamPage() {
           </div>
         </div>
 
+        {removeMember.error && (
+          <div className={styles.inviteNoticeError} role="alert" style={{ marginBottom: '12px' }}>
+            {removeMember.error.message}
+          </div>
+        )}
+
         <div className={styles.membersList}>
           {members.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '24px', color: '#8C8075', fontSize: '13px' }}>
-              No members loaded. Click Refresh to try again.
+              {isLoading
+                ? 'Loading team…'
+                : membersError
+                  ? `${membersError.message} Click Refresh to try again.`
+                  : 'No members loaded. Click Refresh to try again.'}
             </div>
           ) : (
             members.map((member) => {
@@ -365,10 +373,11 @@ export default function TeamPage() {
                       <button
                         type="button"
                         className={styles.btnDangerSm}
-                        onClick={async () => { await handleRemoveMember(member.id); await refreshUsage(); }}
+                        onClick={() => handleRemove(member.id)}
+                        disabled={removeMember.isPending}
                         title="Remove user from workspace"
                       >
-                        Remove
+                        {removeMember.isPending && removeMember.variables === member.id ? 'Removing…' : 'Remove'}
                       </button>
                     )}
                   </div>

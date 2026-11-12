@@ -154,3 +154,13 @@ export interface PlanUsage {
   usersLimit: number | null;
   resetsOn: string;
 }
+
+/** A person in the workspace, as listed on the Team page. */
+export interface WorkspaceMember {
+  id: string;
+  name: string | null;
+  email: string;
+  image: string | null;
+  role: 'OWNER' | 'MEMBER';
+  department: string | null;
+}
