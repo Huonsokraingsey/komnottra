@@ -87,3 +87,12 @@ export function useUpdateWorkspace() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
   });
 }
+
+/** Settings plus the two values most pages need: the rate and whether the books are in USD. */
+export function useWorkspaceInfo() {
+  const { data } = useWorkspaceSettings();
+  const workspaceSettings = data ?? DEFAULT_WORKSPACE_SETTINGS;
+  const exchangeRate =
+    workspaceSettings.exchangeRate && workspaceSettings.exchangeRate >= 1 ? workspaceSettings.exchangeRate : 4000;
+  return { workspaceSettings, exchangeRate, isBaseUsd: workspaceSettings.baseCurrency === 'USD' };
+}

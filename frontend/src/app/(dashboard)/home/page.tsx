@@ -11,7 +11,10 @@ import {
   ArrowUpRight,
   ArrowDownLeft,
 } from 'lucide-react';
-import { useWorkspace } from '@/context/WorkspaceContext';
+import { useUI } from '@/context/UIContext';
+import { useReceiptList } from '@/hooks/useReceipts';
+import { useCurrentUser } from '@/hooks/useSession';
+import { useWorkspaceInfo } from '@/hooks/useWorkspaceSettings';
 import { useUpdateWorkspace } from '@/hooks/useWorkspaceSettings';
 import styles from '@/styles/dashboard.module.css';
 
@@ -20,8 +23,10 @@ const usd = (n: number) =>
 const khr = (n: number) => `${Math.round(n).toLocaleString()} ៛`;
 
 export default function DashboardHomePage() {
-  const { currentUser, workspaceSettings, receipts, exchangeRate, isBaseUsd, handleOpenEditReceipt, setSettingsNotice } =
-    useWorkspace();
+  const { currentUser } = useCurrentUser();
+  const { workspaceSettings, exchangeRate, isBaseUsd } = useWorkspaceInfo();
+  const receipts = useReceiptList();
+  const { handleOpenEditReceipt, setSettingsNotice } = useUI();
   const isOwner = currentUser?.role === 'OWNER';
   const updateWorkspace = useUpdateWorkspace();
 

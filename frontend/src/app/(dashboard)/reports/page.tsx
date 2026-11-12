@@ -3,9 +3,15 @@
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, Download, FileSpreadsheet, Receipt, TrendingDown, TrendingUp, BookOpen } from 'lucide-react';
-import { useWorkspace } from '@/context/WorkspaceContext';
+import { useUI } from '@/context/UIContext';
+import { useReceiptList } from '@/hooks/useReceipts';
+import { useCurrentUser } from '@/hooks/useSession';
+import { useWorkspaceInfo } from '@/hooks/useWorkspaceSettings';
+import { TRANSLATIONS } from '@/types';
 import { toIsoDate } from '@/lib/dateUtils';
 import styles from '@/app/page.module.css';
+
+const t = TRANSLATIONS.en;
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -39,15 +45,10 @@ const isApproved = (status: string) => status === 'APPROVED' || status === 'REIM
 type ReportKind = 'sales_record' | 'purchase_record' | 'ledger';
 
 export default function ReportsPage() {
-  const {
-    currentUser,
-    workspaceSettings,
-    receipts,
-    isBaseUsd,
-    exchangeRate,
-    handleOpenEditReceipt,
-    t,
-  } = useWorkspace();
+  const { currentUser } = useCurrentUser();
+  const { workspaceSettings, isBaseUsd, exchangeRate } = useWorkspaceInfo();
+  const receipts = useReceiptList();
+  const { handleOpenEditReceipt } = useUI();
 
   const isOwner = currentUser?.role === 'OWNER';
 

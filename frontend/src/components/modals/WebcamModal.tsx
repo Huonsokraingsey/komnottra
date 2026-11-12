@@ -2,20 +2,11 @@
 
 import React from 'react';
 import { Camera, X, CheckCircle2, Check } from 'lucide-react';
-import { useWorkspace } from '@/context/WorkspaceContext';
+import { useCamera } from '@/context/CameraContext';
 import styles from '@/app/page.module.css';
 
 export function WebcamModal() {
-  const {
-    isWebcamModalOpen,
-    handleCloseWebcamModal,
-    webcamVideoRef,
-    lastSnappedNotice,
-    webcamError,
-    handleSnapWebcamFrame,
-    handleFinishWebcam,
-    webcamShotCount,
-  } = useWorkspace();
+  const { isWebcamModalOpen, handleCloseWebcamModal, webcamVideoRef, lastSnappedNotice, webcamError, handleSnapWebcamFrame, handleFinishWebcam, webcamShotCount } = useCamera();
 
   if (!isWebcamModalOpen) return null;
 

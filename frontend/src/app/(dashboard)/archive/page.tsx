@@ -5,11 +5,16 @@ import {
   ShieldCheck,
   Archive as ArchiveIcon,
 } from 'lucide-react';
-import { useWorkspace } from '@/context/WorkspaceContext';
+import { useUI } from '@/context/UIContext';
+import { useReceiptList } from '@/hooks/useReceipts';
+import { TRANSLATIONS } from '@/types';
 import styles from '@/app/page.module.css';
 
+const t = TRANSLATIONS.en;
+
 export default function ArchivePage() {
-  const { receipts, handleOpenEditReceipt, t } = useWorkspace();
+  const receipts = useReceiptList();
+  const { handleOpenEditReceipt } = useUI();
 
   return (
     <div>

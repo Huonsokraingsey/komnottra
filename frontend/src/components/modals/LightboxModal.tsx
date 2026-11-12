@@ -2,16 +2,11 @@
 
 import React from 'react';
 import { X, ZoomIn, ZoomOut } from 'lucide-react';
-import { useWorkspace } from '@/context/WorkspaceContext';
+import { useUI } from '@/context/UIContext';
 import styles from '@/app/page.module.css';
 
 export function LightboxModal() {
-  const {
-    fullscreenPhotoUrl,
-    setFullscreenPhotoUrl,
-    isLightboxZoomed,
-    setIsLightboxZoomed,
-  } = useWorkspace();
+  const { fullscreenPhotoUrl, setFullscreenPhotoUrl, isLightboxZoomed, setIsLightboxZoomed } = useUI();
 
   if (!fullscreenPhotoUrl) return null;
 

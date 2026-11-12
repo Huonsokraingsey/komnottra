@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, ChevronLeft, Plus, X, Mail, Check, AlertCircle } from 'lucide-react';
 import { ReceiptIcon } from '@/components/ReceiptIcon';
-import { useWorkspace } from '@/context/WorkspaceContext';
+import { useAuthActions, useCurrentUser } from '@/hooks/useSession';
 import type { MyInvite } from '@/types';
 import styles from '@/app/page.module.css';
 
@@ -107,7 +107,8 @@ function parseRate(value: string): number | null {
 }
 
 export function OnboardingWizard() {
-  const { currentUser, fetchSession, handleLogout } = useWorkspace();
+  const { currentUser } = useCurrentUser();
+  const { refreshSession: fetchSession, logout: handleLogout } = useAuthActions();
 
   const [step, setStep] = useState<number>(0);
   const [name, setName] = useState<string>('');
