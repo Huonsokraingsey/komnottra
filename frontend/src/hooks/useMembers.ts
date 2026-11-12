@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/queryClient';
+import { useWorkspaceId } from '@/hooks/useSession';
 import type { PendingInvite, WorkspaceMember } from '@/types';
 
 interface MembersData {
@@ -18,7 +19,12 @@ async function fetchMembers(): Promise<MembersData> {
 
 /** Workspace members, plus pending invites (owners only). Refreshes on tab focus. */
 export function useMembers() {
-  const query = useQuery({ queryKey: queryKeys.members, queryFn: fetchMembers });
+  const workspaceId = useWorkspaceId();
+  const query = useQuery({
+    queryKey: [...queryKeys.members, workspaceId],
+    queryFn: fetchMembers,
+    enabled: !!workspaceId,
+  });
   return {
     members: query.data?.members ?? [],
     pendingInvites: query.data?.invites ?? [],

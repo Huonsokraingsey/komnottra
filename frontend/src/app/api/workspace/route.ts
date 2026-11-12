@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { fetchBackend } from '@/lib/bff-client';
+import { relay } from '@/lib/bffRelay';
 
 export async function GET() {
   try {
@@ -8,7 +9,7 @@ export async function GET() {
     });
 
     const data = await backendRes.json();
-    return NextResponse.json(data, { status: backendRes.status });
+    return relay(data, backendRes.status, 'Failed to load workspace settings.');
   } catch (error: any) {
     console.error('BFF GET /workspace error:', error);
     return NextResponse.json(
@@ -28,7 +29,7 @@ export async function PATCH(req: NextRequest) {
     });
 
     const data = await backendRes.json();
-    return NextResponse.json(data, { status: backendRes.status });
+    return relay(data, backendRes.status, 'Failed to update workspace settings.');
   } catch (error: any) {
     console.error('BFF PATCH /workspace error:', error);
     return NextResponse.json(
