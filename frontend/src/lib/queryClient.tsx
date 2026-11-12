@@ -26,7 +26,12 @@ export function QueryProvider({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
-/** Cache keys, in one place so pages and actions refer to the same data. */
+/**
+ * Cache keys, in one place so pages and actions refer to the same data.
+ * Workspace data is stored under [key, workspaceId], so another company's data
+ * can never show after leaving or joining a workspace. Refreshing by the short
+ * key (e.g. ['receipts']) refreshes it for whichever workspace is loaded.
+ */
 export const queryKeys = {
   usage: ['usage'] as const,
   members: ['members'] as const,

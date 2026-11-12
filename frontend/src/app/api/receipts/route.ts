@@ -1,14 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { fetchBackend } from '@/lib/bff-client';
-
-/** Passes the backend reply on; on errors, turns FastAPI's `detail` into `error` for the pages. */
-function relay(data: any, status: number, fallback: string) {
-  if (status >= 400) {
-    const detail = typeof data?.detail === 'string' ? data.detail : '';
-    return NextResponse.json({ success: false, error: detail || data?.error || fallback }, { status });
-  }
-  return NextResponse.json(data, { status });
-}
+import { relay } from '@/lib/bffRelay';
 
 export async function GET(req: NextRequest) {
   try {

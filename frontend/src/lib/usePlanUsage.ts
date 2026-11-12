@@ -3,6 +3,7 @@
 import { useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/queryClient';
+import { useWorkspaceId } from '@/hooks/useSession';
 import type { PlanUsage } from '@/types';
 
 async function fetchPlanUsage(): Promise<PlanUsage> {
@@ -21,7 +22,12 @@ async function fetchPlanUsage(): Promise<PlanUsage> {
  */
 export function usePlanUsage() {
   const queryClient = useQueryClient();
-  const { data } = useQuery({ queryKey: queryKeys.usage, queryFn: fetchPlanUsage });
+  const workspaceId = useWorkspaceId();
+  const { data } = useQuery({
+    queryKey: [...queryKeys.usage, workspaceId],
+    queryFn: fetchPlanUsage,
+    enabled: !!workspaceId,
+  });
 
   const refresh = useCallback(
     () => queryClient.invalidateQueries({ queryKey: queryKeys.usage }),

@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   Camera,
@@ -12,6 +12,7 @@ import {
   ArrowDownLeft,
 } from 'lucide-react';
 import { useWorkspace } from '@/context/WorkspaceContext';
+import { useUpdateWorkspace } from '@/hooks/useWorkspaceSettings';
 import styles from '@/styles/dashboard.module.css';
 
 const usd = (n: number) =>
@@ -19,8 +20,14 @@ const usd = (n: number) =>
 const khr = (n: number) => `${Math.round(n).toLocaleString()} ៛`;
 
 export default function DashboardHomePage() {
-  const { workspaceSettings, setWorkspaceSettings, receipts, exchangeRate, isBaseUsd, handleOpenEditReceipt } =
+  const { currentUser, workspaceSettings, receipts, exchangeRate, isBaseUsd, handleOpenEditReceipt, setSettingsNotice } =
     useWorkspace();
+  const isOwner = currentUser?.role === 'OWNER';
+  const updateWorkspace = useUpdateWorkspace();
+
+  // The rate box keeps what's typed and saves when you leave it or press Enter.
+  const [rateDraft, setRateDraft] = useState<string>(String(exchangeRate));
+  useEffect(() => setRateDraft(String(exchangeRate)), [exchangeRate]);
 
   // Totals use approved/reimbursed receipts only, converted at the active rate
   const approved = receipts.filter((r) => r.status === 'APPROVED' || r.status === 'REIMBURSED');
@@ -45,22 +52,22 @@ export default function DashboardHomePage() {
   const subExpense = isBaseUsd ? `≈ ${khr(totalExpenseKhr)}` : `≈ $${totalExpenseUsd.toFixed(2)}`;
 
   // Workspace-level settings (unchanged behaviour from the previous Home page)
-  const setBaseCurrency = async (currency: 'KHR' | 'USD') => {
-    setWorkspaceSettings((prev) => ({ ...prev, baseCurrency: currency }));
-    await fetch('/api/workspace', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ baseCurrency: currency }),
-    });
+  // Owners only (the backend enforces it); a refused change goes back automatically.
+  const onSaveError = (err: Error) => setSettingsNotice(err.message);
+
+  const setBaseCurrency = (currency: 'KHR' | 'USD') => {
+    if (!isOwner || currency === workspaceSettings.baseCurrency) return;
+    updateWorkspace.mutate({ baseCurrency: currency }, { onError: onSaveError });
   };
 
-  const setExchangeRate = async (rate: number) => {
-    setWorkspaceSettings((prev) => ({ ...prev, exchangeRate: rate }));
-    await fetch('/api/workspace', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ exchangeRate: rate, rateMode: 'MANUAL' }),
-    });
+  const saveExchangeRate = () => {
+    const rate = parseFloat(rateDraft);
+    if (!Number.isFinite(rate) || rate < 1) {
+      setRateDraft(String(exchangeRate)); // not a valid rate: put the saved one back
+      return;
+    }
+    if (rate === exchangeRate) return;
+    updateWorkspace.mutate({ exchangeRate: rate, rateMode: 'MANUAL' }, { onError: onSaveError });
   };
 
   const baseCurrency = workspaceSettings.baseCurrency === 'USD' ? 'USD' : 'KHR';
@@ -77,6 +84,8 @@ export default function DashboardHomePage() {
             <button
               type="button"
               onClick={() => setBaseCurrency('KHR')}
+              disabled={!isOwner}
+              title={isOwner ? undefined : 'Only workspace owners can change this'}
               className={`${styles.currencyToggleBtn} ${baseCurrency === 'KHR' ? styles.currencyToggleBtnActive : ''}`}
             >
               ៛ Khmer Riel
@@ -84,6 +93,8 @@ export default function DashboardHomePage() {
             <button
               type="button"
               onClick={() => setBaseCurrency('USD')}
+              disabled={!isOwner}
+              title={isOwner ? undefined : 'Only workspace owners can change this'}
               className={`${styles.currencyToggleBtn} ${baseCurrency === 'USD' ? styles.currencyToggleBtnActive : ''}`}
             >
               $ US Dollar
@@ -96,8 +107,15 @@ export default function DashboardHomePage() {
             <input
               type="number"
               aria-label="Exchange rate in riel per US dollar"
-              value={exchangeRate}
-              onChange={(e) => setExchangeRate(Number(e.target.value) || 4100)}
+              inputMode="decimal"
+              value={rateDraft}
+              onChange={(e) => setRateDraft(e.target.value)}
+              onBlur={saveExchangeRate}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+              }}
+              disabled={!isOwner}
+              title={isOwner ? undefined : 'Only workspace owners can change this'}
               style={{
                 width: '56px',
                 border: 'none',

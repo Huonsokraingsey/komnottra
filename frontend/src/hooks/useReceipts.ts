@@ -2,6 +2,7 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/queryClient';
+import { useWorkspaceId } from '@/hooks/useSession';
 import type { ReceiptData } from '@/types';
 
 async function fetchReceipts(): Promise<ReceiptData[]> {
@@ -16,11 +17,12 @@ async function fetchReceipts(): Promise<ReceiptData[]> {
  * Refreshes on tab focus and every minute while the app is open, so receipts
  * submitted from other devices show up without reloading the page.
  */
-export function useReceipts(enabled = true) {
+export function useReceipts() {
+  const workspaceId = useWorkspaceId();
   return useQuery({
-    queryKey: queryKeys.receipts,
+    queryKey: [...queryKeys.receipts, workspaceId],
     queryFn: fetchReceipts,
-    enabled,
+    enabled: !!workspaceId,
     refetchInterval: 60_000,
   });
 }

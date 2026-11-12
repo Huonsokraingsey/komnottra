@@ -12,11 +12,14 @@ import {
 } from '@/types';
 import { toIsoDate } from '@/lib/dateUtils';
 import { useReceipts, useRefreshReceipts } from '@/hooks/useReceipts';
+import { useSession } from '@/hooks/useSession';
+import { DEFAULT_WORKSPACE_SETTINGS, useWorkspaceSettings } from '@/hooks/useWorkspaceSettings';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/lib/queryClient';
 
 interface WorkspaceContextType {
   // Auth
   currentUser: CurrentUser | null;
-  setCurrentUser: React.Dispatch<React.SetStateAction<CurrentUser | null>>;
   isAuthLoading: boolean;
   fetchSession: () => Promise<void>;
   handleLogout: () => Promise<void>;
@@ -24,9 +27,6 @@ interface WorkspaceContextType {
 
   // Workspace
   workspaceSettings: WorkspaceSettings;
-  setWorkspaceSettings: React.Dispatch<React.SetStateAction<WorkspaceSettings>>;
-  isSavingSettings: boolean;
-  fetchWorkspace: () => Promise<void>;
   settingsNotice: string;
   setSettingsNotice: (notice: string) => void;
 
@@ -106,22 +106,15 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const t = TRANSLATIONS.en;
 
-  // User Authentication & Session State
-  const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
-  const [isAuthLoading, setIsAuthLoading] = useState<boolean>(true);
+  const queryClient = useQueryClient();
 
-  // Workspace Settings
-  const [workspaceSettings, setWorkspaceSettings] = useState<WorkspaceSettings>({
-    name: 'Workspace',
-    baseCurrency: 'KHR',
-    exchangeRate: 4000,
-    rateMode: 'NBC_AUTO',
-    flagMissingTin: true,
-    columns: [],
-    expenseCodes: ['Meals', 'Transport', 'Office supplies', 'Utilities', 'Other'],
-    departments: ['Administration', 'Sales', 'Engineering', 'Operations'],
-  });
-  const [isSavingSettings, setIsSavingSettings] = useState<boolean>(false);
+  // Signed-in user and workspace settings come from the shared query cache. The session
+  // is re-checked on tab focus, so a removal or role change shows up without a reload.
+  const sessionQuery = useSession();
+  const currentUser = sessionQuery.data ?? null;
+  const isAuthLoading = sessionQuery.isPending;
+  const settingsQuery = useWorkspaceSettings();
+  const workspaceSettings = settingsQuery.data ?? DEFAULT_WORKSPACE_SETTINGS;
   const [settingsNotice, setSettingsNoticeState] = useState<string>('');
 
   const setSettingsNotice = (notice: string) => {
@@ -132,7 +125,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   };
 
   // Receipts come from the shared query cache (refreshes on tab focus and every minute).
-  const receiptsQuery = useReceipts(!!currentUser?.workspaceId);
+  const receiptsQuery = useReceipts();
   const receipts = useMemo(() => receiptsQuery.data ?? [], [receiptsQuery.data]);
   const refreshReceipts = useRefreshReceipts();
 
@@ -216,54 +209,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     return 'U';
   };
 
+  /**
+   * Re-checks who is signed in (after creating or joining a workspace). The other
+   * data follows automatically, since it's stored per workspace.
+   */
   const fetchSession = async () => {
-    try {
-      const res = await fetch('/api/auth/me');
-      const data = await res.json();
-      if (data.authenticated && data.user) {
-        setCurrentUser(data.user);
-        if (data.user.workspaceId) {
-          await fetchWorkspace();
-        }
-      } else {
-        setCurrentUser(null);
-      }
-    } catch (err) {
-      console.error('Session check error:', err);
-    } finally {
-      setIsAuthLoading(false);
-    }
-  };
-
-  const fetchWorkspace = async () => {
-    try {
-      const res = await fetch('/api/workspace');
-      const data = await res.json();
-      if (data.success && data.workspace) {
-        const loadedRate = data.workspace.exchangeRate || 4000;
-        const rawCodes = Array.isArray(data.workspace.expenseCodes) ? data.workspace.expenseCodes : [];
-        const rawDepts = Array.isArray(data.workspace.departments) ? data.workspace.departments : [];
-        const loadedCodes = rawCodes.length > 0 ? rawCodes : ['Meals', 'Transport', 'Office supplies', 'Utilities', 'Other'];
-        const loadedDepts = rawDepts.length > 0 ? rawDepts : ['Administration', 'Sales', 'Engineering', 'Operations'];
-
-        setWorkspaceSettings({
-          id: data.workspace.id,
-          name: data.workspace.name,
-          baseCurrency: data.workspace.baseCurrency || 'KHR',
-          exchangeRate: loadedRate,
-          rateMode: data.workspace.rateMode || 'NBC_AUTO',
-          flagMissingTin: data.workspace.flagMissingTin ?? true,
-          companyTin: data.workspace.companyTin || '',
-          companyAddress: data.workspace.companyAddress || '',
-          nameKm: data.workspace.nameKm || '',
-          columns: data.workspace.columns || [],
-          expenseCodes: loadedCodes,
-          departments: loadedDepts,
-        });
-      }
-    } catch (err) {
-      console.error('Failed to load workspace settings:', err);
-    }
+    await queryClient.invalidateQueries({ queryKey: queryKeys.session });
   };
 
   /** Re-fetches the receipt list (after creating, editing, approving or deleting). */
@@ -274,7 +225,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const handleLogout = async () => {
     await fetch('/api/auth/logout', { method: 'POST' });
-    setCurrentUser(null);
+    queryClient.clear(); // forget everything cached for this account
     router.push('/login');
   };
 
@@ -665,10 +616,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  // Initial load
-  useEffect(() => {
-    fetchSession();
-  }, []);
 
   // Computed Financials
   const isBaseUsd = workspaceSettings.baseCurrency === 'USD';
@@ -693,16 +640,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     <WorkspaceContext.Provider
       value={{
         currentUser,
-        setCurrentUser,
         isAuthLoading,
         fetchSession,
         handleLogout,
         getUserInitials,
 
         workspaceSettings,
-        setWorkspaceSettings,
-        isSavingSettings,
-        fetchWorkspace,
         settingsNotice,
         setSettingsNotice,
 

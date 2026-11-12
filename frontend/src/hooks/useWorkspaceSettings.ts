@@ -1,0 +1,89 @@
+'use client';
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/lib/queryClient';
+import { useWorkspaceId } from '@/hooks/useSession';
+import type { WorkspaceSettings } from '@/types';
+
+const DEFAULT_CATEGORIES = ['Meals', 'Transport', 'Office supplies', 'Utilities', 'Other'];
+const DEFAULT_DEPARTMENTS = ['Administration', 'Sales', 'Engineering', 'Operations'];
+
+/** Shown until the real settings load. */
+export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
+  name: 'Workspace',
+  baseCurrency: 'KHR',
+  exchangeRate: 4000,
+  rateMode: 'NBC_AUTO',
+  flagMissingTin: true,
+  columns: [],
+  expenseCodes: DEFAULT_CATEGORIES,
+  departments: DEFAULT_DEPARTMENTS,
+};
+
+async function fetchWorkspaceSettings(): Promise<WorkspaceSettings> {
+  const res = await fetch('/api/workspace', { cache: 'no-store' });
+  const data = await res.json();
+  if (!res.ok || !data.success || !data.workspace) {
+    throw new Error(data.error || 'Failed to load workspace settings.');
+  }
+  const w = data.workspace;
+  const codes = Array.isArray(w.expenseCodes) && w.expenseCodes.length > 0 ? w.expenseCodes : DEFAULT_CATEGORIES;
+  const depts = Array.isArray(w.departments) && w.departments.length > 0 ? w.departments : DEFAULT_DEPARTMENTS;
+  return {
+    id: w.id,
+    name: w.name,
+    baseCurrency: w.baseCurrency || 'KHR',
+    exchangeRate: w.exchangeRate || 4000,
+    rateMode: w.rateMode || 'NBC_AUTO',
+    flagMissingTin: w.flagMissingTin ?? true,
+    companyTin: w.companyTin || '',
+    companyAddress: w.companyAddress || '',
+    nameKm: w.nameKm || '',
+    columns: w.columns || [],
+    expenseCodes: codes,
+    departments: depts,
+  };
+}
+
+/** Workspace settings (currency, rate, categories, departments, company details). */
+export function useWorkspaceSettings() {
+  const workspaceId = useWorkspaceId();
+  return useQuery({
+    queryKey: [...queryKeys.workspace, workspaceId],
+    queryFn: fetchWorkspaceSettings,
+    enabled: !!workspaceId,
+  });
+}
+
+/**
+ * Saves some or all settings (owners only; enforced by the backend). The screen updates
+ * straight away and goes back to the saved values if the server refuses.
+ */
+export function useUpdateWorkspace() {
+  const queryClient = useQueryClient();
+  const workspaceId = useWorkspaceId();
+  const key = [...queryKeys.workspace, workspaceId];
+
+  return useMutation({
+    mutationFn: async (changes: Partial<WorkspaceSettings>) => {
+      const res = await fetch('/api/workspace', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(changes),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Failed to save settings.');
+      return data;
+    },
+    onMutate: async (changes) => {
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData<WorkspaceSettings>(key);
+      if (previous) queryClient.setQueryData<WorkspaceSettings>(key, { ...previous, ...changes });
+      return { previous };
+    },
+    onError: (_err, _changes, context) => {
+      if (context?.previous) queryClient.setQueryData(key, context.previous);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+  });
+}
