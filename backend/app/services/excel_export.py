@@ -1,11 +1,9 @@
-import os
 import io
 import json
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 from typing import List, Dict, Any, Optional
-from app.config import settings
 from app.models.entities import Receipt
 from app.core.sanitize import sanitize_excel_cell
 from datetime import date, datetime
@@ -109,83 +107,6 @@ def extract_items_from_receipt(r: Any) -> List[Dict[str, Any]]:
                     "unitPrice": unit_price,
                     "total": total,
                 })
-
-    # If no items found or items lack positive amounts, attempt sidecar JSON lookup on disk
-    has_positive_amounts = any((it.get("total") is not None and float(it.get("total") or 0.0) > 0) for it in valid_items)
-    if not valid_items or not has_positive_amounts:
-        cached_data = None
-        img_url = ""
-        if isinstance(r, dict):
-            img_url = r.get("imageUrl") or r.get("image_url") or ""
-        else:
-            img_url = getattr(r, "imageUrl", "") or getattr(r, "image_url", "") or ""
-
-        if img_url:
-            base_name = os.path.basename(str(img_url).split("?")[0])
-            name_no_ext = os.path.splitext(base_name)[0]
-            json_path = os.path.join(settings.UPLOAD_DIR, name_no_ext + ".json")
-            if os.path.exists(json_path):
-                try:
-                    with open(json_path, "r", encoding="utf-8") as jf:
-                        cached_data = json.load(jf)
-                except Exception:
-                    pass
-
-        if not cached_data:
-            r_no = ""
-            if isinstance(r, dict):
-                r_no = str(r.get("receiptNo") or r.get("receipt_no") or r.get("no") or "").strip()
-            else:
-                r_no = str(getattr(r, "receiptNo", "") or getattr(r, "receipt_no", "") or getattr(r, "no", "") or "").strip()
-
-            if r_no and r_no not in ("—", "-", "") and os.path.exists(settings.UPLOAD_DIR):
-                for fname in os.listdir(settings.UPLOAD_DIR):
-                    if fname.endswith(".json"):
-                        try:
-                            fpath = os.path.join(settings.UPLOAD_DIR, fname)
-                            with open(fpath, "r", encoding="utf-8") as jf:
-                                cand = json.load(jf)
-                            cand_no = str(cand.get("receiptNo") or "").strip()
-                            if cand_no and cand_no.lower() == r_no.lower():
-                                cached_data = cand
-                                break
-                        except Exception:
-                            pass
-
-        if cached_data and cached_data.get("items"):
-            sidecar_items = []
-            for it in cached_data.get("items", []):
-                if isinstance(it, dict):
-                    name = str(it.get("name") or it.get("description") or "").strip()
-                    if not name:
-                        continue
-                    try:
-                        qty = float(it.get("qty", 1) or 1)
-                        qty_clean = int(qty) if qty.is_integer() else qty
-                    except Exception:
-                        qty_clean = 1
-                    try:
-                        total = float(it.get("total", 0.0) or 0.0) if it.get("total") is not None else None
-                    except Exception:
-                        total = None
-                    try:
-                        unit_price = float(it.get("unitPrice") or it.get("unit_price") or 0.0) if (it.get("unitPrice") is not None or it.get("unit_price") is not None) else None
-                    except Exception:
-                        unit_price = None
-
-                    if (total is None or total <= 0) and unit_price is not None and unit_price > 0:
-                        total = round(unit_price * qty_clean, 2)
-                    elif total is not None and total > 0 and (unit_price is None or unit_price <= 0) and qty_clean > 0:
-                        unit_price = round(total / qty_clean, 2)
-
-                    sidecar_items.append({
-                        "name": name,
-                        "qty": qty_clean,
-                        "unitPrice": unit_price,
-                        "total": total,
-                    })
-            if sidecar_items:
-                valid_items = sidecar_items
 
     return valid_items
 

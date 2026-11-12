@@ -3,16 +3,15 @@ from sqlalchemy.orm import Session
 from typing import Optional, List
 import json
 import base64
-import os
 from datetime import datetime
 from app.database import get_db
 from app.models.entities import Workspace, User
 from app.schemas.scan import ScanResponse, ExtractedReceiptData
 from app.core.dependencies import get_current_user
-from app.core.sanitize import validate_and_sanitize_image, sanitize_filename
+from app.core.sanitize import validate_and_sanitize_image
+from app.core.uploads import save_receipt_image
 from app.services.gemini_ocr import extract_receipt_with_gemini
 from app.services.usage import reserve_scan, refund_scan
-from app.config import settings
 
 router = APIRouter(prefix="/api/scan", tags=["Receipt OCR & Scanning"])
 
@@ -94,12 +93,8 @@ async def scan_receipt(
     usage_month = reserve_scan(db, workspace)
 
     try:
-        # 3. Save the image under a random name
-        safe_filename = sanitize_filename(original_name)
-        os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
-        with open(os.path.join(settings.UPLOAD_DIR, safe_filename), "wb") as f:
-            f.write(image_bytes)
-        saved_image_url = f"/uploads/{safe_filename}"
+        # 3. Save the image in this workspace's own folder under a random name
+        saved_image_url = save_receipt_image(workspace.id, image_bytes, original_name)
 
         # Use the workspace's own categories and departments unless the client sent them
         if not parsed_categories and workspace.expense_codes:
@@ -128,14 +123,9 @@ async def scan_receipt(
             detail="We couldn't read this receipt right now. Please try again.",
         )
 
+    # The scan result is returned to the page only; items are saved with the receipt on submit.
     if ocr_result:
         ocr_result["imageUrl"] = saved_image_url
-        json_file_path = os.path.join(settings.UPLOAD_DIR, os.path.splitext(safe_filename)[0] + ".json")
-        try:
-            with open(json_file_path, "w", encoding="utf-8") as jf:
-                json.dump(ocr_result, jf, ensure_ascii=False)
-        except Exception:
-            pass
         return ScanResponse(success=True, extracted=ExtractedReceiptData(**ocr_result))
 
     # Gemini couldn't read it: give the scan back and let the user fill it in by hand.

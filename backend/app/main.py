@@ -1,11 +1,13 @@
-from fastapi import FastAPI, Request, Response
+from fastapi import Depends, FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, FileResponse
-from fastapi.staticfiles import StaticFiles
 import os
 import logging
 
 from app.config import settings
+from app.core.dependencies import get_current_user
+from app.core.uploads import find_receipt_image
+from app.models.entities import User
 from app.routers import auth, scan, receipts, workspace, export
 
 # Configure structured logging
@@ -61,18 +63,23 @@ os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
 
 
 @app.get("/uploads/{filename}")
-async def serve_upload(filename: str):
-    # Path traversal protection
-    safe_name = os.path.basename(filename)
-    file_path = os.path.join(settings.UPLOAD_DIR, safe_name)
-    if not os.path.isfile(file_path):
-        # Check root public uploads as fallback
-        public_fallback = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "public", "uploads", safe_name)
-        if os.path.isfile(public_fallback):
-            return FileResponse(public_fallback, headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "public, max-age=86400"})
+def serve_upload(filename: str, current_user: User = Depends(get_current_user)):
+    """
+    Receipt photos, only for people signed in to the workspace that owns them.
+    The file is looked up in the signed-in user's own workspace folder, so a link
+    to another company's photo simply isn't found.
+    """
+    path = find_receipt_image(current_user.workspace_id, filename)
+    if not path:
         return JSONResponse(status_code=404, content={"error": "File not found"})
-
-    return FileResponse(file_path, headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "public, max-age=86400"})
+    return FileResponse(
+        path,
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            # Only the user's own browser may keep a copy; shared caches (Cloudflare) must not.
+            "Cache-Control": "private, max-age=3600",
+        },
+    )
 
 
 # 5. Register Routers
