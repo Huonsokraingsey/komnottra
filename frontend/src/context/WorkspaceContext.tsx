@@ -36,17 +36,6 @@ interface WorkspaceContextType {
 
   // Approval Queue
   approvalQueue: ApprovalItem[];
-  selectedAuditItem: any | null;
-  setSelectedAuditItem: (item: any | null) => void;
-  selectedApprovalIds: string[];
-  setSelectedApprovalIds: React.Dispatch<React.SetStateAction<string[]>>;
-  handleToggleSelectApproval: (id: string) => void;
-  handleToggleSelectAllApprovals: () => void;
-  handleQueueDecision: (id: string, action: 'approve' | 'reject') => Promise<void>;
-  handleApproveAllQueue: () => Promise<void>;
-  handleApproveSelectedQueue: () => Promise<void>;
-  handleRejectSelectedQueue: () => Promise<void>;
-  isBatchApproving: boolean;
 
   // Webcam (desktop camera). Snapped photos are handed to the Scan page to scan.
   isWebcamModalOpen: boolean;
@@ -72,15 +61,10 @@ interface WorkspaceContextType {
   setEditingReceipt: (receipt: ReceiptData | null) => void;
   editFormData: EditFormData;
   setEditFormData: React.Dispatch<React.SetStateAction<EditFormData>>;
-  isSavingEdit: boolean;
-  isDeletingReceipt: boolean;
   modalMobileTab: 'both' | 'photo' | 'form';
   setModalMobileTab: (tab: 'both' | 'photo' | 'form') => void;
   handleOpenEditReceipt: (receipt: ReceiptData) => void;
   handleCloseEditModal: () => void;
-  handleSaveEditReceipt: (e?: React.FormEvent) => Promise<void>;
-  handleSaveAndApproveReceipt: () => Promise<void>;
-  handleDeleteReceipt: (id: string) => Promise<void>;
 
   // Lightbox
   fullscreenPhotoUrl: string | null;
@@ -149,9 +133,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         })),
     [receipts]
   );
-  const [selectedAuditItem, setSelectedAuditItem] = useState<any | null>(null);
-  const [selectedApprovalIds, setSelectedApprovalIds] = useState<string[]>([]);
-  const [isBatchApproving, setIsBatchApproving] = useState<boolean>(false);
 
   // Photos snapped in the webcam pop-up, then handed to the Scan page on "Scan"
   const [webcamShots, setWebcamShots] = useState<File[]>([]);
@@ -181,8 +162,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     department: 'General',
     description: '',
   });
-  const [isSavingEdit, setIsSavingEdit] = useState<boolean>(false);
-  const [isDeletingReceipt, setIsDeletingReceipt] = useState<boolean>(false);
   const [modalMobileTab, setModalMobileTab] = useState<'both' | 'photo' | 'form'>('both');
   const [fullscreenPhotoUrl, setFullscreenPhotoUrl] = useState<string | null>(null);
   const [isLightboxZoomed, setIsLightboxZoomed] = useState<boolean>(false);
@@ -348,274 +327,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setEditingReceipt(null);
   };
 
-  const handleSaveAndApproveReceipt = async () => {
-    if (!editingReceipt) return;
-    if (currentUser?.role !== 'OWNER') {
-      alert('Only Workspace Owners have authority to approve expense claims into reports.');
-      return;
-    }
-    setIsSavingEdit(true);
-    try {
-      const parsedTotal = parseFloat(String(editFormData.total)) || 0;
-      const parsedVat = parseFloat(String(editFormData.vat)) || 0;
-
-      const res = await fetch('/api/receipts', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: editingReceipt.id,
-          payee: editFormData.payee.trim() || 'Unknown Vendor',
-          receiptNo: editFormData.receiptNo.trim() || '—',
-          date: toIsoDate(editFormData.date) || editFormData.date || new Date().toISOString().split('T')[0],
-          total: parsedTotal,
-          currency: editFormData.currency,
-          vat: parsedVat,
-          vendorTin: editFormData.vendorTin.trim() || '—',
-          expenseCode: editFormData.expenseCode,
-          department: editFormData.department,
-          description: editFormData.description,
-          items: editFormData.items,
-          qty: editFormData.qty,
-          type: editFormData.type === 'INCOME' ? 'INCOME' : 'EXPENSE',
-          status: 'APPROVED',
-        }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        await fetchLiveReceipts();
-        setEditingReceipt(null);
-        setSelectedAuditItem(null);
-        setSelectedApprovalIds((prev) => prev.filter((i) => i !== editingReceipt.id));
-        setSettingsNotice('Receipt approved and committed to the official tax ledger!');
-      } else {
-        alert(data.error || 'Failed to approve receipt');
-      }
-    } catch (err: any) {
-      console.error('Error approving receipt:', err);
-      alert('Failed to approve receipt: ' + err.message);
-    } finally {
-      setIsSavingEdit(false);
-    }
-  };
-
-  const handleSaveEditReceipt = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (!editingReceipt) return;
-
-    setIsSavingEdit(true);
-    try {
-      const res = await fetch('/api/receipts', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: editingReceipt.id,
-          payee: editFormData.payee,
-          receiptNo: editFormData.receiptNo,
-          date: toIsoDate(editFormData.date) || editFormData.date,
-          total: parseFloat(String(editFormData.total)) || 0,
-          currency: editFormData.currency,
-          vat: parseFloat(String(editFormData.vat)) || 0,
-          vendorTin: editFormData.vendorTin,
-          expenseCode: editFormData.expenseCode,
-          department: editFormData.department,
-          description: editFormData.description,
-          items: editFormData.items,
-          qty: editFormData.qty,
-        }),
-      });
-      const data = await res.json();
-      if (data.success && data.receipt) {
-        await fetchLiveReceipts();
-        setEditingReceipt(null);
-        setSettingsNotice('Receipt details successfully updated!');
-      } else {
-        alert(data.error || 'Failed to update receipt');
-      }
-    } catch (err) {
-      console.error('Error updating receipt:', err);
-      alert('Failed to save receipt updates');
-    } finally {
-      setIsSavingEdit(false);
-    }
-  };
-
-  const handleDeleteReceipt = async (id: string) => {
-    if (!window.confirm('Are you sure you want to delete this receipt? This action cannot be undone.')) {
-      return;
-    }
-
-    setIsDeletingReceipt(true);
-    try {
-      const res = await fetch(`/api/receipts?id=${id}`, {
-        method: 'DELETE',
-      });
-      const data = await res.json();
-      if (data.success) {
-        await fetchLiveReceipts();
-        setEditingReceipt(null);
-        setSettingsNotice('Receipt deleted successfully.');
-      } else {
-        alert(data.error || 'Failed to delete receipt');
-      }
-    } catch (err) {
-      console.error('Error deleting receipt:', err);
-      alert('Failed to delete receipt');
-    } finally {
-      setIsDeletingReceipt(false);
-    }
-  };
-
-  // Approvals decisions
-  const handleQueueDecision = async (id: string, action: 'approve' | 'reject') => {
-    if (action === 'approve' && currentUser?.role !== 'OWNER') {
-      alert('Only the Workspace Owner has the authority to approve expense claims into reports.');
-      return;
-    }
-    try {
-      const res = await fetch('/api/receipts', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id,
-          status: action === 'approve' ? 'APPROVED' : 'REJECTED',
-        }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        await fetchLiveReceipts();
-        setSelectedAuditItem(null);
-        setSelectedApprovalIds((prev) => prev.filter((i) => i !== id));
-        setSettingsNotice(action === 'approve' ? 'Receipt approved and added to reports!' : 'Receipt claim rejected.');
-      } else {
-        alert(data.error || 'Failed to update receipt status');
-      }
-    } catch (err) {
-      console.error('Approval decision error:', err);
-    }
-  };
-
-  const handleToggleSelectApproval = (id: string) => {
-    setSelectedApprovalIds((prev) =>
-      prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
-    );
-  };
-
-  const handleToggleSelectAllApprovals = () => {
-    if (selectedApprovalIds.length === approvalQueue.length && approvalQueue.length > 0) {
-      setSelectedApprovalIds([]);
-    } else {
-      setSelectedApprovalIds(approvalQueue.map((item) => item.id));
-    }
-  };
-
-  const handleApproveAllQueue = async () => {
-    if (approvalQueue.length === 0) return;
-    if (currentUser?.role !== 'OWNER') {
-      alert('Only the Workspace Owner has the authority to approve all expense claims.');
-      return;
-    }
-    const count = approvalQueue.length;
-    if (!window.confirm(`As Workspace Owner, do you want to approve all ${count} pending claim${count > 1 ? 's' : ''}? They will immediately be added to the monthly expense reports.`)) {
-      return;
-    }
-    setIsBatchApproving(true);
-    try {
-      const allIds = approvalQueue.map((item) => item.id);
-      const res = await fetch('/api/receipts', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ids: allIds,
-          status: 'APPROVED',
-        }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        await fetchLiveReceipts();
-        setSelectedAuditItem(null);
-        setSelectedApprovalIds([]);
-        setSettingsNotice(`Successfully approved all ${count} claim${count > 1 ? 's' : ''}! They are now recorded in Reports.`);
-      } else {
-        alert(data.error || 'Failed to approve all claims');
-      }
-    } catch (err: any) {
-      console.error('Batch approval error:', err);
-      alert('Error approving all claims: ' + err.message);
-    } finally {
-      setIsBatchApproving(false);
-    }
-  };
-
-  const handleApproveSelectedQueue = async () => {
-    if (selectedApprovalIds.length === 0) return;
-    if (currentUser?.role !== 'OWNER') {
-      alert('Only the Workspace Owner has the authority to approve expense claims.');
-      return;
-    }
-    const count = selectedApprovalIds.length;
-    if (!window.confirm(`Approve ${count} selected claim${count > 1 ? 's' : ''}?`)) {
-      return;
-    }
-    setIsBatchApproving(true);
-    try {
-      const res = await fetch('/api/receipts', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ids: selectedApprovalIds,
-          status: 'APPROVED',
-        }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        await fetchLiveReceipts();
-        setSelectedAuditItem(null);
-        setSelectedApprovalIds([]);
-        setSettingsNotice(`Successfully approved ${count} selected claim${count > 1 ? 's' : ''}!`);
-      } else {
-        alert(data.error || 'Failed to approve selected claims');
-      }
-    } catch (err: any) {
-      console.error('Batch approval error:', err);
-      alert('Error approving selected claims: ' + err.message);
-    } finally {
-      setIsBatchApproving(false);
-    }
-  };
-
-  const handleRejectSelectedQueue = async () => {
-    if (selectedApprovalIds.length === 0) return;
-    const count = selectedApprovalIds.length;
-    if (!window.confirm(`Reject ${count} selected claim${count > 1 ? 's' : ''}?`)) {
-      return;
-    }
-    setIsBatchApproving(true);
-    try {
-      const res = await fetch('/api/receipts', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ids: selectedApprovalIds,
-          status: 'REJECTED',
-        }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        await fetchLiveReceipts();
-        setSelectedAuditItem(null);
-        setSelectedApprovalIds([]);
-        setSettingsNotice(`Rejected ${count} claim${count > 1 ? 's' : ''}.`);
-      } else {
-        alert(data.error || 'Failed to reject selected claims');
-      }
-    } catch (err: any) {
-      console.error('Batch rejection error:', err);
-      alert('Error rejecting claims: ' + err.message);
-    } finally {
-      setIsBatchApproving(false);
-    }
-  };
-
 
   // Computed Financials
   const isBaseUsd = workspaceSettings.baseCurrency === 'USD';
@@ -653,17 +364,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         fetchLiveReceipts,
 
         approvalQueue,
-        selectedAuditItem,
-        setSelectedAuditItem,
-        selectedApprovalIds,
-        setSelectedApprovalIds,
-        handleToggleSelectApproval,
-        handleToggleSelectAllApprovals,
-        handleQueueDecision,
-        handleApproveAllQueue,
-        handleApproveSelectedQueue,
-        handleRejectSelectedQueue,
-        isBatchApproving,
 
         isWebcamModalOpen,
         setIsWebcamModalOpen,
@@ -687,15 +387,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         setEditingReceipt,
         editFormData,
         setEditFormData,
-        isSavingEdit,
-        isDeletingReceipt,
         modalMobileTab,
         setModalMobileTab,
         handleOpenEditReceipt,
         handleCloseEditModal,
-        handleSaveEditReceipt,
-        handleSaveAndApproveReceipt,
-        handleDeleteReceipt,
 
         fullscreenPhotoUrl,
         setFullscreenPhotoUrl,
