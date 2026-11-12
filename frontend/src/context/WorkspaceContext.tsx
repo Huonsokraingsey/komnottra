@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useMemo, ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   CurrentUser,
@@ -8,8 +8,10 @@ import {
   ReceiptData,
   EditFormData,
   TRANSLATIONS,
+  ApprovalItem,
 } from '@/types';
 import { toIsoDate } from '@/lib/dateUtils';
+import { useReceipts, useRefreshReceipts } from '@/hooks/useReceipts';
 
 interface WorkspaceContextType {
   // Auth
@@ -30,11 +32,10 @@ interface WorkspaceContextType {
 
   // Receipts
   receipts: ReceiptData[];
-  setReceipts: React.Dispatch<React.SetStateAction<ReceiptData[]>>;
   fetchLiveReceipts: () => Promise<void>;
 
   // Approval Queue
-  approvalQueue: any[];
+  approvalQueue: ApprovalItem[];
   selectedAuditItem: any | null;
   setSelectedAuditItem: (item: any | null) => void;
   selectedApprovalIds: string[];
@@ -130,13 +131,31 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  // Team & Members
+  // Receipts come from the shared query cache (refreshes on tab focus and every minute).
+  const receiptsQuery = useReceipts(!!currentUser?.workspaceId);
+  const receipts = useMemo(() => receiptsQuery.data ?? [], [receiptsQuery.data]);
+  const refreshReceipts = useRefreshReceipts();
 
-  // Live Database Receipts
-  const [receipts, setReceipts] = useState<ReceiptData[]>([]);
-
-  // Approvals & Duplicate Queue State
-  const [approvalQueue, setApprovalQueue] = useState<any[]>([]);
+  // Approval queue: pending receipts, in the shape the Approvals page shows
+  const approvalQueue = useMemo<ApprovalItem[]>(
+    () =>
+      receipts
+        .filter((r) => r.status === 'PENDING')
+        .map((r) => ({
+          id: r.id,
+          vendor: r.payee,
+          claimant: r.claimant?.name || r.claimant?.email || 'Staff member',
+          date: r.date,
+          category: r.expenseCode || 'General',
+          total: r.total,
+          currency: r.currency,
+          vat: r.vat,
+          flag: r.vendorTin === '—' ? 'Missing TIN' : 'Needs review',
+          note: r.description || 'Submitted expense claim',
+          imageUrl: r.imageUrl,
+        })),
+    [receipts]
+  );
   const [selectedAuditItem, setSelectedAuditItem] = useState<any | null>(null);
   const [selectedApprovalIds, setSelectedApprovalIds] = useState<string[]>([]);
   const [isBatchApproving, setIsBatchApproving] = useState<boolean>(false);
@@ -205,7 +224,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         setCurrentUser(data.user);
         if (data.user.workspaceId) {
           await fetchWorkspace();
-          await fetchLiveReceipts();
         }
       } else {
         setCurrentUser(null);
@@ -248,32 +266,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  /** Re-fetches the receipt list (after creating, editing, approving or deleting). */
   const fetchLiveReceipts = async () => {
-    try {
-      const res = await fetch('/api/receipts');
-      const data = await res.json();
-      if (data.success && data.receipts) {
-        setReceipts(data.receipts);
-        const pending = data.receipts
-          .filter((r: ReceiptData) => r.status === 'PENDING')
-          .map((r: ReceiptData) => ({
-            id: r.id,
-            vendor: r.payee,
-            claimant: r.claimant?.name || r.claimant?.email || 'Staff member',
-            date: r.date,
-            category: r.expenseCode || 'General',
-            total: r.total,
-            currency: r.currency,
-            vat: r.vat,
-            flag: r.vendorTin === '—' ? 'Missing TIN' : 'Needs review',
-            note: r.description || 'Submitted expense claim',
-            imageUrl: r.imageUrl,
-          }));
-        setApprovalQueue(pending);
-      }
-    } catch (err) {
-      console.error('Failed to load receipts:', err);
-    }
+    await refreshReceipts();
   };
 
 
@@ -712,7 +707,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         setSettingsNotice,
 
         receipts,
-        setReceipts,
         fetchLiveReceipts,
 
         approvalQueue,

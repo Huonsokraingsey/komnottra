@@ -164,3 +164,18 @@ export interface WorkspaceMember {
   role: 'OWNER' | 'MEMBER';
   department: string | null;
 }
+
+/** A pending receipt as shown in the Approvals queue. */
+export interface ApprovalItem {
+  id: string;
+  vendor: string;
+  claimant: string;
+  date: string;
+  category: string;
+  total: number;
+  currency: string;
+  vat: number;
+  flag: string;
+  note: string;
+  imageUrl: string;
+}
