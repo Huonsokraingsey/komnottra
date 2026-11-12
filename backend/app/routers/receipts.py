@@ -4,7 +4,6 @@ from sqlalchemy import or_
 from typing import Optional, List, Dict, Any
 import json
 import base64
-import os
 from datetime import datetime
 
 from app.database import get_db
@@ -19,9 +18,9 @@ from app.schemas.receipt import (
     UserBrief,
 )
 from app.core.dependencies import get_current_user
-from app.core.sanitize import sanitize_filename, validate_and_sanitize_image
+from app.core.sanitize import validate_and_sanitize_image
+from app.core.uploads import save_receipt_image
 from app.services.currency import calculate_receipt_amounts
-from app.config import settings
 
 router = APIRouter(prefix="/api/receipts", tags=["Receipts & Ledger"])
 
@@ -222,8 +221,12 @@ def get_receipts(
     return ReceiptsListResponse(success=True, receipts=receipt_items, stats=stats)
 
 
-def _save_data_uri_image(image_str: str) -> str:
-    """Helper to convert data:image base64 URI into saved disk file safely."""
+def _save_data_uri_image(image_str: str, workspace_id: str) -> str:
+    """
+    Saves a data:image/... photo sent with a receipt into the workspace's folder.
+    Normal links (/uploads/...) are kept as they are; photos are only ever served
+    from the signed-in user's own workspace folder.
+    """
     if not image_str or not image_str.startswith("data:image/"):
         return image_str
 
@@ -231,15 +234,10 @@ def _save_data_uri_image(image_str: str) -> str:
         header, b64_data = image_str.split(",", 1)
         mime = header.split(";")[0].replace("data:", "")
         raw_bytes = base64.b64decode(b64_data)
-        sanitized_bytes, safe_mime = validate_and_sanitize_image(raw_bytes, mime)
-        safe_fname = sanitize_filename("receipt.jpg")
-        os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
-        file_path = os.path.join(settings.UPLOAD_DIR, safe_fname)
-        with open(file_path, "wb") as f:
-            f.write(sanitized_bytes)
-        return f"/uploads/{safe_fname}"
+        sanitized_bytes, _safe_mime = validate_and_sanitize_image(raw_bytes, mime)
+        return save_receipt_image(workspace_id, sanitized_bytes)
     except Exception:
-        return image_str
+        return ""
 
 
 @router.post("")
@@ -281,7 +279,7 @@ async def create_receipt(
             )
 
             status_val = _status_for_new_receipt(item.get("status"), current_user)
-            img_url = _save_data_uri_image(item.get("imageUrl", ""))
+            img_url = _save_data_uri_image(item.get("imageUrl", ""), workspace.id)
 
             rec = Receipt(
                 workspace_id=workspace.id,
@@ -331,7 +329,7 @@ async def create_receipt(
     )
 
     status_val = _status_for_new_receipt(body.get("status"), current_user)
-    img_url = _save_data_uri_image(body.get("imageUrl", ""))
+    img_url = _save_data_uri_image(body.get("imageUrl", ""), workspace.id)
 
     new_rec = Receipt(
         workspace_id=workspace.id,
