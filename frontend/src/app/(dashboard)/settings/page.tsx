@@ -11,7 +11,10 @@ import {
   X,
   CheckCircle2,
 } from 'lucide-react';
-import { useWorkspace } from '@/context/WorkspaceContext';
+import { useUI } from '@/context/UIContext';
+import { useCurrentUser } from '@/hooks/useSession';
+import { useWorkspaceInfo } from '@/hooks/useWorkspaceSettings';
+import { TRANSLATIONS } from '@/types';
 import { CATEGORY_COLORS } from '@/types';
 import type { WorkspaceSettings } from '@/types';
 import { useUpdateWorkspace } from '@/hooks/useWorkspaceSettings';
@@ -19,14 +22,12 @@ import { PlanUsageCard } from '@/components/PlanUsageCard';
 import { usePlanUsage } from '@/lib/usePlanUsage';
 import styles from '@/app/page.module.css';
 
+const t = TRANSLATIONS.en;
+
 export default function SettingsPage() {
-  const {
-    currentUser,
-    workspaceSettings,
-    settingsNotice,
-    setSettingsNotice,
-    t,
-  } = useWorkspace();
+  const { currentUser } = useCurrentUser();
+  const { workspaceSettings } = useWorkspaceInfo();
+  const { settingsNotice, setSettingsNotice } = useUI();
 
   const isOwner = currentUser?.role === 'OWNER';
   const { usage } = usePlanUsage();

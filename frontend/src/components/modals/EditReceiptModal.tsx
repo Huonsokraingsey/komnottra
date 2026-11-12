@@ -15,24 +15,18 @@ import {
   Maximize2,
   Plus,
 } from 'lucide-react';
-import { useWorkspace } from '@/context/WorkspaceContext';
+import { useUI } from '@/context/UIContext';
+import { useCurrentUser } from '@/hooks/useSession';
+import { useWorkspaceInfo } from '@/hooks/useWorkspaceSettings';
 import { useDeleteReceipt, useReceiptDecision, useUpdateReceipt } from '@/hooks/useReceiptActions';
 import { toIsoDate } from '@/lib/dateUtils';
 import { ReceiptLineItem } from '@/types';
 import styles from '@/styles/dashboard.module.css';
 
 export function EditReceiptModal() {
-  const {
-    editingReceipt,
-    handleCloseEditModal,
-    editFormData,
-    setEditFormData,
-    workspaceSettings,
-    currentUser,
-    setFullscreenPhotoUrl,
-    setIsLightboxZoomed,
-    setSettingsNotice,
-  } = useWorkspace();
+  const { currentUser } = useCurrentUser();
+  const { workspaceSettings } = useWorkspaceInfo();
+  const { editingReceipt, handleCloseEditModal, editFormData, setEditFormData, setFullscreenPhotoUrl, setIsLightboxZoomed, setSettingsNotice } = useUI();
 
   const updateReceipt = useUpdateReceipt();
   const decision = useReceiptDecision();

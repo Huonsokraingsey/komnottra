@@ -16,18 +16,18 @@ import {
   Receipt,
   AlertTriangle,
 } from 'lucide-react';
-import { useWorkspace } from '@/context/WorkspaceContext';
+import { useUI } from '@/context/UIContext';
+import { useReceiptList } from '@/hooks/useReceipts';
+import { useCurrentUser } from '@/hooks/useSession';
+import { useWorkspaceInfo } from '@/hooks/useWorkspaceSettings';
 import { useBatchDecision, useReceiptDecision } from '@/hooks/useReceiptActions';
 import styles from '@/styles/dashboard.module.css';
 
 export default function ApprovalsPage() {
-  const {
-    currentUser,
-    receipts,
-    exchangeRate,
-    handleOpenEditReceipt,
-    setSettingsNotice,
-  } = useWorkspace();
+  const { currentUser } = useCurrentUser();
+  const { exchangeRate } = useWorkspaceInfo();
+  const receipts = useReceiptList();
+  const { handleOpenEditReceipt, setSettingsNotice } = useUI();
 
   // Approve / reject (owners only; the backend enforces it and its reason is shown).
   const decision = useReceiptDecision();

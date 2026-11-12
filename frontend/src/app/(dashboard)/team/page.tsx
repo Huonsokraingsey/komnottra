@@ -12,7 +12,7 @@ import {
   Clock,
   RotateCw,
 } from 'lucide-react';
-import { useWorkspace } from '@/context/WorkspaceContext';
+import { useCurrentUser } from '@/hooks/useSession';
 import { usePlanUsage } from '@/lib/usePlanUsage';
 import { useMembers, useRefreshTeam, useRemoveMember } from '@/hooks/useMembers';
 import type { PendingInvite, PlanUsage } from '@/types';
@@ -246,7 +246,7 @@ function PendingInviteRow({ invite, onChanged }: { invite: PendingInvite; onChan
 }
 
 export default function TeamPage() {
-  const { currentUser } = useWorkspace();
+  const { currentUser } = useCurrentUser();
   const isOwner = currentUser?.role === 'OWNER';
 
   const { members, pendingInvites, isLoading, isRefreshing: isRefreshingMembers, error: membersError } = useMembers();

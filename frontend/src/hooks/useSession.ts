@@ -1,6 +1,7 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'next/navigation';
 import { queryKeys } from '@/lib/queryClient';
 import type { CurrentUser } from '@/types';
 
@@ -22,4 +23,28 @@ export function useSession() {
 export function useWorkspaceId(): string | null {
   const { data } = useSession();
   return data?.workspaceId || null;
+}
+
+/** The signed-in user, plus whether the first check is still running. */
+export function useCurrentUser() {
+  const query = useSession();
+  return { currentUser: query.data ?? null, isAuthLoading: query.isPending };
+}
+
+/** Re-check the session (after creating or joining a workspace) and sign out. */
+export function useAuthActions() {
+  const queryClient = useQueryClient();
+  const router = useRouter();
+
+  const refreshSession = async () => {
+    await queryClient.invalidateQueries({ queryKey: queryKeys.session });
+  };
+
+  const logout = async () => {
+    await fetch('/api/auth/logout', { method: 'POST' });
+    queryClient.clear(); // forget everything cached for this account
+    router.push('/login');
+  };
+
+  return { refreshSession, logout };
 }

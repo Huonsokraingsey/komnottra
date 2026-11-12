@@ -15,7 +15,11 @@ import {
   LogOut,
   ChevronDown,
 } from 'lucide-react';
-import { WorkspaceProvider, useWorkspace } from '@/context/WorkspaceContext';
+import { CameraProvider } from '@/context/CameraContext';
+import { UIProvider, useUI } from '@/context/UIContext';
+import { useReceiptList } from '@/hooks/useReceipts';
+import { useAuthActions, useCurrentUser } from '@/hooks/useSession';
+import { getUserInitials } from '@/lib/userInitials';
 import { QueryProvider } from '@/lib/queryClient';
 import { EditReceiptModal } from '@/components/modals/EditReceiptModal';
 import { LightboxModal } from '@/components/modals/LightboxModal';
@@ -41,7 +45,8 @@ const MORE_NAV = [
 /** Avatar button + dropdown: account info, secondary pages, invite people (owners), sign out. */
 function ProfileMenu() {
   const pathname = usePathname();
-  const { currentUser, getUserInitials, handleLogout } = useWorkspace();
+  const { currentUser } = useCurrentUser();
+  const { logout: handleLogout } = useAuthActions();
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -138,7 +143,10 @@ function ProfileMenu() {
 function DashboardShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { currentUser, isAuthLoading, settingsNotice, approvalQueue } = useWorkspace();
+  const { currentUser, isAuthLoading } = useCurrentUser();
+  const receipts = useReceiptList();
+  const approvalQueue = receipts.filter((r) => r.status === 'PENDING');
+  const { settingsNotice } = useUI();
 
   useEffect(() => {
     if (!isAuthLoading && !currentUser) {
@@ -275,9 +283,11 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
     <QueryProvider>
-      <WorkspaceProvider>
-        <DashboardShell>{children}</DashboardShell>
-      </WorkspaceProvider>
+      <UIProvider>
+        <CameraProvider>
+          <DashboardShell>{children}</DashboardShell>
+        </CameraProvider>
+      </UIProvider>
     </QueryProvider>
   );
 }

@@ -32,3 +32,10 @@ export function useRefreshReceipts() {
   const queryClient = useQueryClient();
   return () => queryClient.invalidateQueries({ queryKey: queryKeys.receipts });
 }
+
+const NO_RECEIPTS: ReceiptData[] = [];
+
+/** Just the receipt list (empty while loading). */
+export function useReceiptList(): ReceiptData[] {
+  return useReceipts().data ?? NO_RECEIPTS;
+}

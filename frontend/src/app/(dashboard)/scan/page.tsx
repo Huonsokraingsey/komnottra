@@ -19,7 +19,11 @@ import {
   Split,
   AlertTriangle,
 } from 'lucide-react';
-import { useWorkspace } from '@/context/WorkspaceContext';
+import { useCamera } from '@/context/CameraContext';
+import { useUI } from '@/context/UIContext';
+import { useRefreshReceipts } from '@/hooks/useReceipts';
+import { useCurrentUser } from '@/hooks/useSession';
+import { useWorkspaceInfo } from '@/hooks/useWorkspaceSettings';
 import { toIsoDate } from '@/lib/dateUtils';
 import { usePlanUsage, receiptsLeft, formatResetDate } from '@/lib/usePlanUsage';
 import { ReceiptLineItem } from '@/types';
@@ -901,17 +905,11 @@ function StagedCardEditModal({
 
 function ScanContent() {
   const router = useRouter();
-  const {
-    workspaceSettings,
-    currentUser,
-    fetchLiveReceipts,
-    setSettingsNotice,
-    handleTriggerCamera,
-    fileInputRef,
-    mobileCameraInputRef,
-    webcamHandoff,
-    clearWebcamHandoff,
-  } = useWorkspace();
+  const { currentUser } = useCurrentUser();
+  const { workspaceSettings } = useWorkspaceInfo();
+  const fetchLiveReceipts = useRefreshReceipts();
+  const { setSettingsNotice } = useUI();
+  const { handleTriggerCamera, fileInputRef, mobileCameraInputRef, webcamHandoff, clearWebcamHandoff } = useCamera();
 
   const exchangeRate = workspaceSettings.exchangeRate || 4100;
   const isUsd = workspaceSettings.baseCurrency === 'USD';
