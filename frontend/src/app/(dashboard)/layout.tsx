@@ -16,6 +16,7 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import { WorkspaceProvider, useWorkspace } from '@/context/WorkspaceContext';
+import { QueryProvider } from '@/lib/queryClient';
 import { EditReceiptModal } from '@/components/modals/EditReceiptModal';
 import { LightboxModal } from '@/components/modals/LightboxModal';
 import { WebcamModal } from '@/components/modals/WebcamModal';
@@ -273,8 +274,10 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
-    <WorkspaceProvider>
-      <DashboardShell>{children}</DashboardShell>
-    </WorkspaceProvider>
+    <QueryProvider>
+      <WorkspaceProvider>
+        <DashboardShell>{children}</DashboardShell>
+      </WorkspaceProvider>
+    </QueryProvider>
   );
 }
