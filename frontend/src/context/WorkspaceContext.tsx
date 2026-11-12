@@ -7,7 +7,6 @@ import {
   WorkspaceSettings,
   ReceiptData,
   EditFormData,
-  PendingInvite,
   TRANSLATIONS,
 } from '@/types';
 import { toIsoDate } from '@/lib/dateUtils';
@@ -28,13 +27,6 @@ interface WorkspaceContextType {
   fetchWorkspace: () => Promise<void>;
   settingsNotice: string;
   setSettingsNotice: (notice: string) => void;
-
-  // Team
-  members: any[];
-  pendingInvites: PendingInvite[];
-  fetchMembers: () => Promise<void>;
-  isRefreshingMembers: boolean;
-  handleRemoveMember: (memberId: string) => Promise<void>;
 
   // Receipts
   receipts: ReceiptData[];
@@ -139,9 +131,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   };
 
   // Team & Members
-  const [members, setMembers] = useState<any[]>([]);
-  const [pendingInvites, setPendingInvites] = useState<PendingInvite[]>([]);
-  const [isRefreshingMembers, setIsRefreshingMembers] = useState<boolean>(false);
 
   // Live Database Receipts
   const [receipts, setReceipts] = useState<ReceiptData[]>([]);
@@ -217,7 +206,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         if (data.user.workspaceId) {
           await fetchWorkspace();
           await fetchLiveReceipts();
-          await fetchMembers();
         }
       } else {
         setCurrentUser(null);
@@ -288,40 +276,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const fetchMembers = async () => {
-    setIsRefreshingMembers(true);
-    try {
-      const res = await fetch('/api/workspace/members');
-      const data = await res.json();
-      if (data.success) {
-        setMembers(data.members || []);
-        setPendingInvites(data.invites || []);
-      }
-    } catch (err) {
-      console.error('Failed to fetch members:', err);
-    } finally {
-      setIsRefreshingMembers(false);
-    }
-  };
-
-  const handleRemoveMember = async (memberId: string) => {
-    if (!confirm('Are you sure you want to remove this user from the workspace?')) return;
-    try {
-      const res = await fetch('/api/workspace/members', {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ memberId }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        fetchMembers();
-      } else {
-        alert(data.error || 'Failed to remove member');
-      }
-    } catch (err: any) {
-      alert('Error: ' + err.message);
-    }
-  };
 
   const handleLogout = async () => {
     await fetch('/api/auth/logout', { method: 'POST' });
@@ -756,12 +710,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         fetchWorkspace,
         settingsNotice,
         setSettingsNotice,
-
-        members,
-        pendingInvites,
-        fetchMembers,
-        isRefreshingMembers,
-        handleRemoveMember,
 
         receipts,
         setReceipts,
