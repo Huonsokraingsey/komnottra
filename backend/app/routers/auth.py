@@ -9,16 +9,18 @@ from google.oauth2 import id_token as google_id_token
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models.entities import User
+from app.models.entities import User, WorkspaceMember
 from app.schemas.auth import (
     AuthResponse,
     GoogleAuthorizeUrlRequest,
     GoogleAuthorizeUrlResponse,
     GoogleCallbackRequest,
     UserResponse,
+    WorkspaceBrief,
 )
 from app.core.security import create_access_token
-from app.core.dependencies import get_current_user
+from app.core.dependencies import get_current_user, resolve_current_membership
+from app.services.subscriptions import get_subscription
 from app.core.rate_limit import limiter, ip_key, SIGN_IN_LIMIT
 from app.config import settings
 
@@ -38,29 +40,48 @@ def _require_google_config() -> None:
         )
 
 
-def _user_response(user: User) -> UserResponse:
+def user_response(db: Session, user: User) -> UserResponse:
+    """The user, the workspace they're working in now (and their role there), and all their workspaces."""
+    current = resolve_current_membership(db, user)
+    memberships = (
+        db.query(WorkspaceMember)
+        .filter(WorkspaceMember.user_id == user.id)
+        .order_by(WorkspaceMember.created_at.asc(), WorkspaceMember.id.asc())
+        .all()
+    )
+    # Apply any downgrade that has come due, so the locked flags below are current.
+    for owner_id in {m.workspace.owner_id for m in memberships}:
+        get_subscription(db, owner_id)
+    ws = current.workspace if current else None
     return UserResponse(
         userId=user.id,
         email=user.email,
         name=user.name or user.email.split("@")[0],
-        role=user.role,
-        department=user.department,
-        workspaceId=user.workspace_id,
-        workspaceName=user.workspace.name if user.workspace else None,
+        role=current.role if current else None,
+        department=current.department if current else None,
+        workspaceId=ws.id if ws else None,
+        workspaceName=ws.name if ws else None,
+        workspaceLocked=bool(ws and ws.locked),
+        isPlanOwner=bool(ws and ws.owner_id == user.id),
+        workspaces=[
+            WorkspaceBrief(
+                id=m.workspace.id,
+                name=m.workspace.name,
+                role=m.role,
+                locked=bool(m.workspace.locked),
+                isPlanOwner=m.workspace.owner_id == user.id,
+            )
+            for m in memberships
+        ],
     )
 
 
 def set_session_cookie(response: Response, user: User) -> None:
-    """Issue a fresh session token. Call again whenever the user's workspace or role changes."""
-    token = create_access_token({
-        "userId": user.id,
-        "email": user.email,
-        "name": user.name or user.email.split("@")[0],
-        "role": user.role,
-        "workspaceId": user.workspace_id,
-        "workspaceName": user.workspace.name if user.workspace else None,
-        "department": user.department,
-    })
+    """
+    Issue the session token at sign-in. It only says who the user is: their workspaces
+    and roles are read from the database on every request, so they're never stale.
+    """
+    token = create_access_token({"userId": user.id, "email": user.email})
     response.set_cookie(
         key=settings.COOKIE_NAME,
         value=token,
@@ -144,7 +165,6 @@ def google_sign_in(
             email=email,
             name=claims.get("name") or email.split("@")[0],
             image=claims.get("picture"),
-            role="MEMBER",
         )
         db.add(user)
         db.flush()
@@ -160,14 +180,14 @@ def google_sign_in(
     # Users without a workspace land in onboarding, where they create a workspace
     # or accept a pending invite. Joining is always an explicit click, never automatic.
     set_session_cookie(response, user)
-    return AuthResponse(success=True, user=_user_response(user))
+    return AuthResponse(success=True, user=user_response(db, user))
 
 
 @router.get("/me", response_model=AuthResponse)
 def get_me(request: Request, db: Session = Depends(get_db)):
     try:
         user = get_current_user(request=request, credentials=None, db=db)
-        return AuthResponse(success=True, user=_user_response(user))
+        return AuthResponse(success=True, user=user_response(db, user))
     except HTTPException:
         return AuthResponse(success=True, user=None)
 

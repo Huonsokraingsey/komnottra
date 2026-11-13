@@ -1,22 +1,33 @@
 from datetime import datetime, timedelta
-from fastapi import APIRouter, Depends, HTTPException, status, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, status, Request
 from sqlalchemy.orm import Session
 from typing import Optional, List
 import json
 import re
 
 from app.database import get_db
-from app.models.entities import Workspace, WorkspaceColumn, WorkspaceInvite, User
+from app.models.entities import Workspace, WorkspaceColumn, WorkspaceInvite, WorkspaceMember, User
 from app.schemas.workspace import (
     WorkspaceCreateRequest,
     WorkspaceUpdateRequest,
     WorkspaceInviteRequest,
+    WorkspaceSwitchRequest,
+    WorkspaceDeleteRequest,
+    ActiveWorkspacesRequest,
     MemberBrief,
     InviteBrief,
     MyInvite,
     InviteDetails,
 )
-from app.core.dependencies import get_current_user, require_owner
+from app.core.dependencies import (
+    WorkspaceContext,
+    find_membership,
+    get_current_user,
+    get_workspace_context,
+    require_owner,
+    require_unlocked_owner,
+)
+from app.core.uploads import delete_workspace_images
 from app.core.rate_limit import (
     limiter,
     ip_key,
@@ -28,9 +39,15 @@ from app.core.rate_limit import (
     INVITE_VIEW_LIMIT,
     INVITE_ACCEPT_LIMIT,
 )
-from app.routers.auth import set_session_cookie
+from app.routers.auth import user_response
 from app.config import settings
 from app.services.email import email_enabled, send_invite_email
+from app.services.subscriptions import (
+    choose_active_workspaces,
+    ensure_can_create_workspace,
+    get_subscription,
+    sync_workspace_locks,
+)
 from app.services.usage import ensure_seat_for_invite, ensure_seat_for_join, usage_summary
 
 router = APIRouter(prefix="/api/workspace", tags=["Workspace & Settings"])
@@ -119,16 +136,11 @@ def _get_invite_or_404(db: Session, invite_id: str) -> WorkspaceInvite:
 
 @router.get("")
 def get_workspace(
-    current_user: User = Depends(get_current_user),
+    ctx: WorkspaceContext = Depends(get_workspace_context),
     db: Session = Depends(get_db),
 ):
-    """Retrieves the active workspace settings and dynamic columns."""
-    if not current_user.workspace_id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User has no active workspace.")
-
-    ws = db.query(Workspace).filter(Workspace.id == current_user.workspace_id).first()
-    if not ws:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found.")
+    """Settings and columns of the workspace the user is working in."""
+    ws = ctx.workspace
 
     columns = db.query(WorkspaceColumn).filter(
         WorkspaceColumn.workspace_id == ws.id
@@ -146,6 +158,7 @@ def get_workspace(
             "id": ws.id,
             "name": ws.name,
             "ownerId": ws.owner_id,
+            "locked": bool(ws.locked),
             "baseCurrency": ws.base_currency,
             "exchangeRate": ws.exchange_rate,
             "rateMode": ws.rate_mode,
@@ -174,13 +187,11 @@ def get_workspace(
 @router.patch("")
 def update_workspace(
     payload: WorkspaceUpdateRequest,
-    current_user: User = Depends(require_owner),
+    ctx: WorkspaceContext = Depends(require_unlocked_owner),
     db: Session = Depends(get_db),
 ):
     """Updates workspace settings and column definitions (Owner only)."""
-    ws = db.query(Workspace).filter(Workspace.id == current_user.workspace_id).first()
-    if not ws:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found.")
+    ws = ctx.workspace
 
     if payload.name is not None:
         ws.name = payload.name.strip()
@@ -226,15 +237,13 @@ def update_workspace(
 def create_workspace(
     request: Request,
     payload: WorkspaceCreateRequest,
-    response: Response,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Creates a new workspace and sets current user as OWNER."""
+    """Creates a workspace on the user's own plan, makes them its OWNER and switches to it."""
     if not payload.name or not payload.name.strip():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Workspace name is required.")
-    if current_user.workspace_id:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="You're already in a workspace.")
+    ensure_can_create_workspace(db, get_subscription(db, current_user.id))
 
     departments = payload.departments or ["Administration", "Sales & Marketing", "Engineering & IT", "Operations", "Finance & Accounting"]
     categories = payload.categories or payload.expenseCodes or ["Meals & Dining", "Transport & Fuel", "Office Supplies", "Utilities & Internet", "Lodging & Travel"]
@@ -288,14 +297,71 @@ def create_workspace(
             order=ord_num
         ))
 
-    # Update current user role to OWNER
-    current_user.workspace_id = new_ws.id
-    current_user.role = "OWNER"
+    db.add(WorkspaceMember(workspace_id=new_ws.id, user_id=current_user.id, role="OWNER"))
+    current_user.current_workspace_id = new_ws.id
     db.commit()
-    db.refresh(current_user)
-
-    set_session_cookie(response, current_user)
     return {"success": True, "workspace": {"id": new_ws.id, "name": new_ws.name}}
+
+
+# ---------------------------------------------------------------------------
+# Switching, choosing active workspaces, deleting
+# ---------------------------------------------------------------------------
+
+@router.post("/switch")
+def switch_workspace(
+    payload: WorkspaceSwitchRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Works in another workspace the user belongs to."""
+    member = find_membership(db, current_user.id, payload.workspaceId)
+    if not member:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found.")
+    current_user.current_workspace_id = member.workspace_id
+    db.commit()
+    return {"success": True, "user": user_response(db, current_user)}
+
+
+@router.post("/active")
+def set_active_workspaces(
+    payload: ActiveWorkspacesRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    When the plan covers fewer workspaces than the user owns: which ones stay active.
+    The rest are locked (view and export only). Once per month.
+    """
+    choose_active_workspaces(db, get_subscription(db, current_user.id), payload.workspaceIds)
+    return {"success": True, "message": "Active workspaces updated."}
+
+
+@router.delete("")
+def delete_workspace(
+    payload: WorkspaceDeleteRequest,
+    ctx: WorkspaceContext = Depends(get_workspace_context),
+    db: Session = Depends(get_db),
+):
+    """
+    Deletes the current workspace with all its receipts and photos. Only the person whose
+    plan it uses, and they must type its name. Frees a slot, so a locked workspace may unlock.
+    """
+    ws = ctx.workspace
+    if not ctx.is_plan_owner:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only the workspace's plan owner can delete it.")
+    if (payload.confirmName or "").strip() != ws.name.strip():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Type the workspace name exactly to confirm.")
+
+    workspace_id, name = ws.id, ws.name
+    db.query(User).filter(User.current_workspace_id == workspace_id).update(
+        {User.current_workspace_id: None}, synchronize_session=False
+    )
+    db.delete(ws)
+    db.flush()
+    sync_workspace_locks(db, get_subscription(db, ctx.user.id))
+    db.commit()
+    delete_workspace_images(workspace_id)
+    return {"success": True, "message": f"{name} was deleted."}
 
 
 # ---------------------------------------------------------------------------
@@ -304,16 +370,11 @@ def create_workspace(
 
 @router.get("/usage")
 def get_usage(
-    current_user: User = Depends(get_current_user),
+    ctx: WorkspaceContext = Depends(get_workspace_context),
     db: Session = Depends(get_db),
 ):
-    """This month's receipts and the team's seats against the workspace plan."""
-    if not current_user.workspace_id:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Not in a workspace.")
-    workspace = db.query(Workspace).filter(Workspace.id == current_user.workspace_id).first()
-    if not workspace:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found.")
-    return {"success": True, "usage": usage_summary(db, workspace)}
+    """This month's receipts (shared by the owner's workspaces) and this workspace's seats."""
+    return {"success": True, "usage": usage_summary(db, ctx.workspace, ctx.user.id)}
 
 
 # ---------------------------------------------------------------------------
@@ -325,12 +386,11 @@ def get_usage(
 def invite_by_email(
     request: Request,
     payload: WorkspaceInviteRequest,
-    current_user: User = Depends(require_owner),
+    ctx: WorkspaceContext = Depends(require_unlocked_owner),
     db: Session = Depends(get_db),
 ):
     """Creates (or refreshes) a pending invite for an email address. Owners only."""
-    if not current_user.workspace_id:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Must belong to a workspace to invite.")
+    current_user, workspace = ctx.user, ctx.workspace
 
     email = payload.email.lower().strip()
     if not _EMAIL_RE.match(email):
@@ -338,24 +398,22 @@ def invite_by_email(
     if email == current_user.email.lower():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You're already in this workspace.")
 
-    already_member = db.query(User).filter(
+    already_member = db.query(WorkspaceMember).join(User, WorkspaceMember.user_id == User.id).filter(
         User.email == email,
-        User.workspace_id == current_user.workspace_id,
+        WorkspaceMember.workspace_id == workspace.id,
     ).first()
     if already_member:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"{email} is already a member of this workspace.")
 
     role = "OWNER" if payload.role == "OWNER" else "MEMBER"
     invite = db.query(WorkspaceInvite).filter(
-        WorkspaceInvite.workspace_id == current_user.workspace_id,
+        WorkspaceInvite.workspace_id == workspace.id,
         WorkspaceInvite.email == email,
     ).first()
 
     # A still-pending invite already holds its seat; anything else needs a free one.
     holds_seat = bool(invite and _invite_status(invite) == "PENDING")
-    workspace = db.query(Workspace).filter(Workspace.id == current_user.workspace_id).first()
-    if workspace:
-        ensure_seat_for_invite(db, workspace, exclude_invite_id=invite.id if holds_seat else None)
+    ensure_seat_for_invite(db, workspace, exclude_invite_id=invite.id if holds_seat else None)
 
     if invite:
         # One invite per email per workspace: re-inviting reopens it with a fresh 7 days.
@@ -365,7 +423,7 @@ def invite_by_email(
         invite.expires_at = datetime.utcnow() + INVITE_LIFETIME
     else:
         invite = WorkspaceInvite(
-            workspace_id=current_user.workspace_id,
+            workspace_id=workspace.id,
             email=email,
             role=role,
             status="PENDING",
@@ -390,7 +448,8 @@ def list_my_invites(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Pending, unexpired invites addressed to the signed-in user's email (for onboarding)."""
+    """Pending, unexpired invites addressed to the signed-in user's email, for workspaces they aren't in yet."""
+    joined = {m.workspace_id for m in current_user.memberships}
     invites = db.query(WorkspaceInvite).filter(
         WorkspaceInvite.email == current_user.email.lower(),
         WorkspaceInvite.status == "PENDING",
@@ -407,7 +466,7 @@ def list_my_invites(
                 expiresAt=i.expires_at,
             )
             for i in invites
-            if i.workspace and _invite_status(i) == "PENDING"
+            if i.workspace and _invite_status(i) == "PENDING" and i.workspace_id not in joined
         ],
     }
 
@@ -434,8 +493,7 @@ def get_invite(invite_id: str, request: Request, db: Session = Depends(get_db)):
             expiresAt=invite.expires_at,
             signedIn=viewer is not None,
             emailMatches=email_matches,
-            isMember=bool(viewer and viewer.workspace_id == invite.workspace_id),
-            inOtherWorkspace=bool(viewer and viewer.workspace_id and viewer.workspace_id != invite.workspace_id),
+            isMember=bool(viewer and find_membership(db, viewer.id, invite.workspace_id)),
             viewerEmail=viewer.email if viewer else None,
         ),
     }
@@ -446,17 +504,18 @@ def get_invite(invite_id: str, request: Request, db: Session = Depends(get_db)):
 def accept_invite(
     invite_id: str,
     request: Request,
-    response: Response,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Joins the invited workspace. The signed-in Google email must match the invite."""
+    """Joins the invited workspace and switches to it. The signed-in Google email must match the invite."""
     invite = _get_invite_or_404(db, invite_id)
 
     if current_user.email.lower() != invite.email.lower():
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This invite was sent to a different email address.")
 
-    if current_user.workspace_id == invite.workspace_id:
+    if find_membership(db, current_user.id, invite.workspace_id):
+        current_user.current_workspace_id = invite.workspace_id
+        db.commit()
         return {"success": True, "message": f"You're already a member of {invite.workspace.name}."}
 
     invite_status = _invite_status(invite)
@@ -467,18 +526,16 @@ def accept_invite(
     if invite_status == "ACCEPTED":
         raise HTTPException(status_code=status.HTTP_410_GONE, detail="This invite has already been used.")
 
-    if current_user.workspace_id:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="You're already in another workspace.")
-
     ensure_seat_for_join(db, invite.workspace)
 
-    current_user.workspace_id = invite.workspace_id
-    current_user.role = invite.role or "MEMBER"
+    db.add(WorkspaceMember(
+        workspace_id=invite.workspace_id,
+        user_id=current_user.id,
+        role="OWNER" if invite.role == "OWNER" else "MEMBER",
+    ))
+    current_user.current_workspace_id = invite.workspace_id
     invite.status = "ACCEPTED"
     db.commit()
-    db.refresh(current_user)
-
-    set_session_cookie(response, current_user)
     return {"success": True, "message": f"You joined {invite.workspace.name}!"}
 
 
@@ -488,13 +545,14 @@ def accept_invite(
 def resend_invite(
     invite_id: str,
     request: Request,
-    current_user: User = Depends(require_owner),
+    ctx: WorkspaceContext = Depends(require_unlocked_owner),
     db: Session = Depends(get_db),
 ):
     """Reopens an invite with a fresh 7 days (Owner only)."""
+    current_user = ctx.user
     invite = db.query(WorkspaceInvite).filter(
         WorkspaceInvite.id == invite_id,
-        WorkspaceInvite.workspace_id == current_user.workspace_id,
+        WorkspaceInvite.workspace_id == ctx.workspace.id,
     ).first()
     if not invite:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invite not found.")
@@ -524,51 +582,49 @@ def resend_invite(
 
 @router.get("/members")
 def get_members(
-    current_user: User = Depends(get_current_user),
+    ctx: WorkspaceContext = Depends(get_workspace_context),
     db: Session = Depends(get_db),
 ):
     """Workspace members, plus pending invites for owners."""
-    if not current_user.workspace_id:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No active workspace.")
-
-    members = db.query(User).filter(
-        User.workspace_id == current_user.workspace_id
-    ).order_by(User.created_at.asc()).all()
+    ws = ctx.workspace
+    members = db.query(WorkspaceMember).filter(
+        WorkspaceMember.workspace_id == ws.id
+    ).order_by(WorkspaceMember.created_at.asc(), WorkspaceMember.id.asc()).all()
 
     invites: List[WorkspaceInvite] = []
-    if current_user.role == "OWNER":
+    if ctx.is_owner:
         invites = db.query(WorkspaceInvite).filter(
-            WorkspaceInvite.workspace_id == current_user.workspace_id,
+            WorkspaceInvite.workspace_id == ws.id,
             WorkspaceInvite.status == "PENDING",
         ).order_by(WorkspaceInvite.created_at.desc()).all()
-
-    ws = db.query(Workspace).filter(Workspace.id == current_user.workspace_id).first()
 
     return {
         "success": True,
         "members": [
             MemberBrief(
-                id=m.id,
-                name=m.name,
-                email=m.email,
-                image=m.image,
+                id=m.user.id,
+                name=m.user.name,
+                email=m.user.email,
+                image=m.user.image,
                 role=m.role,
                 department=m.department,
+                isPlanOwner=m.user_id == ws.owner_id,
             )
             for m in members
         ],
         "invites": [_invite_brief(i) for i in invites],
-        "workspaceName": ws.name if ws else None,
+        "workspaceName": ws.name,
     }
 
 
 @router.delete("/members")
 async def remove_member(
     request: Request,
-    current_user: User = Depends(require_owner),
+    ctx: WorkspaceContext = Depends(require_owner),
     db: Session = Depends(get_db),
 ):
-    """Removes a team member or cancels an invite (Owner only)."""
+    """Removes a team member or cancels an invite (Owner only). Works in locked workspaces too."""
+    current_user, ws = ctx.user, ctx.workspace
     body = await request.json()
     member_id = body.get("memberId")
     invite_id = body.get("inviteId")
@@ -576,7 +632,7 @@ async def remove_member(
     if invite_id:
         invite = db.query(WorkspaceInvite).filter(
             WorkspaceInvite.id == invite_id,
-            WorkspaceInvite.workspace_id == current_user.workspace_id,
+            WorkspaceInvite.workspace_id == ws.id,
         ).first()
         if invite and invite.status == "PENDING":
             # Keep the row so the link can say "cancelled" instead of "not found".
@@ -587,14 +643,18 @@ async def remove_member(
     if member_id:
         if member_id == current_user.id:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot remove yourself as owner.")
+        if member_id == ws.owner_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="The workspace's plan owner can't be removed.",
+            )
 
-        member = db.query(User).filter(
-            User.id == member_id,
-            User.workspace_id == current_user.workspace_id,
-        ).first()
+        member = find_membership(db, member_id, ws.id)
         if member:
-            member.workspace_id = None
-            member.role = "MEMBER"
+            db.delete(member)
+            db.query(User).filter(User.id == member_id, User.current_workspace_id == ws.id).update(
+                {User.current_workspace_id: None}, synchronize_session=False
+            )
             db.commit()
         return {"success": True, "message": "Member removed."}
 

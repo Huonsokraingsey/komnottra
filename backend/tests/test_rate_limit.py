@@ -14,8 +14,9 @@ def _hit(client, method, url, n, **kwargs):
     return res
 
 
-def test_scan_is_limited_per_user_with_retry_after(client, make_user):
-    alice = make_user("alice@example.test")  # no workspace: scans fail fast with 400, but still count
+def test_scan_is_limited_per_user_with_retry_after(client, make_user, make_workspace):
+    alice = make_user("alice@example.test")
+    make_workspace("Alice Co", alice)  # scans without an image fail fast with 400, but still count
     res = _hit(client, "POST", "/api/scan", 20, headers=auth_headers(alice))
     assert res.status_code == 400  # 20th attempt still allowed
 
@@ -27,9 +28,11 @@ def test_scan_is_limited_per_user_with_retry_after(client, make_user):
     assert "try again in" in body["detail"]
 
 
-def test_users_do_not_share_limits(client, make_user):
+def test_users_do_not_share_limits(client, make_user, make_workspace):
     alice = make_user("alice@example.test")
     bob = make_user("bob@example.test")
+    make_workspace("Alice Co", alice)
+    make_workspace("Bob Co", bob)
     _hit(client, "POST", "/api/scan", 21, headers=auth_headers(alice))
     assert client.post("/api/scan", headers=auth_headers(alice)).status_code == 429
     assert client.post("/api/scan", headers=auth_headers(bob)).status_code == 400  # Bob unaffected
@@ -71,9 +74,10 @@ def test_health_and_session_checks_are_never_limited(client, make_user):
     assert _hit(client, "GET", "/api/auth/me", 150, headers=auth_headers(alice)).status_code == 200
 
 
-def test_storage_failure_lets_requests_through(client, make_user):
+def test_storage_failure_lets_requests_through(client, make_user, make_workspace):
     """If Redis is down, the API keeps working (fail-open) instead of erroring."""
     alice = make_user("alice@example.test")
+    make_workspace("Alice Co", alice)
     with patch.object(limiter.limiter, "hit", side_effect=ConnectionError("redis down")):
         res = _hit(client, "POST", "/api/scan", 30, headers=auth_headers(alice))
     assert res.status_code == 400  # normal response, never 429 or 500

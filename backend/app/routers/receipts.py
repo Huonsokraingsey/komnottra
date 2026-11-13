@@ -7,7 +7,7 @@ import base64
 from datetime import datetime
 
 from app.database import get_db
-from app.models.entities import Receipt, Workspace, User
+from app.models.entities import Receipt
 from app.schemas.receipt import (
     ReceiptCreateItem,
     BatchReceiptCreateRequest,
@@ -17,7 +17,7 @@ from app.schemas.receipt import (
     ReceiptStats,
     UserBrief,
 )
-from app.core.dependencies import get_current_user
+from app.core.dependencies import WorkspaceContext, get_workspace_context, require_unlocked
 from app.core.sanitize import validate_and_sanitize_image
 from app.core.uploads import save_receipt_image
 from app.services.currency import calculate_receipt_amounts
@@ -48,8 +48,8 @@ def _receipt_type(value) -> str:
 VALID_STATUSES = {"PENDING", "APPROVED", "REJECTED", "REIMBURSED"}
 
 
-def _is_owner(user: User) -> bool:
-    return user.role == "OWNER"
+def _is_owner(ctx: WorkspaceContext) -> bool:
+    return ctx.is_owner
 
 
 def _clean_status(value) -> Optional[str]:
@@ -58,26 +58,26 @@ def _clean_status(value) -> Optional[str]:
     return s if s in VALID_STATUSES else None
 
 
-def _status_for_new_receipt(requested, user: User) -> str:
+def _status_for_new_receipt(requested, ctx: WorkspaceContext) -> str:
     """Members always submit as PENDING; owners may record a receipt as already decided."""
-    if not _is_owner(user):
+    if not _is_owner(ctx):
         return "PENDING"
     return _clean_status(requested) or "PENDING"
 
 
-def _require_owner_for_decision(user: User) -> None:
-    if not _is_owner(user):
+def _require_owner_for_decision(ctx: WorkspaceContext) -> None:
+    if not _is_owner(ctx):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only workspace owners can approve, reject or reimburse receipts.",
         )
 
 
-def _require_can_change(rec: Receipt, user: User, action: str) -> None:
+def _require_can_change(rec: Receipt, ctx: WorkspaceContext, action: str) -> None:
     """Owners can change any receipt; members only their own while it's still pending."""
-    if _is_owner(user):
+    if _is_owner(ctx):
         return
-    if rec.claimant_id != user.id:
+    if rec.claimant_id != ctx.user.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=f"You can only {action} your own receipts.",
@@ -95,30 +95,14 @@ def get_receipts(
     department: Optional[str] = Query(None),
     status_filter: Optional[str] = Query(None, alias="status"),
     currency: Optional[str] = Query(None),
-    current_user: User = Depends(get_current_user),
+    ctx: WorkspaceContext = Depends(get_workspace_context),
     db: Session = Depends(get_db),
 ):
     """
-    Retrieves all receipts scoped strictly to the authenticated user's workspace.
+    Retrieves all receipts scoped strictly to the workspace the user is working in.
     Includes multi-currency calculations and live category analytics.
     """
-    if not current_user.workspace_id:
-        return ReceiptsListResponse(
-            success=True,
-            receipts=[],
-            stats=ReceiptStats(
-                totalSpendKhr=0.0,
-                totalSpendUsd=0.0,
-                totalVatKhr=0.0,
-                pendingCount=0,
-                approvedCount=0,
-                rejectedCount=0,
-                totalCount=0,
-                categories={"Transport": 0, "Office supplies": 0, "Meals": 0, "Utilities": 0, "Other": 0},
-            )
-        )
-
-    query = db.query(Receipt).filter(Receipt.workspace_id == current_user.workspace_id)
+    query = db.query(Receipt).filter(Receipt.workspace_id == ctx.workspace.id)
 
     if department and department != "ALL":
         query = query.filter(Receipt.department == department)
@@ -258,21 +242,14 @@ def _save_data_uri_image(image_str: str, workspace_id: str) -> str:
 @router.post("")
 async def create_receipt(
     request: Request,
-    current_user: User = Depends(get_current_user),
+    ctx: WorkspaceContext = Depends(require_unlocked),
     db: Session = Depends(get_db),
 ):
     """
     Submits a single receipt or a batch array of receipts ({ receipts: [...] }).
     """
-    if not current_user.workspace_id:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="User must belong to a workspace to submit receipts."
-        )
-
-    workspace = db.query(Workspace).filter(Workspace.id == current_user.workspace_id).first()
-    if not workspace:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found.")
+    workspace, current_user = ctx.workspace, ctx.user
+    member_department = ctx.member.department
 
     body = await request.json()
 
@@ -293,7 +270,7 @@ async def create_receipt(
                 base_currency=workspace.base_currency or "KHR"
             )
 
-            status_val = _status_for_new_receipt(item.get("status"), current_user)
+            status_val = _status_for_new_receipt(item.get("status"), ctx)
             img_url = _save_data_uri_image(item.get("imageUrl", ""), workspace.id)
 
             rec = Receipt(
@@ -304,7 +281,7 @@ async def create_receipt(
                 receipt_no=item.get("receiptNo", "—"),
                 vendor_tin=item.get("vendorTin", "—"),
                 description=(str(item.get("description") or item.get("note") or "").strip() or None),
-                department=item.get("department") or current_user.department or "General",
+                department=item.get("department") or member_department or "General",
                 project=item.get("project", "General Expenses"),
                 expense_code=item.get("expenseCode", "General"),
                 payment_method=item.get("paymentMethod", "Cash"),
@@ -343,7 +320,7 @@ async def create_receipt(
         base_currency=workspace.base_currency or "KHR"
     )
 
-    status_val = _status_for_new_receipt(body.get("status"), current_user)
+    status_val = _status_for_new_receipt(body.get("status"), ctx)
     img_url = _save_data_uri_image(body.get("imageUrl", ""), workspace.id)
 
     new_rec = Receipt(
@@ -354,7 +331,7 @@ async def create_receipt(
         receipt_no=body.get("receiptNo", "—"),
         vendor_tin=body.get("vendorTin", "—"),
         description=(str(body.get("description") or body.get("note") or "").strip() or None),
-        department=body.get("department") or current_user.department or "General",
+        department=body.get("department") or member_department or "General",
         project=body.get("project", "General Expenses"),
         expense_code=body.get("expenseCode", "General"),
         payment_method=body.get("paymentMethod", "Cash"),
@@ -383,25 +360,24 @@ async def create_receipt(
 @router.patch("")
 def update_receipt(
     payload: ReceiptUpdateRequest,
-    current_user: User = Depends(get_current_user),
+    ctx: WorkspaceContext = Depends(require_unlocked),
     db: Session = Depends(get_db),
 ):
     """
     Approves, rejects, or edits single or multiple receipts.
     Strictly verifies workspace tenancy so users cannot tamper with external data.
     """
-    if not current_user.workspace_id:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No active workspace.")
+    current_user, workspace_id = ctx.user, ctx.workspace.id
 
     # 1. Batch Approve / Reject (owners only)
     if payload.ids and len(payload.ids) > 0:
-        _require_owner_for_decision(current_user)
+        _require_owner_for_decision(ctx)
         new_status = _clean_status(payload.status) if payload.status else None
         if payload.status and not new_status:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unknown receipt status.")
         query = db.query(Receipt).filter(
             Receipt.id.in_(payload.ids),
-            Receipt.workspace_id == current_user.workspace_id,
+            Receipt.workspace_id == workspace_id,
         )
         update_data = {}
         if new_status:
@@ -421,7 +397,7 @@ def update_receipt(
 
     rec = db.query(Receipt).filter(
         Receipt.id == payload.id,
-        Receipt.workspace_id == current_user.workspace_id,
+        Receipt.workspace_id == workspace_id,
     ).first()
 
     if not rec:
@@ -433,10 +409,10 @@ def update_receipt(
         if not new_status:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unknown receipt status.")
         if new_status != rec.status:
-            _require_owner_for_decision(current_user)
+            _require_owner_for_decision(ctx)
     if payload.rejectionReason is not None:
-        _require_owner_for_decision(current_user)
-    _require_can_change(rec, current_user, "edit")
+        _require_owner_for_decision(ctx)
+    _require_can_change(rec, ctx, "edit")
 
     if payload.payee is not None:
         rec.payee = payload.payee.strip()
@@ -470,9 +446,9 @@ def update_receipt(
 
     # Recalculate if amounts changed
     if payload.total is not None or payload.currency is not None:
-        workspace = db.query(Workspace).filter(Workspace.id == current_user.workspace_id).first()
-        rate = workspace.exchange_rate if workspace else 4100.0
-        base_curr = workspace.base_currency if workspace else "KHR"
+        workspace = ctx.workspace
+        rate = workspace.exchange_rate or 4100.0
+        base_curr = workspace.base_currency or "KHR"
         new_total = payload.total if payload.total is not None else rec.total
         new_curr = payload.currency if payload.currency is not None else rec.currency
         vat_val = payload.vat if payload.vat is not None else rec.vat
@@ -510,24 +486,21 @@ def update_receipt(
 @router.delete("")
 def delete_receipt(
     id: str = Query(...),
-    current_user: User = Depends(get_current_user),
+    ctx: WorkspaceContext = Depends(require_unlocked),
     db: Session = Depends(get_db),
 ):
     """
     Deletes a receipt with strict tenant authorization check.
     """
-    if not current_user.workspace_id:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No active workspace.")
-
     rec = db.query(Receipt).filter(
         Receipt.id == id,
-        Receipt.workspace_id == current_user.workspace_id,
+        Receipt.workspace_id == ctx.workspace.id,
     ).first()
 
     if not rec:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Receipt not found.")
 
-    _require_can_change(rec, current_user, "delete")
+    _require_can_change(rec, ctx, "delete")
 
     db.delete(rec)
     db.commit()

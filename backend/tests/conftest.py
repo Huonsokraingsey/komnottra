@@ -18,6 +18,7 @@ os.environ.update({
     "GOOGLE_CLIENT_ID": "",
     "GOOGLE_CLIENT_SECRET": "",
     "RESEND_API_KEY": "",
+    "UPLOAD_DIR": os.path.join(_db_dir, "uploads"),
 })
 
 import pytest  # noqa: E402
@@ -28,7 +29,7 @@ import app.models  # noqa: E402,F401
 from app.main import app  # noqa: E402
 from app.core.rate_limit import limiter  # noqa: E402
 from app.core.security import create_access_token  # noqa: E402
-from app.models.entities import User, Workspace, WorkspaceInvite  # noqa: E402
+from app.models.entities import User, Workspace, WorkspaceInvite, WorkspaceMember  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -58,10 +59,14 @@ def auth_headers(user: User) -> dict:
 
 @pytest.fixture
 def make_user(db):
+    """A user, optionally added to a workspace with the given role there."""
     def _make(email: str, role: str = "MEMBER", workspace: Workspace | None = None) -> User:
-        user = User(email=email, name=email.split("@")[0], role=role,
-                    workspace_id=workspace.id if workspace else None)
+        user = User(email=email, name=email.split("@")[0])
         db.add(user)
+        db.flush()
+        if workspace:
+            db.add(WorkspaceMember(workspace_id=workspace.id, user_id=user.id, role=role))
+            user.current_workspace_id = workspace.id
         db.commit()
         db.refresh(user)
         return user
@@ -69,12 +74,28 @@ def make_user(db):
 
 
 @pytest.fixture
-def owner_with_invites(db, make_user):
+def make_workspace(db, make_user):
+    """A workspace owned by `owner` (on their plan), with them as OWNER."""
+    def _make(name: str, owner: User) -> Workspace:
+        ws = Workspace(name=name, owner_id=owner.id)
+        db.add(ws)
+        db.flush()
+        db.add(WorkspaceMember(workspace_id=ws.id, user_id=owner.id, role="OWNER"))
+        owner.current_workspace_id = ws.id
+        db.commit()
+        db.refresh(ws)
+        return ws
+    return _make
+
+
+@pytest.fixture
+def owner_with_invites(db, make_user, make_workspace):
     """An owner, their workspace, and two pending invites."""
-    ws = Workspace(name="Acme")
-    db.add(ws)
-    db.commit()
-    owner = make_user("owner@acme.test", role="OWNER", workspace=ws)
+    owner = make_user("owner@acme.test")
+    ws = make_workspace("Acme", owner)
+    # The Free plan has one seat; these tests are about rate limits, not seats.
+    from app.services.subscriptions import change_plan, get_subscription
+    change_plan(db, get_subscription(db, owner.id), "SMART")
     invites = []
     for email in ("dara@acme.test", "sokha@acme.test"):
         inv = WorkspaceInvite(workspace_id=ws.id, email=email, role="MEMBER", invited_by_id=owner.id)

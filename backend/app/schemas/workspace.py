@@ -47,6 +47,18 @@ class WorkspaceInviteRequest(BaseModel):
     role: Optional[str] = "MEMBER"
 
 
+class WorkspaceSwitchRequest(BaseModel):
+    workspaceId: str = Field(..., max_length=64)
+
+
+class WorkspaceDeleteRequest(BaseModel):
+    confirmName: str = Field(..., max_length=200)  # the workspace's name, typed to confirm
+
+
+class ActiveWorkspacesRequest(BaseModel):
+    workspaceIds: List[str] = Field(..., max_length=100)
+
+
 class MemberBrief(BaseModel):
     id: str
     name: Optional[str] = None
@@ -54,6 +66,7 @@ class MemberBrief(BaseModel):
     image: Optional[str] = None
     role: str
     department: Optional[str] = None
+    isPlanOwner: bool = False  # the workspace runs on this person's plan; they can't be removed
 
     class Config:
         from_attributes = True
@@ -90,5 +103,4 @@ class InviteDetails(BaseModel):
     signedIn: bool = False
     emailMatches: bool = False
     isMember: bool = False
-    inOtherWorkspace: bool = False
     viewerEmail: Optional[str] = None
