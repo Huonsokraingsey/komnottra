@@ -34,26 +34,14 @@ export default function LandingPage() {
         <div className={`${styles.container} ${styles.navInner}`}>
           {/* Logo */}
           <Link href="/" className={styles.brandLink}>
-            <div
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: 10,
-                background: '#FFFFFF',
-                border: '1px solid #E2D9CD',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: '0 2px 6px rgba(0,0,0,0.04)',
-              }}
-            >
+            <div className={styles.brandMark}>
               <ReceiptIcon size={24} />
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.1 }}>
-              <span style={{ fontSize: 18, fontWeight: 800, color: '#1F1916', letterSpacing: '-0.02em' }}>
+            <div className={styles.brandText}>
+              <span className={styles.brandName}>
                 Komnottra
               </span>
-              <span className={styles.khmerFont} style={{ fontSize: 11, color: '#7A222B', fontWeight: 700 }}>
+              <span className={`${styles.khmerFont} ${styles.brandKhmer}`}>
                 កំណត់ត្រា
               </span>
             </div>
@@ -104,13 +92,13 @@ export default function LandingPage() {
           {/* Left Column */}
           <div className={styles.heroLeft}>
             <div className={styles.pillBadge}>
-              <span style={{ color: '#E8BA5A' }}>✦</span>
+              <span className={styles.accentGold}>✦</span>
               AI RECEIPT CAPTURE · MADE IN CAMBODIA
             </div>
 
             <h1 className={styles.heroTitle}>
               Snap a receipt. <br />
-              <span style={{ color: '#7A222B' }}>Get clean books.</span>
+              <span className={styles.accentBrand}>Get clean books.</span>
             </h1>
 
             <p className={styles.heroSubtitle}>
@@ -132,11 +120,11 @@ export default function LandingPage() {
           <div className={styles.heroRight}>
             <div className={styles.previewApprovalCard}>
               <div className={styles.previewHeader}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div className={styles.previewHeadLeft}>
                   <span className={styles.previewHeaderTitle}>Approvals</span>
                   <span className={styles.previewBadgeNew}>3 Pending</span>
                 </div>
-                <span style={{ fontSize: 11, color: '#8C8075', fontWeight: 600 }}>Example</span>
+                <span className={styles.previewExample}>Example</span>
               </div>
 
               {/* Receipt Items Mockup */}
@@ -330,11 +318,11 @@ export default function LandingPage() {
                 <span className={styles.mockupValue}>KHR 1,655 ($0.41)</span>
               </div>
               <div className={styles.mockupHighlightBox}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: 13, fontWeight: 700, color: '#7A222B' }}>Total</span>
-                  <span style={{ fontSize: 18, fontWeight: 850, color: '#1F1916' }}>KHR 18,200 ($4.55)</span>
+                <div className={styles.mockupTotalRow}>
+                  <span className={styles.mockupTotalLabel}>Total</span>
+                  <span className={styles.mockupTotalValue}>KHR 18,200 ($4.55)</span>
                 </div>
-                <span style={{ fontSize: 11, color: '#8C8075' }}>Currency detected: KHR · Converted at your rate of 4,000 KHR/USD</span>
+                <span className={styles.mockupNote}>Currency detected: KHR · Converted at your rate of 4,000 KHR/USD</span>
               </div>
             </div>
           </div>
@@ -377,15 +365,15 @@ export default function LandingPage() {
                 <span className={styles.mockupBadgeBurgundy}>Example</span>
               </div>
               <div className={styles.mockupGrid2}>
-                <div style={{ background: '#FAF7F2', padding: 14, borderRadius: 10, textAlign: 'center' }}>
-                  <div style={{ fontSize: 11, color: '#8C8075', fontWeight: 700 }}>ON THE RECEIPT</div>
-                  <div style={{ fontSize: 22, fontWeight: 850, color: '#7A222B', marginTop: 4 }}>$25.00</div>
-                  <div style={{ fontSize: 11, color: '#15803D', fontWeight: 600 }}>Billed in USD</div>
+                <div className={styles.currencyBox}>
+                  <div className={styles.currencyBoxLabel}>ON THE RECEIPT</div>
+                  <div className={`${styles.currencyBoxValue} ${styles.accentBrand}`}>$25.00</div>
+                  <div className={`${styles.currencyBoxSub} ${styles.textSuccess}`}>Billed in USD</div>
                 </div>
-                <div style={{ background: '#FAF7F2', padding: 14, borderRadius: 10, textAlign: 'center' }}>
-                  <div style={{ fontSize: 11, color: '#8C8075', fontWeight: 700 }}>IN RIEL</div>
-                  <div style={{ fontSize: 22, fontWeight: 850, color: '#1F1916', marginTop: 4 }}>100,000 <span className={styles.khmerFont}>៛</span></div>
-                  <div style={{ fontSize: 11, color: '#8C8075', fontWeight: 600 }}>@ 4,000 KHR/USD</div>
+                <div className={styles.currencyBox}>
+                  <div className={styles.currencyBoxLabel}>IN RIEL</div>
+                  <div className={styles.currencyBoxValue}>100,000 <span className={styles.khmerFont}>៛</span></div>
+                  <div className={styles.currencyBoxSub}>@ 4,000 KHR/USD</div>
                 </div>
               </div>
               <div className={styles.mockupRow}>
@@ -394,7 +382,7 @@ export default function LandingPage() {
               </div>
               <div className={styles.mockupRow}>
                 <span className={styles.mockupLabel}>Items check</span>
-                <span style={{ color: '#15803D', fontWeight: 700 }}>Items add up to the total ✓</span>
+                <span className={styles.mockupOk}>Items add up to the total ✓</span>
               </div>
             </div>
           </div>
@@ -448,9 +436,9 @@ export default function LandingPage() {
                 <span className={styles.mockupLabel}>Submitted by</span>
                 <span className={styles.mockupValue}>Sokha (Member)</span>
               </div>
-              <div style={{ background: '#FFFBEB', border: '1px solid #FCD34D', borderRadius: 8, padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontSize: 16 }}>⏳</span>
-                <span style={{ fontSize: 12, color: '#92400E', fontWeight: 600 }}>
+              <div className={styles.statusWaiting}>
+                <span className={styles.statusWaitingIcon}>⏳</span>
+                <span className={styles.statusWaitingText}>
                   Waiting for an owner to approve
                 </span>
               </div>
@@ -494,40 +482,40 @@ export default function LandingPage() {
                 <span className={styles.mockupTitle}>Export</span>
                 <span className={styles.mockupBadgeBurgundy}>Excel (.xlsx)</span>
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 12, border: '1px solid #C8A85B', background: '#FDF9F0', borderRadius: 10 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <span style={{ fontSize: 18 }}>📊</span>
+              <div className={styles.exportList}>
+                <div className={`${styles.exportRow} ${styles.exportRowDefault}`}>
+                  <div className={styles.exportRowMain}>
+                    <span className={styles.exportIcon}>📊</span>
                     <div>
-                      <div style={{ fontSize: 13, fontWeight: 750, color: '#1F1916' }}>Expense ledger</div>
-                      <div style={{ fontSize: 11, color: '#8C8075' }}>Both currencies + VAT breakdown</div>
+                      <div className={styles.exportName}>Expense ledger</div>
+                      <div className={styles.exportDesc}>Both currencies + VAT breakdown</div>
                     </div>
                   </div>
-                  <span style={{ fontSize: 11, fontWeight: 700, color: '#7A222B', background: 'rgba(122,34,43,0.08)', padding: '4px 8px', borderRadius: 6 }}>
+                  <span className={styles.exportBadge}>
                     Default
                   </span>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 12, border: '1px solid #EFE8DE', background: '#FAF7F2', borderRadius: 10 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <span style={{ fontSize: 18 }}>🧾</span>
+                <div className={styles.exportRow}>
+                  <div className={styles.exportRowMain}>
+                    <span className={styles.exportIcon}>🧾</span>
                     <div>
-                      <div style={{ fontSize: 13, fontWeight: 750, color: '#1F1916' }}>GDT Purchase Record</div>
-                      <div style={{ fontSize: 11, color: '#8C8075' }}>Approved expenses for one month</div>
+                      <div className={styles.exportName}>GDT Purchase Record</div>
+                      <div className={styles.exportDesc}>Approved expenses for one month</div>
                     </div>
                   </div>
-                  <span style={{ fontSize: 12, color: '#8C8075' }}>Download</span>
+                  <span className={styles.exportAction}>Download</span>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 12, border: '1px solid #EFE8DE', background: '#FAF7F2', borderRadius: 10 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <span style={{ fontSize: 18 }}>💵</span>
+                <div className={styles.exportRow}>
+                  <div className={styles.exportRowMain}>
+                    <span className={styles.exportIcon}>💵</span>
                     <div>
-                      <div style={{ fontSize: 13, fontWeight: 750, color: '#1F1916' }}>GDT Sales Record</div>
-                      <div style={{ fontSize: 11, color: '#8C8075' }}>Approved income for one month</div>
+                      <div className={styles.exportName}>GDT Sales Record</div>
+                      <div className={styles.exportDesc}>Approved income for one month</div>
                     </div>
                   </div>
-                  <span style={{ fontSize: 12, color: '#8C8075' }}>Download</span>
+                  <span className={styles.exportAction}>Download</span>
                 </div>
               </div>
             </div>
@@ -617,9 +605,9 @@ export default function LandingPage() {
             <table className={styles.compTable}>
               <thead>
                 <tr>
-                  <th style={{ width: '25%' }}>Task</th>
-                  <th style={{ width: '37.5%', color: '#8C8075' }}>By hand</th>
-                  <th style={{ width: '37.5%', color: '#7A222B' }}>With Komnottra</th>
+                  <th className={styles.compColTask}>Task</th>
+                  <th className={styles.compColHand}>By hand</th>
+                  <th className={styles.compColUs}>With Komnottra</th>
                 </tr>
               </thead>
               <tbody>
@@ -694,7 +682,7 @@ export default function LandingPage() {
             <div className={styles.priceCard}>
               <div>
                 <div className={styles.priceTierName}>Free</div>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
+                <div className={styles.priceRow}>
                   <span className={styles.priceAmount}>$0</span>
                   <span className={styles.pricePerMonth}>/ month</span>
                 </div>
@@ -716,7 +704,7 @@ export default function LandingPage() {
               <div className={styles.popularBadge}>POPULAR</div>
               <div>
                 <div className={styles.priceTierName}>Smart</div>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
+                <div className={styles.priceRow}>
                   <span className={styles.priceAmount}>$20</span>
                   <span className={styles.pricePerMonth}>/ month</span>
                 </div>
@@ -736,7 +724,7 @@ export default function LandingPage() {
             <div className={styles.priceCard}>
               <div>
                 <div className={styles.priceTierName}>Growth</div>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
+                <div className={styles.priceRow}>
                   <span className={styles.priceAmount}>$30</span>
                   <span className={styles.pricePerMonth}>/ month</span>
                 </div>
@@ -755,8 +743,8 @@ export default function LandingPage() {
             <div className={styles.priceCard}>
               <div>
                 <div className={styles.priceTierName}>Enterprise</div>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
-                  <span className={styles.priceAmount} style={{ fontSize: 28 }}>Custom</span>
+                <div className={styles.priceRow}>
+                  <span className={`${styles.priceAmount} ${styles.priceAmountWord}`}>Custom</span>
                 </div>
                 <ul className={styles.priceFeaturesList}>
                   <li className={styles.priceFeatureItem}>✓ <strong>Unlimited</strong> receipts</li>
@@ -775,21 +763,21 @@ export default function LandingPage() {
       {/* ================= SECURITY SECTION (DARK NAVY) ================= */}
       <section id="security" className={styles.securitySection}>
         <div className={styles.container}>
-          <div style={{ textAlign: 'center', maxWidth: 720, margin: '0 auto 40px auto' }}>
-            <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.08em', color: '#E8BA5A', textTransform: 'uppercase', marginBottom: 8 }}>
+          <div className={styles.securityHead}>
+            <div className={styles.securityPreTitle}>
               DATA & PRIVACY
             </div>
-            <h2 style={{ fontSize: 36, fontWeight: 850, margin: '0 0 14px 0', letterSpacing: '-0.02em' }}>
+            <h2 className={styles.securityTitle}>
               Your financial data stays yours
             </h2>
-            <p style={{ fontSize: 15, color: '#CBD5E1', lineHeight: 1.6, margin: 0 }}>
+            <p className={styles.securityDesc}>
               Receipts hold sensitive business and tax information. Here is how Komnottra looks after it.
             </p>
           </div>
 
           <div className={styles.securityGrid}>
             <div className={styles.securityCard}>
-              <div style={{ fontSize: 24, marginBottom: 12 }}>🔒</div>
+              <div className={styles.securityIcon}>🔒</div>
               <h4 className={styles.securityCardTitle}>Encrypted connection</h4>
               <p className={styles.securityCardDesc}>
                 Everything between your device and Komnottra travels over HTTPS.
@@ -797,7 +785,7 @@ export default function LandingPage() {
             </div>
 
             <div className={styles.securityCard}>
-              <div style={{ fontSize: 24, marginBottom: 12 }}>🏢</div>
+              <div className={styles.securityIcon}>🏢</div>
               <h4 className={styles.securityCardTitle}>Private to your business</h4>
               <p className={styles.securityCardDesc}>
                 Each business has its own workspace. Only the people you invite can see its receipts.
@@ -805,7 +793,7 @@ export default function LandingPage() {
             </div>
 
             <div className={styles.securityCard}>
-              <div style={{ fontSize: 24, marginBottom: 12 }}>👥</div>
+              <div className={styles.securityIcon}>👥</div>
               <h4 className={styles.securityCardTitle}>Owner & member roles</h4>
               <p className={styles.securityCardDesc}>
                 Members submit receipts. Only owners approve them, change settings and manage the team.
@@ -813,7 +801,7 @@ export default function LandingPage() {
             </div>
 
             <div className={styles.securityCard}>
-              <div style={{ fontSize: 24, marginBottom: 12 }}>🔑</div>
+              <div className={styles.securityIcon}>🔑</div>
               <h4 className={styles.securityCardTitle}>Sign in with Google</h4>
               <p className={styles.securityCardDesc}>
                 No new password to remember, and Komnottra never stores one.
@@ -901,25 +889,15 @@ export default function LandingPage() {
         <div className={`${styles.container} ${styles.footerGrid}`}>
           {/* Brand Col */}
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-              <div
-                style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 8,
-                  background: '#FFFFFF',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
+            <div className={styles.footerBrand}>
+              <div className={styles.footerBrandMark}>
                 <ReceiptIcon size={20} />
               </div>
-              <span style={{ fontSize: 18, fontWeight: 800, color: '#FFFFFF' }}>
+              <span className={styles.footerBrandName}>
                 Komnottra · <span className={styles.khmerFont}>កំណត់ត្រា</span>
               </span>
             </div>
-            <p style={{ color: '#A89C8F', lineHeight: 1.6, maxWidth: 280, margin: 0, fontSize: 13 }}>
+            <p className={styles.footerTagline}>
               Smart AI receipt capture and dual-currency bookkeeping automation. Proudly built for Cambodian businesses.
             </p>
           </div>
@@ -958,12 +936,12 @@ export default function LandingPage() {
         </div>
 
         <div className={`${styles.container} ${styles.footerBottom}`}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+          <div className={styles.footerBottomRow}>
             <div>
               © {new Date().getFullYear()} Komnottra (<span className={styles.khmerFont}>កំណត់ត្រា</span>). All rights reserved.
             </div>
-            <div style={{ display: 'flex', gap: 20 }}>
-              <a href="#security" style={{ color: '#8C8075', textDecoration: 'none' }}>Data & privacy</a>
+            <div className={styles.footerLinks}>
+              <a href="#security" className={styles.footerLink}>Data & privacy</a>
             </div>
           </div>
         </div>
