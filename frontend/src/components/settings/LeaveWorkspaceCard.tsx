@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { LogOut } from 'lucide-react';
-import { useLeaveWorkspace } from '@/lib/usePlanUsage';
+import { useLeaveWorkspace } from '@/hooks/useWorkspaces';
 import styles from '@/styles/dashboard.module.css';
 
 /**
