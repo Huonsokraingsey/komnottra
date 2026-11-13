@@ -143,9 +143,22 @@ export const TRANSLATIONS = {
 };
 
 
+export type PlanKey = 'FREE' | 'SMART' | 'GROWTH' | 'ENTERPRISE';
+
+/** A pricing plan as defined in backend/app/core/plans.py (null = unlimited / custom price). */
+export interface Plan {
+  key: PlanKey;
+  name: string;
+  price: number | null;
+  receipts: number | null;
+  users: number | null;
+  features: string[];
+  popular: boolean;
+}
+
 /** This month's plan usage for the workspace (null limit = unlimited). */
 export interface PlanUsage {
-  plan: 'FREE' | 'SMART' | 'GROWTH' | 'ENTERPRISE';
+  plan: PlanKey;
   planName: string;
   month: string;
   receiptsUsed: number;

@@ -9,7 +9,7 @@ from app.core.dependencies import get_current_user
 from app.core.rate_limit import limiter, rate_limit_exceeded_handler, global_rate_limit
 from app.core.uploads import find_receipt_image
 from app.models.entities import User
-from app.routers import auth, scan, receipts, workspace, export
+from app.routers import auth, scan, receipts, workspace, export, plans
 from slowapi.errors import RateLimitExceeded
 
 # Configure structured logging
@@ -96,6 +96,7 @@ app.include_router(scan.router)
 app.include_router(receipts.router)
 app.include_router(workspace.router)
 app.include_router(export.router)
+app.include_router(plans.router)
 
 
 @app.get("/healthz")
