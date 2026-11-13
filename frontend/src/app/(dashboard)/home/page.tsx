@@ -86,7 +86,7 @@ export default function DashboardHomePage() {
       </div>
       <div className={styles.emptyStateTitle}>No transactions yet</div>
       <div className={styles.emptyStateText}>Scan or upload a receipt to start tracking your expenses.</div>
-      <Link href="/scan" className={styles.btnPrimary} style={{ marginTop: '16px' }}>
+      <Link href="/scan" className={`${styles.btnPrimary} ${styles.emptyStateAction}`}>
         <Camera size={15} /> Scan a receipt
       </Link>
     </div>
@@ -123,7 +123,7 @@ export default function DashboardHomePage() {
 
           {/* Live Rate Box */}
           <div className={styles.liveRateBox}>
-            <span style={{ color: 'var(--text-3)', fontWeight: 600 }}>1$ =</span>
+            <span className={styles.rateLabel}>1$ =</span>
             <input
               type="number"
               aria-label="Exchange rate in riel per US dollar"
@@ -136,17 +136,9 @@ export default function DashboardHomePage() {
               }}
               disabled={!isOwner}
               title={isOwner ? undefined : 'Only workspace owners can change this'}
-              style={{
-                width: '56px',
-                border: 'none',
-                background: 'transparent',
-                fontWeight: 800,
-                color: 'var(--brand)',
-                textAlign: 'right',
-                outline: 'none',
-              }}
+              className={styles.rateInput}
             />
-            <span style={{ color: 'var(--text-3)', fontWeight: 700 }}>៛</span>
+            <span className={styles.rateSymbol}>៛</span>
           </div>
         </div>
       </div>
@@ -155,44 +147,44 @@ export default function DashboardHomePage() {
       <div className={styles.kpiGrid}>
         {/* Total Income */}
         <div className={styles.kpiCard}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-3)', marginBottom: '8px' }}>
-            <span style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase' }}>Total Income</span>
+          <div className={styles.kpiHead}>
+            <span className={styles.kpiLabel}>Total Income</span>
             <ArrowDownLeft size={16} color="#0F766E" />
           </div>
-          <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--teal)' }}>{displayIncome}</div>
-          <div style={{ fontSize: '12px', color: 'var(--text-3)', marginTop: '4px' }}>{subIncome}</div>
+          <div className={`${styles.kpiValue} ${styles.kpiValueIncome}`}>{displayIncome}</div>
+          <div className={styles.kpiSub}>{subIncome}</div>
         </div>
 
         {/* Total Expenses */}
         <div className={styles.kpiCard}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-3)', marginBottom: '8px' }}>
-            <span style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase' }}>Total Expenses</span>
+          <div className={styles.kpiHead}>
+            <span className={styles.kpiLabel}>Total Expenses</span>
             <ArrowUpRight size={16} color="#7A222B" />
           </div>
-          <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--brand)' }}>{displayExpense}</div>
-          <div style={{ fontSize: '12px', color: 'var(--text-3)', marginTop: '4px' }}>{subExpense}</div>
+          <div className={`${styles.kpiValue} ${styles.kpiValueExpense}`}>{displayExpense}</div>
+          <div className={styles.kpiSub}>{subExpense}</div>
         </div>
 
         {/* Approved Receipts */}
         <div className={styles.kpiCard}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-3)', marginBottom: '8px' }}>
-            <span style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase' }}>Approved Receipts</span>
+          <div className={styles.kpiHead}>
+            <span className={styles.kpiLabel}>Approved Receipts</span>
             <CheckCircle2 size={16} color="#137333" />
           </div>
-          <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--ink)' }}>{approvedCount} Receipts</div>
+          <div className={styles.kpiValue}>{approvedCount} Receipts</div>
         </div>
 
         {/* Pending Approvals */}
         <div className={styles.kpiCard}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-3)', marginBottom: '8px' }}>
-            <span style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase' }}>Pending Approvals</span>
+          <div className={styles.kpiHead}>
+            <span className={styles.kpiLabel}>Pending Approvals</span>
             <AlertCircle size={16} color="#F59E0B" />
           </div>
-          <div style={{ fontSize: '24px', fontWeight: 800, color: pendingCount > 0 ? 'var(--warning)' : 'var(--ink)' }}>
+          <div className={`${styles.kpiValue} ${pendingCount > 0 ? styles.kpiValueWarning : ''}`}>
             {pendingCount} Pending
           </div>
-          <div style={{ fontSize: '12px', color: 'var(--text-3)', marginTop: '4px' }}>
-            <Link href="/approvals" style={{ color: 'var(--brand)', fontWeight: 700, textDecoration: 'none' }}>
+          <div className={styles.kpiSub}>
+            <Link href="/approvals" className={styles.kpiLink}>
               Review queue →
             </Link>
           </div>
@@ -232,10 +224,10 @@ export default function DashboardHomePage() {
                   const hasTin = Boolean(r.vendorTin && r.vendorTin !== '—');
                   return (
                     <tr key={r.id} className={styles.clickableRow} onClick={() => handleOpenEditReceipt(r)}>
-                      <td style={{ whiteSpace: 'nowrap', color: 'var(--text-2)' }}>{formatDisplayDate(r.date)}</td>
+                      <td className={styles.cellDate}>{formatDisplayDate(r.date)}</td>
                       <td>
-                        <div style={{ fontWeight: 700 }}>{r.payee}</div>
-                        <div style={{ fontSize: '11px', color: 'var(--text-3)' }}>#{r.receiptNo || '—'}</div>
+                        <div className={styles.cellStrong}>{r.payee}</div>
+                        <div className={styles.cellSub}>#{r.receiptNo || '—'}</div>
                       </td>
                       <td>
                         <span className={`${styles.tag} ${isIncome ? styles.tagIncome : styles.tagExpense}`}>
@@ -245,11 +237,11 @@ export default function DashboardHomePage() {
                       </td>
                       <td>
                         {hasTin ? (
-                          <span style={{ fontSize: '12px', color: 'var(--teal)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                          <span className={styles.tinOk}>
                             <ShieldCheck size={13} /> {r.vendorTin}
                           </span>
                         ) : (
-                          <span style={{ fontSize: '12px', color: 'var(--text-3)' }}>Unregistered</span>
+                          <span className={styles.tinNone}>Unregistered</span>
                         )}
                       </td>
                       <td>
@@ -258,11 +250,11 @@ export default function DashboardHomePage() {
                       <td>
                         <span className={`${styles.tag} ${statusTagClass(r.status)}`}>{statusLabel(r.status)}</span>
                       </td>
-                      <td className={styles.alignRight} style={{ whiteSpace: 'nowrap' }}>
+                      <td className={`${styles.alignRight} ${styles.nowrap}`}>
                         <div className={isIncome ? styles.batchCardAmountIncome : styles.batchCardAmountExpense}>
                           {formatAmount(r)}
                         </div>
-                        <div style={{ fontSize: '11px', color: 'var(--text-3)' }}>
+                        <div className={styles.cellSub}>
                           {r.currency === 'USD'
                             ? `≈ ${Math.round(r.total * exchangeRate).toLocaleString()} ៛`
                             : `≈ $${(r.total / exchangeRate).toFixed(2)}`}
