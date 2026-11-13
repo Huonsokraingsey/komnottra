@@ -17,6 +17,8 @@ import { useCurrentUser } from '@/hooks/useSession';
 import { useWorkspaceInfo } from '@/hooks/useWorkspaceSettings';
 import { useUpdateWorkspace } from '@/hooks/useWorkspaceSettings';
 import styles from '@/styles/dashboard.module.css';
+import { formatDisplayDate } from '@/lib/dateUtils';
+import { ReceiptRowList, statusTagClass, statusLabel, formatAmount } from '@/components/ReceiptRowList';
 
 const usd = (n: number) =>
   `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -76,6 +78,19 @@ export default function DashboardHomePage() {
   };
 
   const baseCurrency = workspaceSettings.baseCurrency === 'USD' ? 'USD' : 'KHR';
+
+  const emptyState = (
+    <div className={styles.emptyState}>
+      <div className={styles.emptyStateIcon}>
+        <Receipt size={24} />
+      </div>
+      <div className={styles.emptyStateTitle}>No transactions yet</div>
+      <div className={styles.emptyStateText}>Scan or upload a receipt to start tracking your expenses.</div>
+      <Link href="/scan" className={styles.btnPrimary} style={{ marginTop: '16px' }}>
+        <Camera size={15} /> Scan a receipt
+      </Link>
+    </div>
+  );
 
   return (
     <div className={styles.homeContainer}>
@@ -184,115 +199,74 @@ export default function DashboardHomePage() {
         </div>
       </div>
 
-      {/* Receipts Table */}
-      <div style={{ background: 'var(--surface)', borderRadius: '14px', border: '1px solid var(--border)', overflow: 'hidden' }}>
-        <div style={{ padding: '18px 20px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-          <div>
-            <h2 style={{ fontSize: '16px', fontWeight: 800, margin: 0, color: 'var(--ink)' }}>Transactions</h2>
-            <div style={{ fontSize: '12px', color: 'var(--text-3)', marginTop: '2px' }}>
-              Tap any receipt to inspect the line items, VAT, and breakdown
-            </div>
-          </div>
+      {/* Transactions */}
+      <div className={styles.dataCard}>
+        <div className={styles.dataCardHead}>
+          <h2 className={styles.dataCardTitle}>Transactions</h2>
+          <div className={styles.dataCardSub}>Tap a receipt to see its photo, line items and VAT</div>
         </div>
 
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
+        <ReceiptRowList receipts={receipts} onOpen={handleOpenEditReceipt} empty={emptyState} />
+
+        <div className={`${styles.dataTableScroll} ${styles.desktopOnly}`}>
+          <table className={styles.dataTable}>
             <thead>
-              <tr style={{ background: 'var(--surface-muted)', borderBottom: '1px solid var(--border)', color: 'var(--text-2)', fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                <th style={{ padding: '12px 16px' }}>Date</th>
-                <th style={{ padding: '12px 16px' }}>Vendor / Payee</th>
-                <th style={{ padding: '12px 16px' }}>Type</th>
-                <th style={{ padding: '12px 16px' }}>TIN Status</th>
-                <th style={{ padding: '12px 16px' }}>Category</th>
-                <th style={{ padding: '12px 16px' }}>Status</th>
-                <th style={{ padding: '12px 16px', textAlign: 'right' }}>Amount</th>
-                <th style={{ padding: '12px 16px', textAlign: 'center' }}>Inspect</th>
+              <tr>
+                <th>Date</th>
+                <th>Vendor / Payee</th>
+                <th>Type</th>
+                <th>TIN</th>
+                <th>Category</th>
+                <th>Status</th>
+                <th className={styles.alignRight}>Amount</th>
               </tr>
             </thead>
             <tbody>
               {receipts.length === 0 ? (
                 <tr>
-                  <td colSpan={8} style={{ textAlign: 'center', padding: '56px 20px', color: 'var(--text-3)', background: 'var(--surface)' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', maxWidth: '360px', margin: '0 auto' }}>
-                      <div style={{ width: '52px', height: '52px', borderRadius: '50%', background: 'var(--surface-muted)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--brand)' }}>
-                        <Receipt size={24} />
-                      </div>
-                      <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--ink)' }}>No Transactions Yet</div>
-                      <div style={{ fontSize: '13px', color: 'var(--text-2)', lineHeight: 1.5 }}>
-                        Your ledger is clean. Scan or upload a receipt to begin tracking your expenses.
-                      </div>
-                      <Link
-                        href="/scan"
-                        style={{ marginTop: '6px', background: 'var(--brand)', color: 'var(--surface)', padding: '9px 18px', borderRadius: '8px', fontSize: '13px', fontWeight: 700, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px', boxShadow: '0 2px 8px rgba(122, 34, 43, 0.2)' }}
-                      >
-                        <Camera size={15} /> Scan Receipt
-                      </Link>
-                    </div>
-                  </td>
+                  <td colSpan={7}>{emptyState}</td>
                 </tr>
               ) : (
-                receipts.map((r, idx) => {
-                  const isApproved = r.status === 'APPROVED' || r.status === 'REIMBURSED';
+                receipts.map((r) => {
                   const isIncome = r.type === 'INCOME';
                   const hasTin = Boolean(r.vendorTin && r.vendorTin !== '—');
                   return (
-                    <tr
-                      key={r.id || idx}
-                      onClick={() => handleOpenEditReceipt(r)}
-                      style={{ borderBottom: '1px solid var(--border)', cursor: 'pointer', transition: 'background 0.15s ease', backgroundColor: idx % 2 === 0 ? 'var(--surface)' : 'var(--surface-subtle)' }}
-                    >
-                      <td style={{ padding: '14px 16px', whiteSpace: 'nowrap', color: 'var(--text-2)' }}>{r.date}</td>
-                      <td style={{ padding: '14px 16px' }}>
-                        <div style={{ fontWeight: 700, color: 'var(--ink)' }}>{r.payee}</div>
+                    <tr key={r.id} className={styles.clickableRow} onClick={() => handleOpenEditReceipt(r)}>
+                      <td style={{ whiteSpace: 'nowrap', color: 'var(--text-2)' }}>{formatDisplayDate(r.date)}</td>
+                      <td>
+                        <div style={{ fontWeight: 700 }}>{r.payee}</div>
                         <div style={{ fontSize: '11px', color: 'var(--text-3)' }}>#{r.receiptNo || '—'}</div>
                       </td>
-                      <td style={{ padding: '14px 16px' }}>
-                        <span style={{ fontSize: '11px', fontWeight: 800, padding: '3px 8px', borderRadius: '6px', background: isIncome ? 'var(--success-bg)' : 'var(--danger-bg)', color: isIncome ? 'var(--teal)' : 'var(--brand)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                          {isIncome ? (
-                            <>
-                              <ArrowDownLeft size={11} /> Income
-                            </>
-                          ) : (
-                            <>
-                              <ArrowUpRight size={11} /> Expense
-                            </>
-                          )}
+                      <td>
+                        <span className={`${styles.tag} ${isIncome ? styles.tagIncome : styles.tagExpense}`}>
+                          {isIncome ? <ArrowDownLeft size={11} /> : <ArrowUpRight size={11} />}
+                          {isIncome ? 'Income' : 'Expense'}
                         </span>
                       </td>
-                      <td style={{ padding: '14px 16px' }}>
+                      <td>
                         {hasTin ? (
-                          <span style={{ fontSize: '11px', color: 'var(--teal)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                          <span style={{ fontSize: '12px', color: 'var(--teal)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
                             <ShieldCheck size={13} /> {r.vendorTin}
                           </span>
                         ) : (
-                          <span style={{ fontSize: '11px', color: 'var(--text-3)' }}>Unregistered</span>
+                          <span style={{ fontSize: '12px', color: 'var(--text-3)' }}>Unregistered</span>
                         )}
                       </td>
-                      <td style={{ padding: '14px 16px' }}>
-                        <span style={{ background: 'var(--surface-muted)', color: 'var(--text-2)', fontSize: '11px', fontWeight: 700, padding: '3px 8px', borderRadius: '6px' }}>
-                          {r.expenseCode || 'General'}
-                        </span>
+                      <td>
+                        <span className={`${styles.tag} ${styles.tagNeutral}`}>{r.expenseCode || 'General'}</span>
                       </td>
-                      <td style={{ padding: '14px 16px' }}>
-                        <span style={{ fontSize: '11px', fontWeight: 800, padding: '3px 8px', borderRadius: '6px', background: isApproved ? 'var(--success-bg)' : r.status === 'REJECTED' ? 'var(--danger-bg)' : 'var(--warning-bg)', color: isApproved ? 'var(--success)' : r.status === 'REJECTED' ? 'var(--danger)' : 'var(--warning)' }}>
-                          {r.status}
-                        </span>
+                      <td>
+                        <span className={`${styles.tag} ${statusTagClass(r.status)}`}>{statusLabel(r.status)}</span>
                       </td>
-                      <td style={{ padding: '14px 16px', textAlign: 'right', whiteSpace: 'nowrap' }}>
-                        <div style={{ fontWeight: 800, color: isIncome ? 'var(--teal)' : 'var(--ink)' }}>
-                          {isIncome ? '+' : '-'}
-                          {r.currency === 'USD' ? `$${r.total.toFixed(2)}` : `${r.total.toLocaleString()} ៛`}
+                      <td className={styles.alignRight} style={{ whiteSpace: 'nowrap' }}>
+                        <div className={isIncome ? styles.batchCardAmountIncome : styles.batchCardAmountExpense}>
+                          {formatAmount(r)}
                         </div>
-                        <div style={{ fontSize: '10px', color: 'var(--text-3)' }}>
+                        <div style={{ fontSize: '11px', color: 'var(--text-3)' }}>
                           {r.currency === 'USD'
-                            ? `≈ ${(r.total * exchangeRate).toLocaleString()} ៛`
+                            ? `≈ ${Math.round(r.total * exchangeRate).toLocaleString()} ៛`
                             : `≈ $${(r.total / exchangeRate).toFixed(2)}`}
                         </div>
-                      </td>
-                      <td style={{ padding: '14px 16px', textAlign: 'center' }}>
-                        <button className={`${styles.btnLink}`} type="button">
-                          Inspect →
-                        </button>
                       </td>
                     </tr>
                   );
