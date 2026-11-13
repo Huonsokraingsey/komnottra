@@ -7,7 +7,8 @@ import { useUI } from '@/context/UIContext';
 import { useReceiptList } from '@/hooks/useReceipts';
 import { useCurrentUser } from '@/hooks/useSession';
 import { useWorkspaceInfo } from '@/hooks/useWorkspaceSettings';
-import { toIsoDate } from '@/lib/dateUtils';
+import { toIsoDate, formatDisplayDate } from '@/lib/dateUtils';
+import { ReceiptRowList, statusLabel } from '@/components/ReceiptRowList';
 import styles from '@/styles/dashboard.module.css';
 
 const MONTH_NAMES = [
@@ -262,7 +263,21 @@ export default function ReportsPage() {
           </div>
         </div>
 
-        <div className={styles.dataTableScroll}>
+        <ReceiptRowList
+          receipts={filteredReceipts}
+          onOpen={handleOpenEditReceipt}
+          empty={
+            <div className={styles.emptyState}>
+              <div className={styles.emptyStateIcon}>
+                <Receipt size={24} />
+              </div>
+              <div className={styles.emptyStateTitle}>No receipts for this month</div>
+              <div className={styles.emptyStateText}>Pick another month or change the filters above.</div>
+            </div>
+          }
+        />
+
+        <div className={`${styles.dataTableScroll} ${styles.desktopOnly}`}>
           <table className={styles.dataTable}>
             <thead>
               <tr>
@@ -296,7 +311,7 @@ export default function ReportsPage() {
 
                   return (
                     <tr key={r.id} className={styles.clickableRow} onClick={() => handleOpenEditReceipt(r)} title="Click to inspect photo and edit details">
-                      <td style={{ whiteSpace: 'nowrap', color: 'var(--text-2)' }}>{r.date}</td>
+                      <td style={{ whiteSpace: 'nowrap', color: 'var(--text-2)' }}>{formatDisplayDate(r.date)}</td>
                       <td>
                         <div style={{ fontWeight: 700 }}>{r.payee}</div>
                         <div style={{ fontSize: '11px', color: 'var(--text-3)' }}>
@@ -313,7 +328,7 @@ export default function ReportsPage() {
                         <span className={`${styles.tag} ${styles.tagNeutral}`}>{r.expenseCode || 'General'}</span>
                       </td>
                       <td>
-                        <span className={`${styles.tag} ${statusTag(r.status)}`}>{r.status}</span>
+                        <span className={`${styles.tag} ${statusTag(r.status)}`}>{statusLabel(r.status)}</span>
                       </td>
                       <td className={styles.alignRight} style={{ fontWeight: 800, whiteSpace: 'nowrap', color: income ? 'var(--teal)' : 'var(--ink)' }}>
                         {r.currency === 'USD' ? `$${Number(r.total).toFixed(2)}` : `${Number(r.total).toLocaleString()} ៛`}

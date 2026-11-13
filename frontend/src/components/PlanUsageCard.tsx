@@ -4,6 +4,7 @@ import { Gauge } from 'lucide-react';
 import type { PlanUsage } from '@/types';
 import { formatResetDate } from '@/lib/usePlanUsage';
 import styles from '@/app/page.module.css';
+import ds from '@/styles/dashboard.module.css';
 
 function Meter({ label, used, limit }: { label: string; used: number; limit: number | null }) {
   const pct = limit ? Math.min(100, Math.round((used / limit) * 100)) : 0;
@@ -35,19 +36,22 @@ function Meter({ label, used, limit }: { label: string; used: number; limit: num
 /** Plan name plus this month's receipts and team seats. */
 export function PlanUsageCard({ usage }: { usage: PlanUsage | null }) {
   return (
-    <div className={styles.settingsCard}>
-      <div className={styles.settingsCardHeader}>
-        <div>
-          <div className={styles.settingsCardTitle} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Gauge size={18} /> Plan &amp; usage
+    <section className={ds.sectionCard}>
+      <div className={ds.sectionHead}>
+        <div className={ds.sectionHeadMain}>
+          <div className={ds.sectionIcon}>
+            <Gauge size={18} />
           </div>
-          <div className={styles.settingsCardDesc}>
-            {usage
-              ? `${usage.planName} plan · receipts reset on ${formatResetDate(usage.resetsOn)}`
-              : 'Loading your plan…'}
+          <div>
+            <h2 className={ds.sectionTitle}>Plan &amp; usage</h2>
+            <div className={ds.sectionDesc}>
+              {usage
+                ? `${usage.planName} plan · receipts reset on ${formatResetDate(usage.resetsOn)}`
+                : 'Loading your plan…'}
+            </div>
           </div>
         </div>
-        {usage && <span className={styles.usagePlanBadge}>{usage.planName}</span>}
+        {usage && <span className={ds.softBadge}>{usage.planName}</span>}
       </div>
 
       {usage && (
@@ -60,7 +64,7 @@ export function PlanUsageCard({ usage }: { usage: PlanUsage | null }) {
           </p>
         </div>
       )}
-    </div>
+    </section>
   );
 }
 

@@ -8,6 +8,7 @@ import {
 import { useUI } from '@/context/UIContext';
 import { useReceiptList } from '@/hooks/useReceipts';
 import styles from '@/styles/dashboard.module.css';
+import { formatDisplayDate } from '@/lib/dateUtils';
 
 export default function ArchivePage() {
   const receipts = useReceiptList();
@@ -63,7 +64,7 @@ export default function ArchivePage() {
               </div>
               <div className={styles.photoTitle}>{r.payee}</div>
               <div className={styles.photoMeta}>
-                {r.date} · {r.currency === 'USD' ? `$${r.total}` : `${r.total.toLocaleString()} ៛`}
+                {formatDisplayDate(r.date)} · {r.currency === 'USD' ? `$${Number(r.total).toFixed(2)}` : `${Math.round(r.total).toLocaleString()} ៛`}
               </div>
             </button>
           ))}
