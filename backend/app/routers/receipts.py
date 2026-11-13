@@ -25,6 +25,20 @@ from app.services.currency import calculate_receipt_amounts
 router = APIRouter(prefix="/api/receipts", tags=["Receipts & Ledger"])
 
 
+def _line_items_from_raw(raw: Optional[str]) -> Dict[str, Any]:
+    """The line items (and total qty) saved inside raw_extracted_json, as response fields.
+    Bad or old data never breaks the receipt list: it just yields no items."""
+    try:
+        data = json.loads(raw) if raw else {}
+    except (ValueError, TypeError):
+        return {"items": [], "qty": None}
+    if not isinstance(data, dict):
+        return {"items": [], "qty": None}
+    items = [it for it in (data.get("items") or []) if isinstance(it, dict)]
+    qty = data.get("qty")
+    return {"items": items, "qty": qty if isinstance(qty, (int, float)) else None}
+
+
 def _receipt_type(value) -> str:
     """Normalizes a receipt type; anything unknown counts as an expense."""
     return "INCOME" if str(value or "").strip().upper() == "INCOME" else "EXPENSE"
@@ -202,6 +216,7 @@ def get_receipts(
                 rejectionReason=r.rejection_reason,
                 imageUrl=r.image_url,
                 rawExtractedJson=r.raw_extracted_json,
+                **_line_items_from_raw(r.raw_extracted_json),
                 claimant=claimant_brief,
                 approvedBy=approved_brief,
             )
