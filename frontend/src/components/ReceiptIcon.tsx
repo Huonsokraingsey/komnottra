@@ -28,11 +28,11 @@ export function ReceiptIcon({
   const isWhite = variant === 'allWhite';
 
   // Dynamic colors based on background
-  const frameColor = isWhite ? 'var(--surface)' : isDark ? 'var(--gold)' : 'var(--brand)';
-  const receiptBodyColor = isDark || isWhite ? 'var(--surface)' : 'var(--brand)';
-  const receiptTextColor = isDark || isWhite ? 'var(--border-input)' : 'var(--danger-border)';
-  const laserColor = 'var(--gold)';
-  const dataBarColor = isDark || isWhite ? 'var(--brand)' : 'var(--surface)';
+  const frameColor = isWhite ? '#FFFFFF' : isDark ? '#E8BA5A' : '#7D1D2D';
+  const receiptBodyColor = isDark || isWhite ? '#FFFFFF' : '#7D1D2D';
+  const receiptTextColor = isDark || isWhite ? '#D5C8B8' : '#E8A5AF';
+  const laserColor = '#E8BA5A';
+  const dataBarColor = isDark || isWhite ? '#7D1D2D' : '#FFFFFF';
 
   return (
     <svg
