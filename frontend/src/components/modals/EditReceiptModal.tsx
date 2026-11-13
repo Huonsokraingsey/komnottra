@@ -218,20 +218,9 @@ export function EditReceiptModal() {
           </div>
 
           <button
+            className={`${styles.btnGhost} ${styles.btnIcon}`}
             type="button"
             onClick={handleCloseEditModal}
-            style={{
-              background: '#F8F5EE',
-              border: '1px solid #E2D9CD',
-              borderRadius: '50%',
-              width: '32px',
-              height: '32px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-              color: '#6B5E55',
-            }}
           >
             <X size={16} />
           </button>
@@ -272,11 +261,11 @@ export function EditReceiptModal() {
                   flexDirection: 'column',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  background: '#FFFFFF',
+                  background: 'var(--surface)',
                   borderRadius: '8px',
                   padding: '32px 16px',
-                  border: '1px dashed #D1C7BD',
-                  color: '#8C8075',
+                  border: '1px dashed var(--border-input)',
+                  color: 'var(--text-3)',
                   textAlign: 'center',
                 }}
               >
@@ -291,49 +280,18 @@ export function EditReceiptModal() {
             {/* Transaction Type Toggle */}
             <div>
               <label className={styles.formLabel}>Transaction Type</label>
-              <div
-                style={{
-                  display: 'flex',
-                  borderRadius: '8px',
-                  border: '1px solid #D1C7BD',
-                  padding: '3px',
-                  background: '#F8F5EE',
-                  gap: '4px',
-                }}
-              >
+              <div className={styles.segmented}>
                 <button
+                  className={`${styles.segmentBtn} ${!isIncome ? styles.segmentExpenseOn : ''}`}
                   type="button"
                   onClick={() => setEditFormData((prev) => ({ ...prev, type: 'EXPENSE' }))}
-                  style={{
-                    flex: 1,
-                    padding: '8px 12px',
-                    borderRadius: '6px',
-                    border: 'none',
-                    fontWeight: 700,
-                    fontSize: '12px',
-                    cursor: 'pointer',
-                    background: !isIncome ? '#7A222B' : 'transparent',
-                    color: !isIncome ? '#FFFFFF' : '#6B5E55',
-                    transition: 'all 0.15s ease',
-                  }}
                 >
                   Expense (−)
                 </button>
                 <button
+                  className={`${styles.segmentBtn} ${isIncome ? styles.segmentIncomeOn : ''}`}
                   type="button"
                   onClick={() => setEditFormData((prev) => ({ ...prev, type: 'INCOME' }))}
-                  style={{
-                    flex: 1,
-                    padding: '8px 12px',
-                    borderRadius: '6px',
-                    border: 'none',
-                    fontWeight: 700,
-                    fontSize: '12px',
-                    cursor: 'pointer',
-                    background: isIncome ? '#0D9488' : 'transparent',
-                    color: isIncome ? '#FFFFFF' : '#6B5E55',
-                    transition: 'all 0.15s ease',
-                  }}
                 >
                   Income (+)
                 </button>
@@ -405,12 +363,12 @@ export function EditReceiptModal() {
               style={{
                 fontSize: '11px',
                 fontWeight: 600,
-                color: '#8C8075',
+                color: 'var(--text-3)',
                 marginTop: '-6px',
                 padding: '4px 8px',
-                background: '#F8F5EE',
+                background: 'var(--surface-muted)',
                 borderRadius: '6px',
-                border: '1px solid #EFE8DE',
+                border: '1px solid var(--border)',
               }}
             >
               {formattedConverted}
@@ -430,7 +388,7 @@ export function EditReceiptModal() {
               </div>
               <div>
                 <label className={styles.formLabel}>
-                  <ShieldCheck size={12} color="#0D9488" style={{ display: 'inline', marginRight: '4px' }} />
+                  <ShieldCheck size={12} color="#0F766E" style={{ display: 'inline', marginRight: '4px' }} />
                   Vendor TIN (GDT)
                 </label>
                 <input
@@ -489,21 +447,9 @@ export function EditReceiptModal() {
                   Line Items & Quantities
                 </label>
                 <button
+                  className={`${styles.btnSecondary} ${styles.btnSmall}`}
                   type="button"
                   onClick={handleAddItem}
-                  style={{
-                    background: '#F0ECE4',
-                    border: '1px solid #D1C7BD',
-                    color: '#4B3F38',
-                    borderRadius: '6px',
-                    padding: '3px 8px',
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                  }}
                 >
                   <Plus size={11} /> Add Item
                 </button>
@@ -511,16 +457,16 @@ export function EditReceiptModal() {
 
               <div
                 style={{
-                  border: '1.5px solid #EFE8DE',
+                  border: '1.5px solid var(--border)',
                   borderRadius: '8px',
                   overflow: 'hidden',
-                  background: '#FFFFFF',
+                  background: 'var(--surface)',
                 }}
               >
                 <div style={{ overflowX: 'auto' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
                     <thead>
-                      <tr style={{ background: '#F8F5EE', color: '#6B5E55', borderBottom: '1px solid #EFE8DE' }}>
+                      <tr style={{ background: 'var(--surface-muted)', color: 'var(--text-2)', borderBottom: '1px solid var(--border)' }}>
                         <th style={{ padding: '6px 10px', textAlign: 'left', fontWeight: 600 }}>Item Description</th>
                         <th style={{ padding: '6px 8px', textAlign: 'center', fontWeight: 600, width: '64px' }}>Qty</th>
                         <th style={{ padding: '6px 8px', textAlign: 'right', fontWeight: 600, width: '85px' }}>Price</th>
@@ -530,7 +476,7 @@ export function EditReceiptModal() {
                     </thead>
                     <tbody>
                       {items.map((it, idx) => (
-                        <tr key={idx} style={{ borderBottom: '1px solid #F4EFE6' }}>
+                        <tr key={idx} style={{ borderBottom: '1px solid var(--surface-muted)' }}>
                           <td style={{ padding: '4px 8px' }}>
                             <input
                               type="text"
@@ -540,11 +486,11 @@ export function EditReceiptModal() {
                               style={{
                                 width: '100%',
                                 padding: '5px 8px',
-                                border: '1px solid #E5DFD7',
+                                border: '1px solid var(--border-strong)',
                                 borderRadius: '5px',
                                 fontSize: '12px',
-                                color: '#1F1916',
-                                background: '#FCFAF7',
+                                color: 'var(--ink)',
+                                background: 'var(--surface-subtle)',
                                 outline: 'none',
                                 boxSizing: 'border-box',
                               }}
@@ -562,11 +508,11 @@ export function EditReceiptModal() {
                                 width: '100%',
                                 padding: '5px 4px',
                                 textAlign: 'center',
-                                border: '1px solid #E5DFD7',
+                                border: '1px solid var(--border-strong)',
                                 borderRadius: '5px',
                                 fontSize: '12px',
-                                color: '#1F1916',
-                                background: '#FCFAF7',
+                                color: 'var(--ink)',
+                                background: 'var(--surface-subtle)',
                                 outline: 'none',
                                 boxSizing: 'border-box',
                               }}
@@ -584,11 +530,11 @@ export function EditReceiptModal() {
                                 width: '100%',
                                 padding: '5px 6px',
                                 textAlign: 'right',
-                                border: '1px solid #E5DFD7',
+                                border: '1px solid var(--border-strong)',
                                 borderRadius: '5px',
                                 fontSize: '12px',
-                                color: '#1F1916',
-                                background: '#FCFAF7',
+                                color: 'var(--ink)',
+                                background: 'var(--surface-subtle)',
                                 outline: 'none',
                                 boxSizing: 'border-box',
                               }}
@@ -606,12 +552,12 @@ export function EditReceiptModal() {
                                 width: '100%',
                                 padding: '5px 6px',
                                 textAlign: 'right',
-                                border: '1px solid #E5DFD7',
+                                border: '1px solid var(--border-strong)',
                                 borderRadius: '5px',
                                 fontSize: '12px',
                                 fontWeight: 700,
-                                color: '#1F1916',
-                                background: '#FCFAF7',
+                                color: 'var(--ink)',
+                                background: 'var(--surface-subtle)',
                                 outline: 'none',
                                 boxSizing: 'border-box',
                               }}
@@ -619,22 +565,12 @@ export function EditReceiptModal() {
                           </td>
                           <td style={{ padding: '4px 4px', textAlign: 'center' }}>
                             <button
+                              className={`${styles.btnGhost} ${styles.btnIcon}`}
                               type="button"
                               onClick={() => handleRemoveItem(idx)}
                               title="Remove line item"
-                              style={{
-                                background: 'transparent',
-                                border: 'none',
-                                color: '#A89F91',
-                                cursor: 'pointer',
-                                padding: '3px',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                borderRadius: '4px',
-                              }}
-                              onMouseEnter={(e) => (e.currentTarget.style.color = '#C5221F')}
-                              onMouseLeave={(e) => (e.currentTarget.style.color = '#A89F91')}
+                              onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--danger)')}
+                              onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-4)')}
                             >
                               <Trash2 size={13} />
                             </button>
@@ -648,7 +584,7 @@ export function EditReceiptModal() {
                 {/* Subtotal & Action Footer */}
                 <div
                   style={{
-                    background: '#F8F5EE',
+                    background: 'var(--surface-muted)',
                     padding: '8px 12px',
                     display: 'flex',
                     justifyContent: 'space-between',
@@ -656,25 +592,14 @@ export function EditReceiptModal() {
                     flexWrap: 'wrap',
                     gap: '8px',
                     fontSize: '11px',
-                    color: '#6B5E55',
-                    borderTop: '1px solid #EFE8DE',
+                    color: 'var(--text-2)',
+                    borderTop: '1px solid var(--border)',
                   }}
                 >
                   <button
+                    className={`${styles.btnLink}`}
                     type="button"
                     onClick={handleAddItem}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: '#7A222B',
-                      fontSize: '11px',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      padding: 0,
-                    }}
                   >
                     <Plus size={12} /> Add another line item
                   </button>
@@ -706,7 +631,7 @@ export function EditReceiptModal() {
         {actionError && (
           <div
             role="alert"
-            style={{ margin: '0 20px 12px', padding: '10px 12px', borderRadius: '10px', background: '#FFF1F2', border: '1px solid #F7C5C0', color: '#9F1D2A', fontSize: '13px' }}
+            style={{ margin: '0 20px 12px', padding: '10px 12px', borderRadius: '10px', background: 'var(--danger-bg)', border: '1px solid var(--danger-border)', color: 'var(--brand-hover)', fontSize: '13px' }}
           >
             {actionError}
           </div>
@@ -715,41 +640,20 @@ export function EditReceiptModal() {
         {/* Modal Footer */}
         <div className={styles.modalFooter} style={{ justifyContent: 'space-between' }}>
           <button
+            className={`${styles.btnDanger}`}
             type="button"
             onClick={handleDeleteReceipt}
             disabled={isDeletingReceipt || isSavingEdit}
-            style={{
-              background: '#FCE8E6',
-              border: '1px solid #F7C5C0',
-              color: '#C5221F',
-              padding: '9px 14px',
-              borderRadius: '8px',
-              fontSize: '12px',
-              fontWeight: 700,
-              cursor: isDeletingReceipt ? 'not-allowed' : 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-            }}
           >
             <Trash2 size={14} /> {isDeletingReceipt ? 'Deleting...' : 'Delete Receipt'}
           </button>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <button
+              className={`${styles.btnSecondary}`}
               type="button"
               onClick={handleCloseEditModal}
               disabled={isSavingEdit}
-              style={{
-                background: '#FFFFFF',
-                border: '1px solid #D1C7BD',
-                color: '#6B5E55',
-                padding: '9px 16px',
-                borderRadius: '8px',
-                fontSize: '12px',
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
             >
               Close
             </button>
@@ -758,43 +662,18 @@ export function EditReceiptModal() {
             {isPending && isOwner ? (
               <>
                 <button
+                  className={`${styles.btnDanger}`}
                   type="button"
                   onClick={handleReject}
                   disabled={isSavingEdit}
-                  style={{
-                    background: '#FEE2E2',
-                    border: '1px solid #FECACA',
-                    color: '#B91C1C',
-                    padding: '9px 16px',
-                    borderRadius: '8px',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                  }}
                 >
                   <XCircle size={14} /> Reject
                 </button>
                 <button
+                  className={`${styles.btnSuccess}`}
                   type="button"
                   onClick={handleSaveAndApproveReceipt}
                   disabled={isSavingEdit}
-                  style={{
-                    background: '#137333',
-                    border: 'none',
-                    color: '#FFFFFF',
-                    padding: '9px 20px',
-                    borderRadius: '8px',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    cursor: isSavingEdit ? 'not-allowed' : 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    boxShadow: '0 2px 6px rgba(19, 115, 51, 0.25)',
-                  }}
                 >
                   {isSavingEdit ? (
                     <>
@@ -809,22 +688,10 @@ export function EditReceiptModal() {
               </>
             ) : isOwner ? (
               <button
+                className={`${styles.btnPrimary}`}
                 type="button"
                 onClick={() => handleSaveEditReceipt()}
                 disabled={isSavingEdit}
-                style={{
-                  background: '#7A222B',
-                  border: 'none',
-                  color: '#FFFFFF',
-                  padding: '9px 18px',
-                  borderRadius: '8px',
-                  fontSize: '12px',
-                  fontWeight: 700,
-                  cursor: isSavingEdit ? 'not-allowed' : 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                }}
               >
                 {isSavingEdit ? (
                   <>

@@ -2,15 +2,15 @@
 
 /* ==========================================================================
    KOMNOTTRA OFFICIAL DESIGN SYSTEM
-   Canvas: Warm Linen (#FBF7F0)
-   Sidebar & Accent: Deep Royal Burgundy (#7A222B)
-   Action Gold: Warm Mustard (#E8BA5A)
+   Canvas: Warm Linen (var(--surface-subtle))
+   Sidebar & Accent: Deep Royal Burgundy (var(--brand))
+   Action Gold: Warm Mustard (var(--gold))
    ========================================================================== */
 
 .appContainer {
   min-height: 100vh;
-  background-color: #FBF7F0;
-  color: #2C221E;
+  background-color: var(--surface-subtle);
+  color: var(--ink);
   font-family: 'Plus Jakarta Sans', 'Kantumruy Pro', system-ui, -apple-system, sans-serif;
   display: flex;
   flex-direction: column;
@@ -30,8 +30,8 @@
   top: 0;
   left: 0;
   bottom: 0;
-  background-color: #7A222B;
-  color: #FFFFFF;
+  background-color: var(--brand);
+  color: var(--surface);
   padding: 24px 20px 20px 20px;
   display: flex;
   flex-direction: column;
@@ -69,7 +69,7 @@
 .logoBox {
   width: 40px;
   height: 40px;
-  background-color: #FAF6F0;
+  background-color: var(--surface-subtle);
   border-radius: 10px;
   display: flex;
   align-items: center;
@@ -86,14 +86,13 @@
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
 }
 
-
 .brandName {
   font-family: var(--font-sans), 'Plus Jakarta Sans', sans-serif;
   font-size: 20px;
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1.1;
-  color: #FFFFFF;
+  color: var(--surface);
 }
 
 .brandKhmer {
@@ -102,30 +101,6 @@
   color: rgba(255, 255, 255, 0.88);
   font-weight: 600;
   letter-spacing: 0.01em;
-}
-
-/* Big Gold Scan CTA */
-.btnScanGold {
-  background-color: #E8BA5A;
-  color: #1E1714;
-  border: none;
-  padding: 12px 16px;
-  border-radius: 12px;
-  font-size: 14px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
-  width: 100%;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  transition: transform 0.1s ease, background-color 0.15s ease;
-  margin-bottom: 24px;
-}
-
-.btnScanGold:hover {
-  background-color: #DFB04F;
-  transform: translateY(-1px);
 }
 
 /* Nav Menu */
@@ -150,12 +125,12 @@
 
 .navMenuItem:hover {
   background-color: rgba(255, 255, 255, 0.08);
-  color: #FFFFFF;
+  color: var(--surface);
 }
 
 .navMenuItemActive {
   background-color: rgba(255, 255, 255, 0.14);
-  color: #FFFFFF;
+  color: var(--surface);
   font-weight: 700;
 }
 
@@ -166,8 +141,8 @@
 }
 
 .badgePillCounter {
-  background-color: #E8BA5A;
-  color: #1E1714;
+  background-color: var(--gold);
+  color: var(--ink);
   font-size: 11px;
   font-weight: 800;
   padding: 2px 7px;
@@ -199,15 +174,14 @@
 
 .settingsLink:hover {
   background-color: rgba(255, 255, 255, 0.08);
-  color: #FFFFFF;
+  color: var(--surface);
 }
 
 .settingsLinkActive {
   background-color: rgba(255, 255, 255, 0.14);
-  color: #FFFFFF;
+  color: var(--surface);
   font-weight: 700;
 }
-
 
 /* Main Content Area */
 .mainViewport {
@@ -242,7 +216,7 @@
   text-transform: uppercase;
   font-weight: 700;
   letter-spacing: 0.08em;
-  color: #8C8075;
+  color: var(--text-3);
   margin-bottom: 4px;
 }
 
@@ -250,7 +224,7 @@
   font-family: var(--font-primary);
   font-size: 30px;
   font-weight: 800;
-  color: #1F1916;
+  color: var(--ink);
   letter-spacing: -0.02em;
 }
 
@@ -264,8 +238,8 @@
 .headerCurrencySwitch {
   display: inline-flex;
   align-items: center;
-  background: #FFFFFF;
-  border: 1px solid #E2D9CD;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
   border-radius: 24px;
   padding: 3px;
   gap: 2px;
@@ -279,7 +253,7 @@
   border-radius: 18px;
   font-size: 12px;
   font-weight: 700;
-  color: #7D7168;
+  color: var(--text-3);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -290,12 +264,12 @@
 }
 
 .headerCurrBtn:hover {
-  color: #1F1916;
+  color: var(--ink);
 }
 
 .headerCurrBtnActive {
-  background: #7A222B;
-  color: #FFFFFF !important;
+  background: var(--brand);
+  color: var(--surface) !important;
   box-shadow: 0 2px 6px rgba(122, 34, 43, 0.25);
 }
 
@@ -307,8 +281,8 @@
 .headerRateBox {
   display: inline-flex;
   align-items: center;
-  background: #FFFFFF;
-  border: 1px solid #E2D9CD;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
   border-radius: 24px;
   padding: 4px 10px 4px 12px;
   gap: 4px;
@@ -317,14 +291,14 @@
 }
 
 .headerRateBox:focus-within {
-  border-color: #E8BA5A;
+  border-color: var(--gold);
   box-shadow: 0 0 0 2px rgba(232, 186, 90, 0.25);
 }
 
 .headerRateLabel {
   font-size: 11px;
   font-weight: 700;
-  color: #8C8075;
+  color: var(--text-3);
   white-space: nowrap;
   user-select: none;
 }
@@ -336,7 +310,7 @@
   font-family: inherit;
   font-size: 12px;
   font-weight: 800;
-  color: #1F1916;
+  color: var(--ink);
   text-align: center;
   outline: none;
   padding: 0;
@@ -352,7 +326,7 @@
 .headerRateUnit {
   font-size: 12px;
   font-weight: 800;
-  color: #7A222B;
+  color: var(--brand);
   user-select: none;
 }
 
@@ -368,8 +342,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  background: #FFFFFF;
-  border: 1px solid #E2D9CD;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
   border-radius: 24px;
   padding: 4px 12px 4px 6px;
   cursor: pointer;
@@ -377,8 +351,8 @@
 }
 
 .userProfileBtn:hover {
-  border-color: #D5CAB9;
-  background: #FAF7F2;
+  border-color: var(--border-input);
+  background: var(--surface-subtle);
 }
 
 .userProfileMeta {
@@ -388,9 +362,9 @@
 }
 
 .devicePillBtn {
-  background: #EFE8DE;
+  background: var(--border);
   border: none;
-  color: #7A222B;
+  color: var(--brand);
   padding: 6px 12px;
   border-radius: 20px;
   font-size: 12px;
@@ -401,17 +375,16 @@
   gap: 6px;
 }
 
-
 .iconCircleBtn {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: #FFFFFF;
-  border: 1px solid #EFE8DE;
+  background: var(--surface);
+  border: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #1F1916;
+  color: var(--ink);
   cursor: pointer;
 }
 
@@ -419,8 +392,8 @@
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: #7A222B;
-  color: #FFFFFF;
+  background: var(--brand);
+  color: var(--surface);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -453,8 +426,8 @@
 }
 
 .heroSpendCard {
-  background-color: #7A222B;
-  color: #FFFFFF;
+  background-color: var(--brand);
+  color: var(--surface);
   border-radius: 24px;
   padding: 30px 34px;
   position: relative;
@@ -489,7 +462,7 @@
 .heroAmount {
   font-size: 46px;
   font-weight: 800;
-  color: #FFFFFF;
+  color: var(--surface);
   letter-spacing: -0.02em;
   margin-bottom: 8px;
 }
@@ -512,7 +485,7 @@
   padding: 6px 14px;
   border-radius: 20px;
   font-size: 12px;
-  color: #E8BA5A;
+  color: var(--gold);
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -531,8 +504,8 @@
 }
 
 .actionCard {
-  background: #FFFFFF;
-  border: 1px solid #EFE8DE;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 18px;
   padding: 20px;
   display: flex;
@@ -544,7 +517,7 @@
 
 .actionCard:hover {
   transform: translateY(-2px);
-  border-color: #E8BA5A;
+  border-color: var(--gold);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.06);
 }
 
@@ -552,7 +525,7 @@
   width: 46px;
   height: 46px;
   border-radius: 12px;
-  background: #FBF7F0;
+  background: var(--surface-subtle);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -562,17 +535,17 @@
 .actionTitle {
   font-size: 15px;
   font-weight: 700;
-  color: #1F1916;
+  color: var(--ink);
 }
 
 .actionDesc {
   font-size: 12px;
-  color: #8C8075;
+  color: var(--text-3);
 }
 
 .recentCard {
-  background: #FFFFFF;
-  border: 1px solid #EFE8DE;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 20px;
   padding: 24px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.02);
@@ -591,12 +564,12 @@
   font-family: var(--font-primary);
   font-size: 20px;
   font-weight: 700;
-  color: #1F1916;
+  color: var(--ink);
 }
 
 .seeAllLink {
   font-size: 13px;
-  color: #7A222B;
+  color: var(--brand);
   font-weight: 700;
   cursor: pointer;
   transition: opacity 0.15s ease;
@@ -617,13 +590,13 @@
   gap: 16px;
   align-items: center;
   padding: 10px 16px;
-  background-color: #FAF6EF;
+  background-color: var(--surface-muted);
   border-radius: 12px;
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.07em;
-  color: #8C8075;
+  color: var(--text-3);
   margin-bottom: 6px;
 }
 
@@ -654,8 +627,8 @@
 }
 
 .receiptItemRow:hover {
-  background-color: #FDFBF7;
-  border-color: #EFE8DE;
+  background-color: var(--surface-subtle);
+  border-color: var(--border);
 }
 
 .receiptItemLeft {
@@ -669,8 +642,8 @@
   width: 40px;
   height: 40px;
   border-radius: 10px;
-  background: #FBF7F0;
-  border: 1px solid #EFE8DE;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -688,7 +661,7 @@
 .merchantName {
   font-size: 14px;
   font-weight: 700;
-  color: #1F1916;
+  color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -696,7 +669,7 @@
 
 .receiptMeta {
   font-size: 12px;
-  color: #8C8075;
+  color: var(--text-3);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -704,14 +677,14 @@
 
 .receiptDateCol {
   font-size: 13px;
-  color: #6A5E55;
+  color: var(--text-2);
   font-weight: 600;
   white-space: nowrap;
 }
 
 .receiptCategoryBadge {
-  background: #F5EFE6;
-  color: #7A222B;
+  background: var(--surface-muted);
+  color: var(--brand);
   padding: 4px 10px;
   border-radius: 12px;
   font-size: 11px;
@@ -726,8 +699,8 @@
   text-align: right;
   font-size: 15px;
   font-weight: 800;
-  color: #1F1916;
-  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  color: var(--ink);
+  font-family: var(--font-sans);
   letter-spacing: -0.01em;
   white-space: nowrap;
 }
@@ -748,8 +721,8 @@
 }
 
 .statusApproved {
-  background: #E6F4EA;
-  color: #137333;
+  background: var(--success-bg);
+  color: var(--success);
 }
 
 .statusProcessing {
@@ -758,25 +731,25 @@
 }
 
 .statusNeedsCheck {
-  background: #FEF3C7;
-  color: #92400E;
+  background: var(--warning-bg);
+  color: var(--warning);
 }
 
 .statusRejected {
-  background: #FEE2E2;
-  color: #B91C1C;
+  background: var(--danger-bg);
+  color: var(--danger);
 }
 
 .receiptRowChevron {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #A89F91;
+  color: var(--text-4);
   transition: color 0.15s ease, transform 0.15s ease;
 }
 
 .receiptItemRow:hover .receiptRowChevron {
-  color: #7A222B;
+  color: var(--brand);
   transform: translateX(2px);
 }
 
@@ -795,8 +768,8 @@
 }
 
 .metricCard {
-  background: #FFFFFF;
-  border: 1px solid #EFE8DE;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 16px;
   padding: 16px 12px;
   display: flex;
@@ -808,25 +781,25 @@
 
 .metricTitle {
   font-size: 11px;
-  color: #8C8075;
+  color: var(--text-3);
   font-weight: 600;
 }
 
 .metricNum {
   font-size: 26px;
   font-weight: 800;
-  color: #1F1916;
+  color: var(--ink);
 }
 
 .metricSub {
   font-size: 11px;
-  color: #137333;
+  color: var(--success);
   font-weight: 600;
 }
 
 .categoryCard {
-  background: #FFFFFF;
-  border: 1px solid #EFE8DE;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 20px;
   padding: 24px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.02);
@@ -840,7 +813,7 @@
   font-family: var(--font-primary);
   font-size: 20px;
   font-weight: 700;
-  color: #1F1916;
+  color: var(--ink);
   margin-bottom: 20px;
 }
 
@@ -856,7 +829,7 @@
   width: 120px;
   height: 120px;
   border-radius: 50%;
-  background: #EFE8DE;
+  background: var(--border);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -867,7 +840,7 @@
   width: 82px;
   height: 82px;
   border-radius: 50%;
-  background: #FFFFFF;
+  background: var(--surface);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -878,12 +851,12 @@
 .donutCenterNum {
   font-size: 15px;
   font-weight: 800;
-  color: #1F1916;
+  color: var(--ink);
 }
 
 .donutCenterSub {
   font-size: 10px;
-  color: #8C8075;
+  color: var(--text-3);
 }
 
 .categoryLegend {
@@ -905,7 +878,7 @@
   align-items: center;
   gap: 8px;
   font-weight: 600;
-  color: #2C221E;
+  color: var(--ink);
 }
 
 .legendDot {
@@ -916,16 +889,16 @@
 
 .legendPct {
   font-weight: 700;
-  color: #8C8075;
+  color: var(--text-3);
 }
 
 .categoryTip {
-  background: #FBF7F0;
-  border: 1px solid #EFE8DE;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 12px 14px;
   font-size: 12px;
-  color: #7D7168;
+  color: var(--text-3);
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -933,8 +906,8 @@
 
 /* Live NBC Dual-Currency Quick Converter */
 .quickConvertCard {
-  background: #FFFFFF;
-  border: 1px solid #EFE8DE;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 20px;
   padding: 22px 24px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.02);
@@ -954,7 +927,7 @@
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: #FFF8E6;
+  background: var(--surface-muted);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -964,17 +937,17 @@
   font-family: var(--font-primary);
   font-size: 16px;
   font-weight: 700;
-  color: #1F1916;
+  color: var(--ink);
 }
 
 .quickConvertSub {
   font-size: 11px;
-  color: #8C8075;
+  color: var(--text-3);
 }
 
 .ratePill {
-  background: #FEF3C7;
-  color: #B45309;
+  background: var(--warning-bg);
+  color: var(--warning);
   font-size: 11px;
   font-weight: 700;
   padding: 4px 10px;
@@ -998,7 +971,7 @@
 .converterInputGroup label {
   font-size: 11px;
   font-weight: 700;
-  color: #7D7168;
+  color: var(--text-3);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -1006,8 +979,8 @@
 .currencyInputWrapper {
   display: flex;
   align-items: center;
-  background: #FBF7F0;
-  border: 1px solid #EFE8DE;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 8px 10px;
   gap: 6px;
@@ -1016,7 +989,7 @@
 .currencySymbol {
   font-size: 13px;
   font-weight: 800;
-  color: #8C8075;
+  color: var(--text-3);
 }
 
 .currencyInput {
@@ -1025,21 +998,21 @@
   outline: none;
   font-size: 14px;
   font-weight: 700;
-  color: #1F1916;
+  color: var(--ink);
   width: 100%;
 }
 
 .converterArrow {
   font-size: 18px;
-  color: #B45309;
+  color: var(--warning);
   font-weight: 700;
   margin-top: 18px;
 }
 
 /* Audit & Tax Policy Health Card */
 .complianceCard {
-  background: #FFFFFF;
-  border: 1px solid #EFE8DE;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 20px;
   padding: 22px 24px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.02);
@@ -1058,12 +1031,12 @@
   font-family: var(--font-primary);
   font-size: 16px;
   font-weight: 700;
-  color: #1F1916;
+  color: var(--ink);
 }
 
 .complianceStatusBadge {
-  background: #DCFCE7;
-  color: #15803D;
+  background: var(--success-bg);
+  color: var(--success);
   border: 1px solid #BBF7D0;
   font-size: 11px;
   font-weight: 700;
@@ -1085,7 +1058,7 @@
   align-items: flex-start;
   gap: 10px;
   font-size: 12px;
-  color: #5A514B;
+  color: var(--text-2);
   line-height: 1.4;
 }
 
@@ -1093,7 +1066,7 @@
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: #DCFCE7;
+  background: var(--success-bg);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1102,7 +1075,7 @@
 }
 
 .complianceItemText strong {
-  color: #1F1916;
+  color: var(--ink);
 }
 
 .complianceFooter {
@@ -1110,31 +1083,8 @@
   gap: 8px;
   margin-top: 4px;
   padding-top: 12px;
-  border-top: 1px solid #F5EFE6;
+  border-top: 1px solid var(--surface-muted);
 }
-
-.btnOutlineCompliance {
-  flex: 1;
-  background: #FDFBF7;
-  border: 1px solid #E2D9CD;
-  border-radius: 8px;
-  padding: 7px 10px;
-  font-size: 11px;
-  font-weight: 700;
-  color: #7A222B;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  transition: all 0.15s ease;
-}
-
-.btnOutlineCompliance:hover {
-  background: #F5EFE6;
-  border-color: #C8BAAA;
-}
-
 
 /* ================= SCREEN 2: SCAN & WEBCAM ================= */
 .scanScreenGrid {
@@ -1180,8 +1130,8 @@
 }
 
 .nativeCameraCard {
-  background: #FFFFFF;
-  border: 2px dashed #E2D7C8;
+  background: var(--surface);
+  border: 2px dashed var(--border-strong);
   border-radius: 20px;
   padding: 24px;
   display: flex;
@@ -1195,58 +1145,39 @@
 
 .nativeCameraCard:hover {
   transform: translateY(-2px);
-  border-color: #7A222B;
-  background: #FDFBF8;
+  border-color: var(--brand);
+  background: var(--surface-subtle);
 }
 
 .cameraIconBubble {
   width: 58px;
   height: 58px;
   border-radius: 50%;
-  background: #FBF3E7;
-  border: 1px solid #EFE8DE;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #7A222B;
+  color: var(--brand);
 }
 
 .cameraCardTitle {
   font-family: var(--font-primary);
   font-size: 18px;
   font-weight: 700;
-  color: #1F1916;
+  color: var(--ink);
 }
 
 .cameraCardDesc {
   font-size: 13px;
-  color: #8C8075;
+  color: var(--text-3);
   line-height: 1.4;
   max-width: 320px;
 }
 
-.btnCameraPrimary {
-  background: #FBF7F0;
-  color: #7A222B;
-  border: 1px solid #EFE8DE;
-  border-radius: 12px;
-  padding: 12px 22px;
-  font-weight: 700;
-  font-size: 14px;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  transition: background 0.15s ease;
-}
-
-.btnCameraPrimary:hover {
-  background: #F2ECE0;
-}
-
 .galleryCard {
-  background: #FFFFFF;
-  border: 2px dashed #E2D7C8;
+  background: var(--surface);
+  border: 2px dashed var(--border-strong);
   border-radius: 20px;
   padding: 24px;
   display: flex;
@@ -1260,59 +1191,40 @@
 
 .galleryCard:hover {
   transform: translateY(-2px);
-  border-color: #7A222B;
-  background: #FDFBF8;
+  border-color: var(--brand);
+  background: var(--surface-subtle);
 }
 
 .galleryIconBubble {
   width: 58px;
   height: 58px;
   border-radius: 50%;
-  background: #FBF3E7;
-  border: 1px solid #EFE8DE;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #7A222B;
+  color: var(--brand);
 }
 
 .galleryCardTitle {
   font-family: var(--font-primary);
   font-size: 18px;
   font-weight: 700;
-  color: #1F1916;
+  color: var(--ink);
 }
 
 .galleryCardDesc {
   font-size: 13px;
-  color: #8C8075;
+  color: var(--text-3);
   line-height: 1.4;
   max-width: 320px;
 }
 
-.btnGallerySecondary {
-  background: #FBF7F0;
-  color: #7A222B;
-  border: 1px solid #EFE8DE;
-  border-radius: 12px;
-  padding: 12px 22px;
-  font-weight: 700;
-  font-size: 14px;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  transition: background 0.15s ease;
-}
-
-.btnGallerySecondary:hover {
-  background: #F2ECE0;
-}
-
 /* Staging Tray */
 .stagedTrayCard {
-  background: #FFFFFF;
-  border: 1px solid #EFE8DE;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 20px;
   padding: 24px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.02);
@@ -1333,34 +1245,19 @@
   font-family: var(--font-primary);
   font-size: 18px;
   font-weight: 700;
-  color: #1F1916;
+  color: var(--ink);
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
 .stagedBadgeCount {
-  background: #7A222B;
-  color: #FFFFFF;
+  background: var(--brand);
+  color: var(--surface);
   font-size: 12px;
   font-weight: 800;
   padding: 2px 8px;
   border-radius: 12px;
-}
-
-.btnClearStaged {
-  background: transparent;
-  border: none;
-  color: #8C8075;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  text-decoration: underline;
-  padding: 4px;
-}
-
-.btnClearStaged:hover {
-  color: #DC2626;
 }
 
 .stagedGrid {
@@ -1371,8 +1268,8 @@
 
 .stagedThumbItem {
   position: relative;
-  background: #FDFBF7;
-  border: 1px solid #EFE8DE;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
   border-radius: 14px;
   overflow: hidden;
   display: flex;
@@ -1388,7 +1285,7 @@
 .stagedThumbMedia {
   width: 100%;
   height: 140px;
-  background: #F2ECE0;
+  background: var(--surface-sunken);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1407,7 +1304,7 @@
   top: 8px;
   left: 8px;
   background: rgba(30, 23, 20, 0.85);
-  color: #E8BA5A;
+  color: var(--gold);
   font-size: 11px;
   font-weight: 800;
   padding: 2px 7px;
@@ -1423,7 +1320,7 @@
   height: 24px;
   border-radius: 50%;
   background: rgba(220, 38, 38, 0.85);
-  color: #FFFFFF;
+  color: var(--surface);
   border: none;
   display: flex;
   align-items: center;
@@ -1433,7 +1330,7 @@
 }
 
 .stagedThumbRemove:hover {
-  background: #DC2626;
+  background: var(--danger);
   transform: scale(1.1);
 }
 
@@ -1447,7 +1344,7 @@
 .stagedThumbName {
   font-size: 12px;
   font-weight: 700;
-  color: #1F1916;
+  color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1455,7 +1352,7 @@
 
 .stagedThumbSize {
   font-size: 11px;
-  color: #8C8075;
+  color: var(--text-3);
 }
 
 .stagedBottomActions {
@@ -1465,53 +1362,13 @@
   flex-wrap: wrap;
   gap: 12px;
   padding-top: 12px;
-  border-top: 1px solid #F0EAE1;
+  border-top: 1px solid var(--surface-sunken);
 }
 
 .stagedAddMoreRow {
   display: flex;
   align-items: center;
   gap: 10px;
-}
-
-.btnSnapAnother {
-  background: #FDF8F0;
-  border: 1px solid #E5D5C0;
-  color: #7A222B;
-  border-radius: 10px;
-  padding: 10px 16px;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  transition: background 0.15s ease;
-}
-
-.btnSnapAnother:hover {
-  background: #F6EDE0;
-}
-
-.btnExtractAll {
-  background: #7A222B;
-  color: #FFFFFF;
-  border: none;
-  border-radius: 12px;
-  padding: 13px 26px;
-  font-size: 14px;
-  font-weight: 800;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  box-shadow: 0 4px 16px rgba(122, 34, 43, 0.28);
-  transition: transform 0.15s ease, background 0.15s ease;
-}
-
-.btnExtractAll:hover {
-  background: #661B22;
-  transform: translateY(-1px);
 }
 
 /* Empty State */
@@ -1522,13 +1379,13 @@
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  color: #8C8075;
+  color: var(--text-3);
 }
 
 .stagedEmptyTitle {
   font-size: 15px;
   font-weight: 700;
-  color: #5A514B;
+  color: var(--text-2);
 }
 
 .stagedEmptySub {
@@ -1539,8 +1396,8 @@
 
 /* Batch Processing Modal / Card */
 .batchProcessingOverlay {
-  background: #FFFDF9;
-  border: 1.5px solid #E8BA5A;
+  background: var(--surface);
+  border: 1.5px solid var(--gold);
   border-radius: 18px;
   padding: 24px;
   display: flex;
@@ -1554,14 +1411,14 @@
   width: 100%;
   max-width: 480px;
   height: 10px;
-  background: #EFE8DE;
+  background: var(--border);
   border-radius: 5px;
   overflow: hidden;
 }
 
 .batchProgressFill {
   height: 100%;
-  background: linear-gradient(90deg, #7A222B 0%, #E8BA5A 100%);
+  background: linear-gradient(90deg, var(--brand) 0%, var(--gold) 100%);
   border-radius: 5px;
   transition: width 0.3s ease;
 }
@@ -1583,8 +1440,8 @@
 .webcamModalContent {
   width: 100%;
   max-width: 680px;
-  background: #FFFFFF;
-  border: 1px solid #EFE8DE;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 24px;
   overflow: hidden;
   box-shadow: 0 24px 60px rgba(78, 38, 20, 0.18);
@@ -1597,18 +1454,17 @@
   align-items: center;
   justify-content: space-between;
   padding: 18px 24px;
-  border-bottom: 1px solid #EFE8DE;
-  background: #FAF7F2;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-subtle);
 }
 
-
 .webcamModalClose {
-  background: #F0EAE1;
-  border: 1px solid #E5DCD0;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-strong);
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  color: #5A514B;
+  color: var(--text-2);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1617,8 +1473,8 @@
 }
 
 .webcamModalClose:hover {
-  background: #E5DCD0;
-  color: #1F1916;
+  background: var(--border-strong);
+  color: var(--ink);
 }
 
 .webcamModalViewfinder {
@@ -1626,8 +1482,8 @@
   width: calc(100% - 36px);
   margin: 18px 18px 0 18px;
   height: min(380px, 52vh);
-  background: #171210;
-  border: 1px solid #E8DFD3;
+  background: var(--ink);
+  border: 1px solid var(--border-strong);
   border-radius: 16px;
   display: flex;
   align-items: center;
@@ -1642,15 +1498,6 @@
   object-fit: cover;
 }
 
-
-
-
-
-
-
-
-
-
 /* =========================================================================
    BATCH RESULTS & RECEIPT EDIT INSPECTOR MODAL
    ========================================================================= */
@@ -1662,8 +1509,8 @@
 }
 
 .batchReviewHeaderCard {
-  background: #FFFFFF;
-  border: 1px solid #EFE8DE;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 20px;
   padding: 24px;
   display: flex;
@@ -1681,8 +1528,8 @@
 }
 
 .batchReceiptCard {
-  background: #FFFFFF;
-  border: 1px solid #EFE8DE;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 16px;
   padding: 16px;
   display: flex;
@@ -1695,13 +1542,13 @@
 .batchReceiptCard:hover {
   transform: translateY(-2px);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.06);
-  border-color: #7A222B;
+  border-color: var(--brand);
 }
 
 .batchReceiptCardSelected {
-  border-color: #7A222B !important;
-  background: #FFFDF9 !important;
-  box-shadow: 0 0 0 1.5px #7A222B !important;
+  border-color: var(--brand) !important;
+  background: var(--surface) !important;
+  box-shadow: 0 0 0 1.5px var(--brand) !important;
 }
 
 .batchReceiptCardCheckbox {
@@ -1710,7 +1557,7 @@
   left: 10px;
   width: 18px;
   height: 18px;
-  accent-color: #7A222B;
+  accent-color: var(--brand);
   cursor: pointer;
   z-index: 2;
 }
@@ -1726,9 +1573,9 @@
 }
 
 .batchReceiptDeleteBtn {
-  background: #FEE2E2;
-  border: 1px solid #FECDD3;
-  color: #B91C1C;
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  color: var(--danger);
   width: 24px;
   height: 24px;
   border-radius: 6px;
@@ -1740,8 +1587,8 @@
 }
 
 .batchReceiptDeleteBtn:hover {
-  background: #FCA5A5;
-  color: #7F1D1D;
+  background: var(--danger-border);
+  color: var(--brand);
   transform: scale(1.08);
 }
 
@@ -1751,7 +1598,7 @@
   justify-content: space-between;
   width: 100%;
   padding-top: 14px;
-  border-top: 1px solid #EFE8DE;
+  border-top: 1px solid var(--border);
   margin-top: 10px;
   flex-wrap: wrap;
   gap: 12px;
@@ -1761,8 +1608,8 @@
   width: 76px;
   height: 96px;
   border-radius: 10px;
-  background: #F4EFE6;
-  border: 1px solid #E5DCD0;
+  background: var(--surface-muted);
+  border: 1px solid var(--border-strong);
   overflow: hidden;
   flex-shrink: 0;
   display: flex;
@@ -1788,7 +1635,7 @@
   font-family: var(--font-primary);
   font-size: 15px;
   font-weight: 700;
-  color: #1F1916;
+  color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1796,21 +1643,21 @@
 
 .batchReceiptMeta {
   font-size: 12px;
-  color: #8C8075;
+  color: var(--text-3);
   margin-top: 2px;
 }
 
 .batchReceiptAmount {
   font-size: 16px;
   font-weight: 800;
-  color: #1F1916;
+  color: var(--ink);
   margin-top: 6px;
 }
 
 .batchReceiptEditPrompt {
   font-size: 11px;
   font-weight: 700;
-  color: #7A222B;
+  color: var(--brand);
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -1835,7 +1682,7 @@
   width: 100%;
   max-width: 860px;
   max-height: 90vh;
-  background: #FFFFFF;
+  background: var(--surface);
   border-radius: 24px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
   display: flex;
@@ -1848,27 +1695,27 @@
   align-items: center;
   justify-content: space-between;
   padding: 20px 24px;
-  border-bottom: 1px solid #EFE8DE;
-  background: #FDFBF7;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-subtle);
 }
 
 .editReceiptModalTitle {
   font-family: var(--font-primary);
   font-size: 18px;
   font-weight: 800;
-  color: #1F1916;
+  color: var(--ink);
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
 .editReceiptModalClose {
-  background: #F0EAE1;
+  background: var(--surface-sunken);
   border: none;
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  color: #5A514B;
+  color: var(--text-2);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1877,8 +1724,8 @@
 }
 
 .editReceiptModalClose:hover {
-  background: #E5DCD0;
-  color: #1F1916;
+  background: var(--border-strong);
+  color: var(--ink);
 }
 
 .editReceiptModalBody {
@@ -1891,8 +1738,8 @@
 }
 
 .editReceiptImagePanel {
-  background: #F6F1EA;
-  border: 1px solid #E5DCD0;
+  background: var(--surface-muted);
+  border: 1px solid var(--border-strong);
   border-radius: 16px;
   padding: 12px;
   display: flex;
@@ -1924,15 +1771,15 @@
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #6B5E55;
+  color: var(--text-2);
   margin-bottom: 6px;
 }
 
 .inputField {
   width: 100%;
-  background: #FAF7F2 !important;
-  color: #1F1916 !important;
-  border: 1.5px solid #E5DCD0;
+  background: var(--surface-subtle) !important;
+  color: var(--ink) !important;
+  border: 1.5px solid var(--border-strong);
   border-radius: 12px;
   padding: 10px 14px;
   font-size: 14px;
@@ -1944,16 +1791,16 @@
 }
 
 .inputField:focus {
-  background: #FFFFFF !important;
-  border-color: #7A222B;
+  background: var(--surface) !important;
+  border-color: var(--brand);
   box-shadow: 0 0 0 3px rgba(122, 34, 43, 0.12);
 }
 
 .selectField {
   width: 100%;
-  background: #FAF7F2 !important;
-  color: #1F1916 !important;
-  border: 1.5px solid #E5DCD0;
+  background: var(--surface-subtle) !important;
+  color: var(--ink) !important;
+  border: 1.5px solid var(--border-strong);
   border-radius: 12px;
   padding: 10px 14px;
   font-size: 14px;
@@ -1966,18 +1813,18 @@
 }
 
 .selectField:focus {
-  background: #FFFFFF !important;
-  border-color: #7A222B;
+  background: var(--surface) !important;
+  border-color: var(--brand);
   box-shadow: 0 0 0 3px rgba(122, 34, 43, 0.12);
 }
 
 .modalTipBanner {
-  background: #FDFBF7;
-  border: 1px solid #EFE8DE;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 10px 14px;
   font-size: 12px;
-  color: #6A5E55;
+  color: var(--text-2);
   line-height: 1.45;
   display: flex;
   align-items: center;
@@ -1986,7 +1833,7 @@
 
 .currencyToggleContainer {
   display: flex;
-  background: #EFE8DE;
+  background: var(--border);
   padding: 3px;
   border-radius: 12px;
   gap: 4px;
@@ -2006,25 +1853,25 @@
   justify-content: center;
   gap: 4px;
   background: transparent;
-  color: #6B5E55;
+  color: var(--text-2);
 }
 
 .currencyToggleBtnActiveKhr {
-  background: #7A222B !important;
-  color: #FFFFFF !important;
+  background: var(--brand) !important;
+  color: var(--surface) !important;
   box-shadow: 0 2px 8px rgba(122, 34, 43, 0.3);
 }
 
 .currencyToggleBtnActiveUsd {
-  background: #0D9488 !important;
-  color: #FFFFFF !important;
+  background: var(--teal) !important;
+  color: var(--surface) !important;
   box-shadow: 0 2px 8px rgba(13, 148, 136, 0.3);
 }
 
 /* Dual Currency Calculation Card in Edit Modal */
 .dualCurrencyCalcCard {
-  background: #FAF7F2;
-  border: 1.5px solid #E8DFD3;
+  background: var(--surface-subtle);
+  border: 1.5px solid var(--border-strong);
   border-radius: 12px;
   padding: 12px 14px;
   display: flex;
@@ -2045,7 +1892,7 @@
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #7A222B;
+  color: var(--brand);
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -2054,8 +1901,8 @@
 .dualCurrencyBaseBadge {
   font-size: 10px;
   font-weight: 700;
-  color: #6B5E55;
-  background: #EFE8DE;
+  color: var(--text-2);
+  background: var(--border);
   padding: 2px 8px;
   border-radius: 6px;
 }
@@ -2064,8 +1911,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: #FFFFFF;
-  border: 1px solid #EFE8DE;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 8px 12px;
   gap: 8px;
@@ -2081,24 +1928,24 @@
   font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
-  color: #8C8075;
+  color: var(--text-3);
 }
 
 .dualCurrencyPrimaryVal {
   font-size: 15px;
   font-weight: 800;
-  color: #1F1916;
+  color: var(--ink);
 }
 
 .dualCurrencyEquivVal {
   font-size: 15px;
   font-weight: 800;
-  color: #7A222B;
+  color: var(--brand);
 }
 
 .dualCurrencyArrow {
   font-size: 16px;
-  color: #A89F91;
+  color: var(--text-4);
   font-weight: bold;
 }
 
@@ -2106,67 +1953,25 @@
   display: block;
   font-size: 11px;
   font-weight: 600;
-  color: #8C8075;
+  color: var(--text-3);
   margin-top: 2px;
 }
 
-
 .editReceiptModalFooter {
   padding: 16px 24px;
-  border-top: 1px solid #EFE8DE;
-  background: #FDFBF7;
+  border-top: 1px solid var(--border);
+  background: var(--surface-subtle);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
 
-.btnDeleteReceipt {
-  background: transparent;
-  color: #DC2626;
-  border: 1px solid #FECACA;
-  border-radius: 10px;
-  padding: 9px 14px;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  transition: background 0.15s ease;
-}
-
-.btnDeleteReceipt:hover {
-  background: #FEE2E2;
-}
-
-.btnSecondarySm {
-  background: #FFFFFF !important;
-  color: #5A514B !important;
-  border: 1.5px solid #E5DCD0 !important;
-  border-radius: 10px;
-  padding: 9px 18px;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
-
-.btnSecondarySm:hover {
-  background: #F5EFE6 !important;
-  color: #1F1916 !important;
-  border-color: #D6C8B8 !important;
-}
-
 /* Mobile Segmented Tab for Edit Modal */
 .modalMobileTabBar {
   display: none;
-  background: #F5EFE6;
-  border-bottom: 1px solid #E5DCD0;
+  background: var(--surface-muted);
+  border-bottom: 1px solid var(--border-strong);
   padding: 6px 12px;
   gap: 6px;
 }
@@ -2178,7 +1983,7 @@
   font-weight: 700;
   border: none;
   background: transparent;
-  color: #6B5E55;
+  color: var(--text-2);
   border-radius: 8px;
   cursor: pointer;
   display: inline-flex;
@@ -2189,8 +1994,8 @@
 }
 
 .modalMobileTabBtnActive {
-  background: #7A222B !important;
-  color: #FFFFFF !important;
+  background: var(--brand) !important;
+  color: var(--surface) !important;
   box-shadow: 0 2px 6px rgba(122, 34, 43, 0.25);
 }
 
@@ -2220,7 +2025,7 @@
 
 .lightboxCloseBtn {
   background: rgba(255, 255, 255, 0.2);
-  color: #FFFFFF;
+  color: var(--surface);
   border: 1px solid rgba(255, 255, 255, 0.3);
   border-radius: 50%;
   width: 40px;
@@ -2263,7 +2068,6 @@
   cursor: zoom-out;
 }
 
-
 .spinning {
   animation: spin 1s linear infinite;
 }
@@ -2277,27 +2081,15 @@
   }
 }
 
-
 .dropzoneTitle {
   font-size: 18px;
   font-weight: 700;
-  color: #1F1916;
+  color: var(--ink);
 }
 
 .dropzoneSub {
   font-size: 13px;
-  color: #8C8075;
-}
-
-.btnBrowseFiles {
-  background: #7A222B;
-  color: #FFFFFF;
-  border: none;
-  padding: 10px 20px;
-  border-radius: 10px;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
+  color: var(--text-3);
 }
 
 /* ================= SCREEN 3: REVIEW RECEIPT ================= */
@@ -2309,8 +2101,8 @@
 }
 
 .tornReceiptPaper {
-  background: #FFFFFF;
-  border: 1px solid #EFE8DE;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 24px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
@@ -2321,8 +2113,8 @@
 }
 
 .reviewFormCard {
-  background: #FFFFFF;
-  border: 1px solid #EFE8DE;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 24px;
   padding: 28px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.02);
@@ -2332,8 +2124,8 @@
 }
 
 .confidenceBanner {
-  background: #FBF7F0;
-  border: 1px solid #EFE8DE;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
   border-radius: 14px;
   padding: 14px 16px;
   display: flex;
@@ -2342,8 +2134,8 @@
 }
 
 .confidenceScore {
-  background: #E8BA5A;
-  color: #1E1714;
+  background: var(--gold);
+  color: var(--ink);
   font-weight: 800;
   padding: 6px 12px;
   border-radius: 20px;
@@ -2351,12 +2143,12 @@
 }
 
 .warningPrompt {
-  background: #FEF3C7;
+  background: var(--warning-bg);
   border: 1px solid #FCD34D;
   border-radius: 10px;
   padding: 8px 12px;
   font-size: 12px;
-  color: #92400E;
+  color: var(--warning);
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -2378,30 +2170,30 @@
 .formFieldGroup label {
   font-size: 12px;
   font-weight: 700;
-  color: #7D7168;
+  color: var(--text-3);
 }
 
 .warmInput {
-  background: #FBF7F0;
-  border: 1px solid #EFE8DE;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 10px 14px;
   font-size: 14px;
   font-weight: 600;
-  color: #1F1916;
+  color: var(--ink);
   outline: none;
 }
 
 .warmInputWarn {
   border: 1.5px solid #F59E0B;
-  background: #FFFDF8;
+  background: var(--surface);
 }
 
 .currencySegment {
   display: flex;
   border-radius: 10px;
   overflow: hidden;
-  border: 1px solid #EFE8DE;
+  border: 1px solid var(--border);
 }
 
 .currBtn {
@@ -2411,46 +2203,19 @@
   font-weight: 700;
   font-size: 13px;
   cursor: pointer;
-  background: #FBF7F0;
-  color: #7D7168;
+  background: var(--surface-subtle);
+  color: var(--text-3);
 }
 
 .currBtnActive {
-  background: #7A222B;
-  color: #FFFFFF;
+  background: var(--brand);
+  color: var(--surface);
 }
 
 .reviewActionsRow {
   display: flex;
   gap: 12px;
   margin-top: 12px;
-}
-
-.btnApproveReport {
-  background: #7A222B;
-  color: #FFFFFF;
-  border: none;
-  padding: 12px 24px;
-  border-radius: 12px;
-  font-weight: 700;
-  font-size: 14px;
-  cursor: pointer;
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-}
-
-.btnRetake {
-  background: #FFFFFF;
-  border: 1px solid #EFE8DE;
-  color: #7D7168;
-  padding: 12px 20px;
-  border-radius: 12px;
-  font-weight: 700;
-  font-size: 14px;
-  cursor: pointer;
 }
 
 /* ================= SCREEN 4: APPROVALS & DUPLICATES ================= */
@@ -2461,8 +2226,8 @@
 }
 
 .approvalsListCard {
-  background: #FFFFFF;
-  border: 1px solid #EFE8DE;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 20px;
   padding: 20px;
   display: flex;
@@ -2471,7 +2236,7 @@
 }
 
 .duplicateAuditCard {
-  background: #FFFFFF;
+  background: var(--surface);
   border: 1.5px solid #F59E0B;
   border-radius: 20px;
   padding: 24px;
@@ -2487,8 +2252,8 @@
 }
 
 .duplicatePaper {
-  background: #FBF7F0;
-  border: 1px solid #EFE8DE;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 16px;
   text-align: center;
@@ -2504,8 +2269,8 @@
 }
 
 .excelPreviewCard {
-  background: #FFFFFF;
-  border: 1px solid #EFE8DE;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 20px;
   padding: 24px;
   overflow-x: auto;
@@ -2522,8 +2287,8 @@
 }
 
 .receiptsTable thead th {
-  background: #7A222B;
-  color: #FFFFFF;
+  background: var(--brand);
+  color: var(--surface);
   font-weight: 700;
   font-size: 12px;
   letter-spacing: 0.04em;
@@ -2544,21 +2309,20 @@
 
 .receiptsTable tbody tr {
   transition: background 0.15s ease;
-  border-bottom: 1px solid #F3EDE3;
+  border-bottom: 1px solid var(--surface-sunken);
 }
 
 .receiptsTable tbody tr:hover {
-  background: #FAF5EB !important;
+  background: var(--surface-muted) !important;
 }
 
 .receiptsTable tbody td {
   padding: 14px 16px;
-  color: #1F1916;
+  color: var(--ink);
   font-size: 13.5px;
   vertical-align: middle;
-  border-bottom: 1px solid #F3EDE3;
+  border-bottom: 1px solid var(--surface-sunken);
 }
-
 
 /* ================= SCREEN 6: ARCHIVE GALLERY ================= */
 .archiveGrid {
@@ -2568,8 +2332,8 @@
 }
 
 .archiveCard {
-  background: #FFFFFF;
-  border: 1px solid #EFE8DE;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 16px;
   padding: 16px;
   display: flex;
@@ -2589,8 +2353,8 @@
 .archivePaperGraphic {
   width: 100%;
   height: 140px;
-  background: #FBF7F0;
-  border: 1px solid #EFE8DE;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
   border-radius: 8px;
   display: flex;
   align-items: center;
@@ -2600,9 +2364,9 @@
 /* ================= RESPONSIVE CONTROLS & MOBILE NAVIGATION ================= */
 .mobileMenuToggle {
   display: none;
-  background: #FFFFFF;
-  border: 1px solid #E2D9CD;
-  color: #7A222B;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--brand);
   width: 40px;
   height: 40px;
   border-radius: 12px;
@@ -2615,15 +2379,15 @@
 }
 
 .mobileMenuToggle:hover {
-  background: #FAF7F2;
-  border-color: #D5CAB9;
+  background: var(--surface-subtle);
+  border-color: var(--border-input);
 }
 
 .mobileDrawerCloseBtn {
   display: none;
   background: rgba(255, 255, 255, 0.15);
   border: none;
-  color: #FFFFFF;
+  color: var(--surface);
   width: 32px;
   height: 32px;
   border-radius: 8px;
@@ -2645,26 +2409,6 @@
   display: none;
 }
 
-.btnSnapCamera {
-  background: #FFF8E6;
-  border: 1.5px solid #FCD34D;
-  color: #B45309;
-  padding: 10px 18px;
-  border-radius: 10px;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  transition: all 0.15s ease;
-}
-
-.btnSnapCamera:hover {
-  background: #FEF3C7;
-  border-color: #F59E0B;
-}
-
 .tableResponsiveWrapper {
   width: 100%;
   overflow-x: auto;
@@ -2680,8 +2424,8 @@
 }
 
 .settingsCard {
-  background: #FFFFFF;
-  border: 1px solid #EFE8DE;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 20px;
   padding: 28px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.02);
@@ -2698,12 +2442,12 @@
   font-family: var(--font-primary);
   font-size: 22px;
   font-weight: 700;
-  color: #1F1916;
+  color: var(--ink);
 }
 
 .settingsCardDesc {
   font-size: 13px;
-  color: #8C8075;
+  color: var(--text-3);
   margin-top: 4px;
 }
 
@@ -2722,7 +2466,7 @@
 .settingsLabel {
   font-size: 12px;
   font-weight: 700;
-  color: #5A514B;
+  color: var(--text-2);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
@@ -2730,8 +2474,8 @@
 .segmentedToggle {
   display: flex;
   align-items: center;
-  background: #FBF7F0;
-  border: 1px solid #EFE8DE;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 4px;
   gap: 4px;
@@ -2750,7 +2494,7 @@
   font-family: inherit;
   font-size: 13px;
   font-weight: 600;
-  color: #7D7168;
+  color: var(--text-3);
   background: transparent;
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
@@ -2759,12 +2503,12 @@
 
 .segmentBtn:hover:not(.segmentBtnActive) {
   background: rgba(0, 0, 0, 0.04);
-  color: #1F1916;
+  color: var(--ink);
 }
 
 .segmentBtnActive {
-  background: #7A222B;
-  color: #FFFFFF;
+  background: var(--brand);
+  color: var(--surface);
   font-weight: 700;
   box-shadow: 0 2px 8px rgba(122, 34, 43, 0.25);
 }
@@ -2785,7 +2529,7 @@
 
 .segmentBtnActive .currBadgeIcon {
   background: rgba(255, 255, 255, 0.22);
-  color: #FFFFFF;
+  color: var(--surface);
 }
 
 .settingsSwitchRow {
@@ -2793,8 +2537,8 @@
   justify-content: space-between;
   align-items: center;
   padding: 14px 18px;
-  background: #FDFBF7;
-  border: 1px solid #EFE8DE;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
   border-radius: 14px;
   margin-bottom: 12px;
 }
@@ -2808,12 +2552,12 @@
 .settingsSwitchTitle {
   font-size: 14px;
   font-weight: 700;
-  color: #1F1916;
+  color: var(--ink);
 }
 
 .settingsSwitchSub {
   font-size: 12px;
-  color: #8C8075;
+  color: var(--text-3);
 }
 
 .columnsGrid {
@@ -2827,8 +2571,8 @@
   align-items: center;
   justify-content: space-between;
   padding: 12px 16px;
-  background: #FDFBF7;
-  border: 1px solid #EFE8DE;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
   border-radius: 12px;
   font-size: 13px;
   font-weight: 600;
@@ -2847,18 +2591,18 @@
   align-items: center;
   gap: 8px;
   padding: 8px 14px;
-  background: #FAF5EF;
-  border: 1px solid #EAE0D2;
+  background: var(--surface-muted);
+  border: 1px solid var(--border-strong);
   border-radius: 20px;
   font-size: 13px;
   font-weight: 700;
-  color: #1F1916;
+  color: var(--ink);
   transition: all 0.15s ease;
 }
 
 .categoryChip:hover {
-  border-color: #D6C8B8;
-  background: #F5EFE6;
+  border-color: var(--border-input);
+  background: var(--surface-muted);
 }
 
 .categoryChipDot {
@@ -2872,7 +2616,7 @@
   background: none;
   border: none;
   cursor: pointer;
-  color: #A89F91;
+  color: var(--text-4);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2882,8 +2626,8 @@
 }
 
 .categoryChipRemoveBtn:hover {
-  color: #B91C1C;
-  background: #FEE2E2;
+  color: var(--danger);
+  background: var(--danger-bg);
 }
 
 .addCategoryRow {
@@ -2897,27 +2641,6 @@
   flex: 1;
 }
 
-.btnAddItemWarm {
-  background-color: #7A222B;
-  color: #FFFFFF;
-  border: none;
-  border-radius: 12px;
-  padding: 10px 18px;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-  transition: background-color 0.15s ease, transform 0.1s ease;
-}
-
-.btnAddItemWarm:hover {
-  background-color: #631B22;
-  transform: translateY(-1px);
-}
-
 /* =========================================================================
    AUTH & LOGIN SCREEN STYLES
    ========================================================================= */
@@ -2927,15 +2650,15 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #FBF7F0;
+  background: var(--surface-subtle);
   padding: 24px;
 }
 
 .authCard {
   width: 100%;
   max-width: 480px;
-  background: #FFFFFF;
-  border: 1px solid #EFE8DE;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 24px;
   padding: 36px 32px;
   box-shadow: 0 12px 40px rgba(44, 34, 30, 0.08);
@@ -2970,7 +2693,7 @@
   font-weight: 800;
   font-size: 26px;
   letter-spacing: -0.02em;
-  color: #1F1916;
+  color: var(--ink);
   line-height: 1.1;
 }
 
@@ -2978,13 +2701,13 @@
   font-family: 'Kantumruy Pro', sans-serif !important;
   font-size: 18px;
   font-weight: 700;
-  color: #7A222B;
+  color: var(--brand);
   letter-spacing: 0.01em;
 }
 
 .authSubtitle {
   font-size: 13.5px;
-  color: #8C8075;
+  color: var(--text-3);
   line-height: 1.5;
   margin-top: 8px;
 }
@@ -2992,8 +2715,8 @@
 .authGoogleBtn {
   width: 100%;
   padding: 12px 16px;
-  background: #FFFFFF;
-  border: 1.5px solid #E2D9CD;
+  background: var(--surface);
+  border: 1.5px solid var(--border-strong);
   border-radius: 14px;
   display: flex;
   align-items: center;
@@ -3001,21 +2724,21 @@
   gap: 12px;
   font-size: 14px;
   font-weight: 600;
-  color: #1F1916;
+  color: var(--ink);
   cursor: pointer;
   transition: all 0.2s ease;
 }
 
 .authGoogleBtn:hover {
-  background: #FAF7F2;
-  border-color: #7A222B;
+  background: var(--surface-subtle);
+  border-color: var(--brand);
 }
 
 .authDivider {
   display: flex;
   align-items: center;
   gap: 12px;
-  color: #A3968A;
+  color: var(--text-4);
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -3026,12 +2749,12 @@
   content: '';
   flex: 1;
   height: 1px;
-  background: #EFE8DE;
+  background: var(--border);
 }
 
 .authGoogleInfo {
   font-size: 12px;
-  color: #8C8075;
+  color: var(--text-3);
   text-align: center;
   line-height: 1.5;
   margin-top: 4px;
@@ -3040,7 +2763,7 @@
 .authDirectToggle {
   background: none;
   border: none;
-  color: #7A222B;
+  color: var(--brand);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
@@ -3052,12 +2775,12 @@
 }
 
 .authDirectToggle:hover {
-  color: #5C171E;
+  color: var(--brand);
 }
 
 .authDirectBox {
-  background: #FDFBF7;
-  border: 1px dashed #D5CAB9;
+  background: var(--surface-subtle);
+  border: 1px dashed var(--border-input);
   border-radius: 14px;
   padding: 16px;
   display: flex;
@@ -3067,8 +2790,8 @@
 }
 
 .authErrorBanner {
-  background: #FDE8E8;
-  color: #9B1C1C;
+  background: var(--danger-bg);
+  color: var(--brand-hover);
   padding: 10px 14px;
   border-radius: 12px;
   font-size: 13px;
@@ -3082,7 +2805,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #FAF7F2;
+  background: var(--surface-subtle);
   padding: 24px;
 }
 
@@ -3104,7 +2827,7 @@
 
 .onboardingWelcome {
   font-size: 13px;
-  color: #7A222B;
+  color: var(--brand);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -3117,13 +2840,13 @@
   font-family: var(--font-primary);
   font-size: 32px;
   font-weight: 800;
-  color: #1F1916;
+  color: var(--ink);
   letter-spacing: -0.02em;
 }
 
 .onboardingSubtitle {
   font-size: 14px;
-  color: #6F655D;
+  color: var(--text-2);
   max-width: 440px;
   line-height: 1.5;
   margin: 0;
@@ -3136,8 +2859,8 @@
 }
 
 .onboardingCard {
-  background: #FFFFFF;
-  border: 1.5px solid #EFE8DE;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
   border-radius: 20px;
   padding: 28px;
   box-shadow: 0 10px 30px rgba(44, 34, 30, 0.05);
@@ -3149,7 +2872,7 @@
 }
 
 .onboardingCard:focus-within {
-  border-color: #E3C9A8;
+  border-color: var(--border-input);
   box-shadow: 0 14px 36px rgba(44, 34, 30, 0.08);
 }
 
@@ -3166,7 +2889,7 @@
 .onboardingSwitch {
   text-align: center;
   font-size: 14px;
-  color: #6F655D;
+  color: var(--text-2);
   margin: 0;
 }
 
@@ -3176,14 +2899,14 @@
   padding: 2px 0;
   font: inherit;
   font-weight: 700;
-  color: #7A222B;
+  color: var(--brand);
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .onboardingSwitchLink:hover {
-  color: #651C24;
+  color: var(--brand);
 }
 
 .onboardingSwitchLink:focus-visible {
@@ -3209,26 +2932,26 @@
 .onboardingInput {
   width: 100%;
   box-sizing: border-box;
-  background: #FBF7F0;
-  border: 1px solid #E6DCCD;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-strong);
   border-radius: 12px;
   padding: 12px 14px;
   font-size: 15px;
   font-weight: 600;
-  color: #1F1916;
+  color: var(--ink);
   font-family: inherit;
   outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
 
 .onboardingInput::placeholder {
-  color: #A89D92;
+  color: var(--text-4);
   font-weight: 500;
 }
 
 .onboardingInput:focus {
-  background: #FFFFFF;
-  border-color: #7A222B;
+  background: var(--surface);
+  border-color: var(--brand);
   box-shadow: 0 0 0 3px rgba(122, 34, 43, 0.12);
 }
 
@@ -3236,7 +2959,7 @@
   flex: 1;
   font-size: 12.5px;
   line-height: 1.5;
-  color: #6F655D;
+  color: var(--text-2);
 }
 
 .onboardingBtnPrimary,
@@ -3257,23 +2980,23 @@
 }
 
 .onboardingBtnPrimary {
-  background: #7A222B;
-  color: #FFFFFF;
-  border: 1.5px solid #7A222B;
+  background: var(--brand);
+  color: var(--surface);
+  border: 1.5px solid var(--brand);
 }
 
 .onboardingBtnPrimary:hover:not(:disabled) {
-  background: #651C24;
+  background: var(--brand);
 }
 
 .onboardingBtnSecondary {
-  background: #FFFFFF;
-  color: #7A222B;
-  border: 1.5px solid #7A222B;
+  background: var(--surface);
+  color: var(--brand);
+  border: 1.5px solid var(--brand);
 }
 
 .onboardingBtnSecondary:hover:not(:disabled) {
-  background: #FAF1EF;
+  background: var(--brand-tint);
 }
 
 .onboardingBtnPrimary:focus-visible,
@@ -3292,7 +3015,7 @@
   width: 48px;
   height: 48px;
   border-radius: 14px;
-  background: #FFF8E6;
+  background: var(--surface-muted);
   border: 1px solid #F3DA95;
   display: flex;
   align-items: center;
@@ -3304,20 +3027,20 @@
   font-family: var(--font-primary);
   font-size: 20px;
   font-weight: 700;
-  color: #1F1916;
+  color: var(--ink);
 }
 
 .onboardingCardDesc {
   font-size: 13px;
-  color: #6F655D;
+  color: var(--text-2);
   line-height: 1.5;
   margin-top: 4px;
 }
 
 /* Workspace Creation Wizard Styles */
 .wizardCard {
-  background: #FFFFFF;
-  border: 1.5px solid #EFE8DE;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
   border-radius: 24px;
   padding: 32px;
   box-shadow: 0 12px 40px rgba(44, 34, 30, 0.08);
@@ -3333,15 +3056,15 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid #F0E8DD;
+  border-bottom: 1px solid var(--border);
   padding-bottom: 16px;
 }
 
 .wizardCompanyBadge {
   font-size: 13px;
   font-weight: 700;
-  color: #7A222B;
-  background: #FDF5EA;
+  color: var(--brand);
+  background: var(--surface-muted);
   padding: 4px 12px;
   border-radius: 20px;
   border: 1px solid #F3DA95;
@@ -3356,7 +3079,7 @@
   gap: 8px;
   font-size: 13px;
   font-weight: 700;
-  color: #8C8075;
+  color: var(--text-3);
 }
 
 .wizardStepBadge {
@@ -3366,8 +3089,8 @@
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: #7A222B;
-  color: #FFFFFF;
+  background: var(--brand);
+  color: var(--surface);
   font-size: 12px;
   font-weight: 800;
 }
@@ -3376,13 +3099,13 @@
   font-family: var(--font-primary);
   font-size: 22px;
   font-weight: 800;
-  color: #1F1916;
+  color: var(--ink);
   margin-bottom: 4px;
 }
 
 .wizardStepDesc {
   font-size: 13.5px;
-  color: #8C8075;
+  color: var(--text-3);
   line-height: 1.5;
 }
 
@@ -3394,11 +3117,11 @@
 }
 
 .wizardCurrencyCard {
-  border: 2px solid #EBE2D5;
+  border: 2px solid var(--border);
   border-radius: 16px;
   padding: 18px;
   cursor: pointer;
-  background: #FCFAF7;
+  background: var(--surface-subtle);
   transition: all 0.2s ease;
   display: flex;
   flex-direction: column;
@@ -3407,13 +3130,13 @@
 
 .wizardCurrencyCard:hover {
   border-color: #D4AF37;
-  background: #FFFFFF;
+  background: var(--surface);
   transform: translateY(-1px);
 }
 
 .wizardCurrencyCardActive {
-  border-color: #7A222B;
-  background: #FDF8F8;
+  border-color: var(--brand);
+  background: var(--surface-subtle);
   box-shadow: 0 4px 14px rgba(122, 34, 43, 0.08);
 }
 
@@ -3427,8 +3150,8 @@
   width: 36px;
   height: 36px;
   border-radius: 10px;
-  background: #E8BA5A;
-  color: #7A222B;
+  background: var(--gold);
+  color: var(--brand);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3439,18 +3162,18 @@
 .wizardCurrencyTitle {
   font-size: 15px;
   font-weight: 700;
-  color: #1F1916;
+  color: var(--ink);
 }
 
 .wizardCurrencyDesc {
   font-size: 12px;
-  color: #8C8075;
+  color: var(--text-3);
   line-height: 1.4;
 }
 
 /* Rate preview box */
 .wizardRateBox {
-  background: #FFFBF2;
+  background: var(--surface-subtle);
   border: 1.5px solid #F3DA95;
   border-radius: 16px;
   padding: 18px;
@@ -3470,7 +3193,7 @@
 .wizardRateLabel {
   font-size: 13.5px;
   font-weight: 700;
-  color: #1F1916;
+  color: var(--ink);
 }
 
 .wizardRateInputWrap {
@@ -3483,23 +3206,23 @@
   width: 110px;
   padding: 8px 12px;
   border-radius: 10px;
-  border: 1.5px solid #D5CAB9;
-  background: #FFFFFF;
+  border: 1.5px solid var(--border-input);
+  background: var(--surface);
   font-weight: 700;
   font-size: 15px;
-  color: #7A222B;
+  color: var(--brand);
   text-align: right;
 }
 
 .wizardRateInput:focus {
-  border-color: #7A222B;
+  border-color: var(--brand);
   outline: none;
 }
 
 .wizardNbcBadge {
-  background: #F5EFEB;
-  border: 1px solid #DED4C7;
-  color: #7A222B;
+  background: var(--brand-tint);
+  border: 1px solid var(--border-strong);
+  color: var(--brand);
   font-size: 11px;
   font-weight: 700;
   padding: 4px 8px;
@@ -3509,12 +3232,12 @@
 }
 
 .wizardNbcBadge:hover {
-  background: #EBE0D5;
+  background: var(--border);
 }
 
 .wizardPreviewBox {
   font-size: 12.5px;
-  color: #7A222B;
+  color: var(--brand);
   background: rgba(232, 186, 90, 0.2);
   padding: 8px 12px;
   border-radius: 8px;
@@ -3531,7 +3254,7 @@
 .wizardSectionHeading {
   font-size: 14.5px;
   font-weight: 700;
-  color: #1F1916;
+  color: var(--ink);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -3549,9 +3272,9 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: #FAF5EE;
-  border: 1px solid #E6DCCD;
-  color: #382A24;
+  background: var(--surface-muted);
+  border: 1px solid var(--border-strong);
+  color: var(--ink);
   padding: 6px 12px;
   border-radius: 20px;
   font-size: 13px;
@@ -3560,14 +3283,14 @@
 }
 
 .wizardChip:hover {
-  border-color: #7A222B;
-  background: #FDF2F3;
+  border-color: var(--brand);
+  background: var(--danger-bg);
 }
 
 .wizardChipRemove {
   background: none;
   border: none;
-  color: #A3968A;
+  color: var(--text-4);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -3582,7 +3305,7 @@
 }
 
 .wizardChipRemove:hover {
-  color: #7A222B;
+  color: var(--brand);
   background: rgba(122, 34, 43, 0.1);
 }
 
@@ -3595,22 +3318,22 @@
   flex: 1;
   padding: 8px 12px;
   border-radius: 10px;
-  border: 1.5px solid #E2D9CD;
+  border: 1.5px solid var(--border-strong);
   font-size: 13px;
-  color: #1F1916;
-  background: #FCFAF7;
+  color: var(--ink);
+  background: var(--surface-subtle);
 }
 
 .wizardAddChipInput:focus {
-  border-color: #7A222B;
-  background: #FFFFFF;
+  border-color: var(--brand);
+  background: var(--surface);
   outline: none;
 }
 
 .wizardAddChipBtn {
-  background: #F5EFEB;
-  border: 1.5px solid #DED4C7;
-  color: #7A222B;
+  background: var(--brand-tint);
+  border: 1.5px solid var(--border-strong);
+  color: var(--brand);
   padding: 8px 14px;
   border-radius: 10px;
   font-size: 13px;
@@ -3621,9 +3344,9 @@
 }
 
 .wizardAddChipBtn:hover {
-  background: #7A222B;
-  color: #FFFFFF;
-  border-color: #7A222B;
+  background: var(--brand);
+  color: var(--surface);
+  border-color: var(--brand);
 }
 
 .wizardNavRow {
@@ -3635,9 +3358,9 @@
 }
 
 .wizardBackBtn {
-  background: #FFFFFF;
-  border: 1.5px solid #D5CAB9;
-  color: #5C4F46;
+  background: var(--surface);
+  border: 1.5px solid var(--border-input);
+  color: var(--text-2);
   padding: 12px 20px;
   border-radius: 12px;
   font-size: 14px;
@@ -3650,14 +3373,14 @@
 }
 
 .wizardBackBtn:hover {
-  border-color: #7A222B;
-  color: #7A222B;
-  background: #FDF9F8;
+  border-color: var(--brand);
+  color: var(--brand);
+  background: var(--surface-subtle);
 }
 
 .wizardNextBtn {
-  background: #7A222B;
-  color: #FFFFFF;
+  background: var(--brand);
+  color: var(--surface);
   border: none;
   padding: 12px 24px;
   border-radius: 12px;
@@ -3672,7 +3395,7 @@
 }
 
 .wizardNextBtn:hover {
-  background: #5E171E;
+  background: var(--brand);
   transform: translateY(-1px);
   box-shadow: 0 6px 16px rgba(122, 34, 43, 0.3);
 }
@@ -3705,27 +3428,27 @@
 }
 
 .inviteRoleSelect {
-  background: #FBF7F0;
-  border: 1px solid #E6DCCD;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-strong);
   border-radius: 12px;
   padding: 0 12px;
   min-height: 46px;
   font: inherit;
   font-size: 14px;
   font-weight: 600;
-  color: #1F1916;
+  color: var(--ink);
   cursor: pointer;
 }
 
 .inviteRoleSelect:focus {
   outline: none;
-  border-color: #7A222B;
+  border-color: var(--brand);
   box-shadow: 0 0 0 3px rgba(122, 34, 43, 0.12);
 }
 
 .inviteSubmitBtn {
-  background: #7A222B;
-  color: #FFFFFF;
+  background: var(--brand);
+  color: var(--surface);
   border: none;
   border-radius: 12px;
   padding: 0 22px;
@@ -3737,7 +3460,7 @@
 }
 
 .inviteSubmitBtn:hover:not(:disabled) {
-  background: #651C24;
+  background: var(--brand);
 }
 
 .inviteSubmitBtn:disabled {
@@ -3757,15 +3480,15 @@
 }
 
 .inviteNoticeSuccess {
-  background: #F0FDF4;
+  background: var(--success-bg);
   border: 1px solid #BBF7D0;
-  color: #166534;
+  color: var(--success);
 }
 
 .inviteNoticeError {
-  background: #FFF1F2;
-  border: 1px solid #FECDD3;
-  color: #9F1239;
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  color: var(--brand-hover);
 }
 
 .inviteLinkRow {
@@ -3778,12 +3501,12 @@
 .inviteLinkText {
   flex: 1 1 220px;
   min-width: 0;
-  background: #FFFFFF;
-  border: 1px solid #DCFCE7;
+  background: var(--surface);
+  border: 1px solid var(--success-bg);
   border-radius: 8px;
   padding: 8px 10px;
   font-size: 12px;
-  color: #1F1916;
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
 
@@ -3795,8 +3518,8 @@
 }
 
 .onboardingInviteCard {
-  background: #FFFFFF;
-  border: 1.5px solid #E3C9A8;
+  background: var(--surface);
+  border: 1.5px solid var(--border-input);
   border-radius: 18px;
   padding: 18px 20px;
   display: flex;
@@ -3809,8 +3532,8 @@
   width: 42px;
   height: 42px;
   border-radius: 12px;
-  background: #FAF1EF;
-  color: #7A222B;
+  background: var(--brand-tint);
+  color: var(--brand);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3827,24 +3550,24 @@
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #8C8075;
+  color: var(--text-3);
 }
 
 .onboardingInviteName {
   font-size: 17px;
   font-weight: 800;
-  color: #1F1916;
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
 
 .onboardingInviteMeta {
   font-size: 12px;
-  color: #6F655D;
+  color: var(--text-2);
 }
 
 .onboardingInviteJoin {
-  background: #7A222B;
-  color: #FFFFFF;
+  background: var(--brand);
+  color: var(--surface);
   border: none;
   border-radius: 10px;
   padding: 10px 20px;
@@ -3856,7 +3579,7 @@
 }
 
 .onboardingInviteJoin:hover:not(:disabled) {
-  background: #651C24;
+  background: var(--brand);
 }
 
 .onboardingInviteJoin:disabled {
@@ -3868,7 +3591,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  color: #8C8075;
+  color: var(--text-3);
   font-size: 12.5px;
   font-weight: 600;
 }
@@ -3878,7 +3601,7 @@
   content: '';
   flex: 1;
   height: 1px;
-  background: #E6DCCD;
+  background: var(--border-strong);
 }
 
 /* /join/<id> page */
@@ -3900,7 +3623,7 @@
   margin: 0;
   font-size: 13px;
   font-weight: 600;
-  color: #6F655D;
+  color: var(--text-2);
 }
 
 .joinTitle {
@@ -3909,7 +3632,7 @@
   font-size: 24px;
   font-weight: 800;
   letter-spacing: -0.02em;
-  color: #1F1916;
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
 
@@ -3917,7 +3640,7 @@
   margin: 0;
   font-size: 14px;
   line-height: 1.55;
-  color: #6F655D;
+  color: var(--text-2);
   overflow-wrap: anywhere;
 }
 
@@ -3933,62 +3656,18 @@
 }
 
 .joinIconInvite {
-  background: #FAF1EF;
-  color: #7A222B;
+  background: var(--brand-tint);
+  color: var(--brand);
 }
 
 .joinIconGood {
-  background: #F0FDF4;
-  color: #166534;
+  background: var(--success-bg);
+  color: var(--success);
 }
 
 .joinIconBad {
-  background: #FFF7ED;
-  color: #C2410C;
-}
-
-.btnOutlineWarm {
-  background: #FFFFFF;
-  border: 1px solid #DFD5C6;
-  color: #4A3E35;
-  border-radius: 10px;
-  padding: 8px 16px;
-  font-size: 13px;
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  cursor: pointer;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-  font-family: inherit;
-  outline: none;
-  line-height: 1;
-}
-
-.btnOutlineWarm:hover:not(:disabled) {
-  background: #FAF6F0;
-  border-color: #7A222B;
-  color: #7A222B;
-  box-shadow: 0 2px 8px rgba(122, 34, 43, 0.08);
-  transform: translateY(-1px);
-}
-
-.btnOutlineWarm:active:not(:disabled) {
-  background: #F3ECE1;
-  transform: translateY(0);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-}
-
-.btnOutlineWarm:disabled {
-  opacity: 0.65;
-  cursor: not-allowed;
-  transform: none;
-}
-
-.btnOutlineWarm svg {
-  color: #7A222B;
-  flex-shrink: 0;
+  background: var(--warning-bg);
+  color: var(--warning);
 }
 
 .teamGrid {
@@ -4014,14 +3693,14 @@
   align-items: center;
   justify-content: space-between;
   padding: 12px 16px;
-  background: #FDFBF7;
-  border: 1px solid #EFE8DE;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
   border-radius: 14px;
   transition: background 0.15s ease;
 }
 
 .memberRow:hover {
-  background: #FAF7F2;
+  background: var(--surface-subtle);
 }
 
 .memberLeft {
@@ -4034,8 +3713,8 @@
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: #7A222B;
-  color: #FFFFFF;
+  background: var(--brand);
+  color: var(--surface);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4047,12 +3726,12 @@
 .memberName {
   font-size: 14px;
   font-weight: 700;
-  color: #1F1916;
+  color: var(--ink);
 }
 
 .memberEmail {
   font-size: 12px;
-  color: #8C8075;
+  color: var(--text-3);
 }
 
 .memberRoleBadge {
@@ -4063,30 +3742,13 @@
 }
 
 .memberRoleOwner {
-  background: #FEF3C7;
-  color: #92400E;
+  background: var(--warning-bg);
+  color: var(--warning);
 }
 
 .memberRoleMember {
   background: #E0E7FF;
   color: #3730A3;
-}
-
-.btnDangerSm {
-  background: #FFF1F2;
-  color: #BE123C;
-  border: 1px solid #FECDD3;
-  padding: 4px 10px;
-  border-radius: 8px;
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.btnDangerSm:hover {
-  background: #FFE4E6;
-  color: #9F1239;
 }
 
 /* ==========================================================================
@@ -4250,8 +3912,8 @@
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    background: #E8BA5A;
-    color: #1F1916;
+    background: var(--gold);
+    color: var(--ink);
     font-weight: 800;
     font-size: 13px;
     display: flex;
@@ -4272,7 +3934,7 @@
   .mobileProfileName {
     font-size: 13px;
     font-weight: 700;
-    color: #FFFFFF;
+    color: var(--surface);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -4281,7 +3943,7 @@
   .mobileProfileRole {
     font-size: 10px;
     font-weight: 700;
-    color: #E8BA5A;
+    color: var(--gold);
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
@@ -4297,7 +3959,7 @@
   .mobileProfileLogoutBtn {
     background: rgba(220, 38, 38, 0.2);
     border: 1px solid rgba(220, 38, 38, 0.35);
-    color: #FCA5A5;
+    color: var(--danger-border);
     padding: 8px;
     border-radius: 10px;
     cursor: pointer;
@@ -4310,7 +3972,7 @@
 
   .mobileProfileLogoutBtn:hover {
     background: rgba(220, 38, 38, 0.35);
-    color: #FFFFFF;
+    color: var(--surface);
   }
 
   .headerDate {
@@ -4496,12 +4158,6 @@
     gap: 10px;
   }
 
-  .btnRetake, .btnApproveReport {
-    width: 100%;
-    text-align: center;
-    justify-content: center;
-  }
-
   .modalMobileTabBar {
     display: flex;
   }
@@ -4538,8 +4194,8 @@
     max-height: none;
     overflow: visible;
     padding: 10px;
-    background: #F6F1EA;
-    border: 1px solid #E5DCD0;
+    background: var(--surface-muted);
+    border: 1px solid var(--border-strong);
     border-radius: 14px;
     display: flex;
     flex-direction: column;
@@ -4560,8 +4216,8 @@
     padding: 12px 16px;
     padding-bottom: calc(14px + env(safe-area-inset-bottom, 10px));
     flex-shrink: 0;
-    background: #FDFBF7;
-    border-top: 1px solid #EFE8DE;
+    background: var(--surface-subtle);
+    border-top: 1px solid var(--border);
   }
 
   /* Screen 4: Approvals */
@@ -4616,8 +4272,8 @@
     left: 0;
     right: 0;
     z-index: 900;
-    background: #7A222B;
-    color: #FFFFFF;
+    background: var(--brand);
+    color: var(--surface);
     padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 12px)) 12px;
     align-items: center;
     justify-content: space-around;
@@ -4642,21 +4298,21 @@
   }
 
   .mobileNavItem:hover, .mobileNavItemActive {
-    color: #E8BA5A;
+    color: var(--gold);
   }
 
   .mobileFloatingScanBtn {
     width: 52px;
     height: 52px;
-    background: #E8BA5A;
-    color: #1E1714;
+    background: var(--gold);
+    color: var(--ink);
     border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
     margin-top: -24px;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
-    border: 3px solid #FBF7F0;
+    border: 3px solid var(--surface-subtle);
     cursor: pointer;
     transition: transform 0.12s ease;
   }
@@ -4669,8 +4325,8 @@
     position: absolute;
     top: -4px;
     right: -8px;
-    background: #E8BA5A;
-    color: #1E1714;
+    background: var(--gold);
+    color: var(--ink);
     font-size: 10px;
     font-weight: 800;
     padding: 1px 5px;
@@ -4720,18 +4376,14 @@
   to { opacity: 1; }
 }
 
-
-
-
-
 /* Onboarding: inline errors, currency switch, invite results */
 .onboardingError {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  background: #FFF1F2;
-  border: 1px solid #F7C5C0;
-  color: #9F1D2A;
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  color: var(--brand-hover);
   border-radius: 12px;
   padding: 10px 12px;
   font-size: 13px;
@@ -4752,8 +4404,8 @@
 
 .onboardingSegment {
   display: inline-flex;
-  background: #FBF7F0;
-  border: 1px solid #E6DCCD;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-strong);
   border-radius: 12px;
   padding: 3px;
   gap: 3px;
@@ -4767,18 +4419,18 @@
   text-align: center;
   font-size: 14px;
   font-weight: 700;
-  color: #6F655D;
+  color: var(--text-2);
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
 }
 
 .onboardingSegmentActive {
-  background: #7A222B;
-  color: #FFFFFF;
+  background: var(--brand);
+  color: var(--surface);
 }
 
 .onboardingSegmentOption:focus-within {
-  outline: 2px solid #7A222B;
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 
@@ -4806,7 +4458,7 @@
   transform: translateY(-50%);
   font-size: 13px;
   font-weight: 600;
-  color: #8C8075;
+  color: var(--text-3);
   pointer-events: none;
 }
 
@@ -4819,7 +4471,7 @@
 .wizardSkipBtn {
   background: none;
   border: none;
-  color: #8C8075;
+  color: var(--text-3);
   font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
@@ -4829,7 +4481,7 @@
 }
 
 .wizardSkipBtn:hover:not(:disabled) {
-  color: #7A222B;
+  color: var(--brand);
 }
 
 .wizardSkipBtn:disabled,
@@ -4853,8 +4505,8 @@
   column-gap: 10px;
   row-gap: 2px;
   align-items: center;
-  background: #FCFAF7;
-  border: 1px solid #EFE8DE;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
   border-radius: 12px;
   padding: 10px 12px;
 }
@@ -4871,25 +4523,25 @@
 }
 
 .onboardingResultOk {
-  background: #E6F4EA;
-  color: #1E7B3A;
+  background: var(--success-bg);
+  color: var(--success);
 }
 
 .onboardingResultFail {
-  background: #FCE8E6;
-  color: #9F1D2A;
+  background: var(--danger-bg);
+  color: var(--brand-hover);
 }
 
 .onboardingResultEmail {
   font-size: 14px;
   font-weight: 600;
-  color: #1F1916;
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
 
 .onboardingResultMsg {
   font-size: 12.5px;
-  color: #8C8075;
+  color: var(--text-3);
 }
 
 @media (max-width: 380px) {
@@ -4914,14 +4566,14 @@
   gap: 10px;
   font-size: 13px;
   font-weight: 700;
-  color: #6F655D;
+  color: var(--text-2);
 }
 
 .reportsWarning {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  background: #FFF8E6;
+  background: var(--surface-muted);
   border: 1px solid #F0D58C;
   color: #6B4E07;
   border-radius: 14px;
@@ -4938,7 +4590,7 @@
 }
 
 .reportsWarningLink {
-  color: #7A222B;
+  color: var(--brand);
   font-weight: 700;
   text-decoration: underline;
 }
@@ -4951,8 +4603,8 @@
 }
 
 .reportCard {
-  background: #FFFFFF;
-  border: 1px solid #EFE8DE;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 18px;
   padding: 18px;
   display: flex;
@@ -4971,8 +4623,8 @@
   width: 38px;
   height: 38px;
   border-radius: 10px;
-  background: #F5EFE6;
-  color: #7A222B;
+  background: var(--surface-muted);
+  color: var(--brand);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4982,25 +4634,25 @@
 .reportCardTitle {
   font-size: 15px;
   font-weight: 800;
-  color: #1F1916;
+  color: var(--ink);
 }
 
 .reportCardSubtitle {
   font-size: 12px;
-  color: #8C8075;
+  color: var(--text-3);
   margin-top: 2px;
 }
 
 .reportCardCount {
   font-size: 13px;
   font-weight: 700;
-  color: #1F1916;
+  color: var(--ink);
 }
 
 .reportCardCountEmpty {
   font-size: 13px;
   font-weight: 600;
-  color: #A89D92;
+  color: var(--text-4);
 }
 
 .reportCardBtn {
@@ -5009,8 +4661,8 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  background: #7A222B;
-  color: #FFFFFF;
+  background: var(--brand);
+  color: var(--surface);
   border: none;
   border-radius: 12px;
   padding: 10px 14px;
@@ -5022,7 +4674,7 @@
 }
 
 .reportCardBtn:hover:not(:disabled) {
-  background: #651C24;
+  background: var(--brand);
 }
 
 .reportCardBtn:disabled {
@@ -5032,7 +4684,7 @@
 
 .reportsNote {
   font-size: 12.5px;
-  color: #8C8075;
+  color: var(--text-3);
   margin: 0 0 18px;
 }
 
@@ -5046,13 +4698,13 @@
 }
 
 .reportTypeIncome {
-  background: #E6F4EA;
-  color: #1E7B3A;
+  background: var(--success-bg);
+  color: var(--success);
 }
 
 .reportTypeExpense {
-  background: #FCE8E6;
-  color: #9F1D2A;
+  background: var(--danger-bg);
+  color: var(--brand-hover);
 }
 
 @media (max-width: 760px) {
@@ -5065,9 +4717,9 @@
 .usagePlanBadge {
   display: inline-flex;
   align-items: center;
-  background: #F5EFE6;
-  color: #7A222B;
-  border: 1px solid #EBDDC8;
+  background: var(--surface-muted);
+  color: var(--brand);
+  border: 1px solid var(--border-strong);
   border-radius: 999px;
   padding: 4px 12px;
   font-size: 12px;
@@ -5097,26 +4749,26 @@
 .usageMeterLabel {
   font-size: 13.5px;
   font-weight: 700;
-  color: #1F1916;
+  color: var(--ink);
 }
 
 .usageMeterValue {
   font-size: 13px;
   font-weight: 700;
-  color: #6F655D;
+  color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
 
 .usageBar {
   height: 8px;
-  background: #F1EBE2;
+  background: var(--surface-sunken);
   border-radius: 999px;
   overflow: hidden;
 }
 
 .usageBarFill {
   height: 100%;
-  background: #7A222B;
+  background: var(--brand);
   border-radius: 999px;
   transition: width 0.3s ease;
 }
@@ -5126,20 +4778,19 @@
 }
 
 .usageBarFull {
-  background: #B42318;
+  background: var(--danger);
 }
 
 .usageNote {
   margin: 0;
   font-size: 12.5px;
-  color: #8C8075;
+  color: var(--text-3);
 }
 
 .usageNote a {
-  color: #7A222B;
+  color: var(--brand);
   font-weight: 700;
 }
-
 
 /* =========================================================================
    WEBCAM PHOTOS (camera-app layout: thumbnails · shutter · scan)
@@ -5147,13 +4798,13 @@
 .webcamTitle {
   font-size: 17px;
   font-weight: 800;
-  color: #1F1916;
+  color: var(--ink);
   line-height: 1.2;
 }
 
 .webcamSubtitle {
   font-size: 13px;
-  color: #8C8075;
+  color: var(--text-3);
   margin-top: 2px;
 }
 
@@ -5179,7 +4830,7 @@
 .webcamFlash {
   position: absolute;
   inset: 0;
-  background: #FFFFFF;
+  background: var(--surface);
   pointer-events: none;
   animation: webcamFlash 0.35s ease-out forwards;
 }
@@ -5202,7 +4853,7 @@
   padding: 12px 16px;
   border-radius: 10px;
   background: rgba(153, 27, 27, 0.92);
-  color: #FFFFFF;
+  color: var(--surface);
   font-size: 13px;
   font-weight: 600;
   text-align: center;
@@ -5211,7 +4862,7 @@
 .webcamHint {
   margin: 8px 18px 0;
   font-size: 12px;
-  color: #8C8075;
+  color: var(--text-3);
   text-align: center;
 }
 
@@ -5237,8 +4888,8 @@
   width: 44px;
   height: 44px;
   border-radius: 6px;
-  border: 1px solid #E2D9CD;
-  background: #F8F5EE;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-muted);
 }
 
 .webcamThumb img {
@@ -5256,9 +4907,9 @@
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  border: 1px solid #E2D9CD;
-  background: #FFFFFF;
-  color: #6B5E55;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-2);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -5267,8 +4918,8 @@
 }
 
 .webcamThumbRemove:hover {
-  color: #991B1B;
-  border-color: #D1C7BD;
+  color: var(--danger);
+  border-color: var(--border-input);
 }
 
 /* Round shutter: maroon ring with a solid centre */
@@ -5276,8 +4927,8 @@
   width: 60px;
   height: 60px;
   border-radius: 50%;
-  border: 3px solid #7A222B;
-  background: #FFFFFF;
+  border: 3px solid var(--brand);
+  background: var(--surface);
   padding: 4px;
   cursor: pointer;
   display: flex;
@@ -5290,12 +4941,12 @@
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  background: #7A222B;
+  background: var(--brand);
   transition: transform 0.1s ease, background 0.15s ease;
 }
 
 .webcamShutter:hover span {
-  background: #922A34;
+  background: var(--brand-hover);
 }
 
 .webcamShutter:active span {
@@ -5308,7 +4959,7 @@
 }
 
 .webcamShutter:focus-visible {
-  outline: 2px solid #7A222B;
+  outline: 2px solid var(--brand);
   outline-offset: 3px;
 }
 
@@ -5324,8 +4975,8 @@
   padding: 10px 16px;
   border: none;
   border-radius: 10px;
-  background: #7A222B;
-  color: #FFFFFF;
+  background: var(--brand);
+  color: var(--surface);
   font-size: 14px;
   font-weight: 700;
   white-space: nowrap;
@@ -5333,5 +4984,5 @@
 }
 
 .webcamScanBtn:hover {
-  background: #922A34;
+  background: var(--brand-hover);
 }
