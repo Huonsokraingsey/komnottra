@@ -3,20 +3,52 @@ Pricing plans and their limits. Change numbers here only; everything else reads 
 None means unlimited.
 """
 from datetime import datetime, timedelta, timezone
-from typing import Dict, Optional, TypedDict
+from typing import Dict, List, Optional, TypedDict
 
 
 class PlanLimits(TypedDict):
     name: str
+    price: Optional[int]  # USD per month; None means "Custom" (talk to us)
     receipts: Optional[int]  # scans per calendar month (Cambodia time)
     users: Optional[int]  # members plus pending invites
+    features: List[str]  # extra lines on the pricing page; receipts and users are listed from the limits
+    popular: bool  # highlighted on the pricing page
 
 
+# Listed on the pricing page in this order.
 PLANS: Dict[str, PlanLimits] = {
-    "FREE": {"name": "Free", "receipts": 30, "users": 1},
-    "SMART": {"name": "Smart", "receipts": 500, "users": None},
-    "GROWTH": {"name": "Growth", "receipts": 1000, "users": None},
-    "ENTERPRISE": {"name": "Enterprise", "receipts": None, "users": None},
+    "FREE": {
+        "name": "Free",
+        "price": 0,
+        "receipts": 30,
+        "users": 1,
+        "features": ["Khmer & English AI reading", "KHR & USD side by side", "Excel & GDT exports"],
+        "popular": False,
+    },
+    "SMART": {
+        "name": "Smart",
+        "price": 20,
+        "receipts": 500,
+        "users": None,
+        "features": ["Invite your whole team", "Everything in Free"],
+        "popular": True,
+    },
+    "GROWTH": {
+        "name": "Growth",
+        "price": 30,
+        "receipts": 1000,
+        "users": None,
+        "features": ["Everything in Smart"],
+        "popular": False,
+    },
+    "ENTERPRISE": {
+        "name": "Enterprise",
+        "price": None,
+        "receipts": None,
+        "users": None,
+        "features": ["Everything in Growth"],
+        "popular": False,
+    },
 }
 DEFAULT_PLAN = "FREE"
 
@@ -42,6 +74,11 @@ def receipt_limit(workspace) -> Optional[int]:
 
 def user_limit(workspace) -> Optional[int]:
     return PLANS[plan_key(workspace)]["users"]
+
+
+def public_plans() -> List[dict]:
+    """Every plan as shown on the pricing page, in display order."""
+    return [{"key": key, **plan, "features": list(plan["features"])} for key, plan in PLANS.items()]
 
 
 def current_month(now: Optional[datetime] = None) -> str:
