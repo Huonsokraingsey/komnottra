@@ -16,7 +16,7 @@ import { useCurrentUser } from '@/hooks/useSession';
 import { usePlanUsage } from '@/lib/usePlanUsage';
 import { useMembers, useRefreshTeam, useRemoveMember } from '@/hooks/useMembers';
 import type { PendingInvite, PlanUsage } from '@/types';
-import styles from '@/app/page.module.css';
+import styles from '@/styles/dashboard.module.css';
 
 type Notice = { kind: 'success' | 'error'; text: string } | null;
 
@@ -117,18 +117,21 @@ function InviteForm({ onDone, usage }: { onDone: () => Promise<void>; usage: Pla
   };
 
   return (
-    <div id="invite" className={styles.settingsCard} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-      <div className={styles.settingsCardHeader}>
-        <div>
-          <div className={styles.settingsCardTitle} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <UserPlus size={17} /> Invite people
+    <section id="invite" className={styles.sectionCard}>
+      <div className={styles.sectionHead}>
+        <div className={styles.sectionHeadMain}>
+          <div className={styles.sectionIcon}>
+            <UserPlus size={18} />
           </div>
-          <div className={styles.settingsCardDesc}>
-            Use the Google email they sign in with. The invite only works for that account and expires after 7 days.
+          <div>
+            <h2 className={styles.sectionTitle}>Invite People</h2>
+            <div className={styles.sectionDesc}>
+              Use the Google email they sign in with. The invite only works for that account and expires after 7 days.
+            </div>
           </div>
         </div>
         {usage && (
-          <span className={styles.usagePlanBadge} title="Members plus pending invites">
+          <span className={styles.infoPill} title="Members plus pending invites">
             {usage.usersLimit === null
               ? `${usage.usersUsed} users · ${usage.planName}`
               : `${usage.usersUsed} / ${usage.usersLimit} users · ${usage.planName}`}
@@ -136,54 +139,59 @@ function InviteForm({ onDone, usage }: { onDone: () => Promise<void>; usage: Pla
         )}
       </div>
 
-      {full && (
-        <div className={styles.reportsWarning} role="status" style={{ marginBottom: 0 }}>
-          <span>
-            Your {usage?.planName} plan includes {usage?.usersLimit} user{usage?.usersLimit === 1 ? '' : 's'}, and it&apos;s full.
-            Cancel a pending invite, or contact <a href="mailto:support@komnottra.org">support@komnottra.org</a> to upgrade.
-          </span>
-        </div>
-      )}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        {full && (
+          <div className={styles.warnBanner} role="status">
+            <span>
+              Your {usage?.planName} plan includes {usage?.usersLimit} user{usage?.usersLimit === 1 ? '' : 's'}, and it&apos;s full.
+              Cancel a pending invite, or contact support@komnottra.org to upgrade.
+            </span>
+          </div>
+        )}
 
-      <form onSubmit={submit} className={styles.inviteForm}>
-        <input
-          type="email"
-          required
-          className={styles.onboardingInput}
-          placeholder="name@gmail.com"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          aria-label="Email to invite"
-        />
-        <select
-          className={styles.inviteRoleSelect}
-          value={role}
-          onChange={(e) => setRole(e.target.value as 'MEMBER' | 'OWNER')}
-          aria-label="Role"
-        >
-          <option value="MEMBER">Member</option>
-          <option value="OWNER">Owner</option>
-        </select>
-        <button type="submit" className={styles.inviteSubmitBtn} disabled={isSending || full}>
-          {isSending ? 'Inviting…' : 'Invite'}
-        </button>
-      </form>
+        <form onSubmit={submit} className={styles.inviteRow}>
+          <input
+            type="email"
+            required
+            className={styles.formInput}
+            placeholder="name@gmail.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            aria-label="Email to invite"
+          />
+          <select
+            className={styles.formInput}
+            value={role}
+            onChange={(e) => setRole(e.target.value as 'MEMBER' | 'OWNER')}
+            aria-label="Role"
+          >
+            <option value="MEMBER">Member</option>
+            <option value="OWNER">Owner</option>
+          </select>
+          <button type="submit" className={styles.btnPrimary} disabled={isSending || full}>
+            <UserPlus size={15} /> {isSending ? 'Inviting…' : 'Invite'}
+          </button>
+        </form>
 
-      {notice && (
-        <div className={notice.kind === 'success' ? styles.inviteNoticeSuccess : styles.inviteNoticeError} role="status">
-          {notice.text}
-          {newLink && (
-            <div className={styles.inviteLinkRow}>
-              <code className={styles.inviteLinkText}>{newLink}</code>
-              <button type="button" className={styles.btnOutlineWarm} onClick={copyNewLink}>
-                {copied ? <Check size={13} /> : <LinkIcon size={13} />}
-                {copied ? 'Copied!' : 'Copy link'}
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
+        {notice && (
+          <div
+            className={`${styles.noticeBox} ${notice.kind === 'success' ? styles.noticeBoxSuccess : styles.noticeBoxError}`}
+            role="status"
+          >
+            {notice.text}
+            {newLink && (
+              <div className={styles.linkRow}>
+                <code className={styles.linkCode}>{newLink}</code>
+                <button type="button" className={styles.btnSecondary} onClick={copyNewLink}>
+                  {copied ? <Check size={14} /> : <LinkIcon size={14} />}
+                  {copied ? 'Copied!' : 'Copy link'}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -249,38 +257,38 @@ function PendingInviteRow({ invite, onChanged }: { invite: PendingInvite; onChan
   };
 
   return (
-    <div className={styles.memberRow} style={{ flexWrap: 'wrap', gap: '10px' }}>
-      <div className={styles.memberLeft}>
-        <div className={styles.memberAvatar} style={{ background: '#E6DCCD', color: '#6F655D' }}>
+    <div className={styles.listRow}>
+      <div className={styles.rowLeft}>
+        <div className={`${styles.avatarCircle} ${styles.avatarMuted}`}>
           <Clock size={16} />
         </div>
-        <div>
-          <div className={styles.memberName}>{invite.email}</div>
-          <div className={styles.memberEmail}>
+        <div style={{ minWidth: 0 }}>
+          <div className={styles.rowName}>{invite.email}</div>
+          <div className={styles.rowSub}>
             {invite.role === 'OWNER' ? 'Owner' : 'Member'}
             {invite.invitedBy ? ` · invited by ${invite.invitedBy}` : ''}
             {' · '}
             {invite.isExpired ? (
-              <span style={{ color: '#BE123C', fontWeight: 700 }}>expired</span>
+              <span className={styles.expiredText}>expired</span>
             ) : (
               `expires ${formatDate(invite.expiresAt)}`
             )}
           </div>
-          {error && <div style={{ fontSize: '11px', color: '#BE123C', marginTop: '2px' }}>{error}</div>}
-          {info && <div style={{ fontSize: '11px', color: '#15803D', marginTop: '2px' }}>{info}</div>}
+          {error && <div className={styles.rowError}>{error}</div>}
+          {info && <div className={styles.rowInfo}>{info}</div>}
         </div>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+      <div className={styles.rowActions}>
         {!invite.isExpired && (
-          <button type="button" className={styles.btnOutlineWarm} onClick={copy} disabled={busy}>
+          <button type="button" className={`${styles.btnSecondary} ${styles.btnSmall}`} onClick={copy} disabled={busy}>
             {copied ? <Check size={13} /> : <LinkIcon size={13} />}
             {copied ? 'Copied!' : 'Copy link'}
           </button>
         )}
         <button
           type="button"
-          className={styles.btnOutlineWarm}
+          className={`${styles.btnSecondary} ${styles.btnSmall}`}
           onClick={resend}
           disabled={busy || resendCooldown.remaining > 0}
           title={
@@ -289,14 +297,14 @@ function PendingInviteRow({ invite, onChanged }: { invite: PendingInvite; onChan
               : 'Email the invite again and give it another 7 days'
           }
         >
-          <RotateCw size={13} />{' '}
+          <RotateCw size={13} />
           {resendCooldown.remaining > 0
             ? `Resend in ${formatCountdown(resendCooldown.remaining)}`
             : invite.isExpired
               ? 'Renew'
               : 'Resend'}
         </button>
-        <button type="button" className={styles.btnDangerSm} onClick={cancel} disabled={busy}>
+        <button type="button" className={styles.btnDanger} onClick={cancel} disabled={busy}>
           Cancel
         </button>
       </div>
@@ -320,118 +328,115 @@ export default function TeamPage() {
   };
 
   return (
-    <div className={styles.teamContainer}>
-      <div>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
-          <div>
-            <h2 style={{ fontFamily: 'var(--font-primary)', fontSize: '28px', fontWeight: 800, letterSpacing: '-0.02em', color: '#1F1916', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Users size={24} /> Team
-            </h2>
-            <p style={{ fontSize: '13px', color: '#8C8075', margin: '4px 0 0 0' }}>
-              {isOwner
-                ? `Manage who can access ${currentUser?.workspaceName || 'your workspace'}.`
-                : `People in ${currentUser?.workspaceName || 'your workspace'}. Ask an owner to invite someone new.`}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            className={styles.btnOutlineWarm}
-            onClick={() => refreshTeam()}
-            disabled={isRefreshingMembers}
-            title="Refresh the member list"
-          >
-            <RefreshCw size={14} className={isRefreshingMembers ? styles.spinning : ''} />
-            <span>{isRefreshingMembers ? 'Refreshing...' : 'Refresh'}</span>
-          </button>
+    <div className={styles.pageStack}>
+      <div className={styles.pageHeader}>
+        <div>
+          <h1 className={styles.pageTitle}>Team</h1>
+          <p className={styles.pageSubtitle}>
+            {isOwner
+              ? `Manage who can access ${currentUser?.workspaceName || 'your workspace'}.`
+              : `People in ${currentUser?.workspaceName || 'your workspace'}. Ask an owner to invite someone new.`}
+          </p>
         </div>
+
+        <button
+          type="button"
+          className={styles.btnSecondary}
+          onClick={() => refreshTeam()}
+          disabled={isRefreshingMembers}
+          title="Refresh the member list"
+        >
+          <RefreshCw size={14} className={isRefreshingMembers ? styles.spin : ''} />
+          <span>{isRefreshingMembers ? 'Refreshing…' : 'Refresh'}</span>
+        </button>
       </div>
 
       {isOwner && <InviteForm onDone={async () => { await refreshTeam(); }} usage={usage} />}
 
       {isOwner && pendingInvites.length > 0 && (
-        <div className={styles.settingsCard} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div className={styles.settingsCardHeader}>
-            <div>
-              <div className={styles.settingsCardTitle}>Pending invites ({pendingInvites.length})</div>
-              <div className={styles.settingsCardDesc}>
-                Waiting for these people to sign in with Google and click Join.
+        <section className={styles.sectionCard}>
+          <div className={styles.sectionHead}>
+            <div className={styles.sectionHeadMain}>
+              <div className={`${styles.sectionIcon} ${styles.sectionIconGold}`}>
+                <Clock size={18} />
+              </div>
+              <div>
+                <h2 className={styles.sectionTitle}>Pending Invites ({pendingInvites.length})</h2>
+                <div className={styles.sectionDesc}>Waiting for these people to sign in with Google and click Join</div>
               </div>
             </div>
           </div>
-          <div className={styles.membersList}>
+          <div className={styles.listRows}>
             {pendingInvites.map((invite) => (
               <PendingInviteRow key={invite.id} invite={invite} onChanged={async () => { await refreshTeam(); }} />
             ))}
           </div>
-        </div>
+        </section>
       )}
 
-      {/* Active Members Card */}
-      <div className={styles.settingsCard} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        <div className={styles.settingsCardHeader}>
-          <div>
-            <div className={styles.settingsCardTitle}>Members ({members.length})</div>
-            <div className={styles.settingsCardDesc}>
-              People currently working in this workspace.
+      {/* Members */}
+      <section className={styles.sectionCard}>
+        <div className={styles.sectionHead}>
+          <div className={styles.sectionHeadMain}>
+            <div className={`${styles.sectionIcon} ${styles.sectionIconTeal}`}>
+              <Users size={18} />
+            </div>
+            <div>
+              <h2 className={styles.sectionTitle}>Members ({members.length})</h2>
+              <div className={styles.sectionDesc}>People currently working in this workspace</div>
             </div>
           </div>
         </div>
 
         {removeMember.error && (
-          <div className={styles.inviteNoticeError} role="alert" style={{ marginBottom: '12px' }}>
+          <div className={`${styles.noticeBox} ${styles.noticeBoxError}`} role="alert" style={{ marginBottom: '12px' }}>
             {removeMember.error.message}
           </div>
         )}
 
-        <div className={styles.membersList}>
-          {members.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '24px', color: '#8C8075', fontSize: '13px' }}>
-              {isLoading
-                ? 'Loading team…'
-                : membersError
-                  ? `${membersError.message} Click Refresh to try again.`
-                  : 'No members loaded. Click Refresh to try again.'}
-            </div>
-          ) : (
-            members.map((member) => {
+        {members.length === 0 ? (
+          <div className={styles.emptyStateText} style={{ textAlign: 'center', padding: '24px' }}>
+            {isLoading
+              ? 'Loading team…'
+              : membersError
+                ? `${membersError.message} Click Refresh to try again.`
+                : 'No members loaded. Click Refresh to try again.'}
+          </div>
+        ) : (
+          <div className={styles.listRows}>
+            {members.map((member) => {
               const initials = member.name
                 ? member.name.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()
                 : member.email.slice(0, 2).toUpperCase();
               const isSelf = member.id === currentUser?.userId;
+              const isMemberOwner = member.role === 'OWNER';
 
               return (
-                <div key={member.id} className={styles.memberRow}>
-                  <div className={styles.memberLeft}>
-                    <div className={styles.memberAvatar}>{initials}</div>
-                    <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span className={styles.memberName}>{member.name || member.email.split('@')[0]}</span>
-                        {isSelf && (
-                          <span style={{ fontSize: '10px', background: '#F5EFE6', color: '#7A222B', padding: '1px 6px', borderRadius: '6px', fontWeight: 700 }}>
-                            YOU
-                          </span>
-                        )}
+                <div key={member.id} className={styles.listRow}>
+                  <div className={styles.rowLeft}>
+                    <div className={styles.avatarCircle}>{initials}</div>
+                    <div style={{ minWidth: 0 }}>
+                      <div className={styles.rowName}>
+                        {member.name || member.email.split('@')[0]}
+                        {isSelf && <span className={styles.youBadge}>YOU</span>}
                       </div>
-                      <div className={styles.memberEmail}>{member.email}</div>
-                      {member.department && (
-                        <div style={{ fontSize: '11px', color: '#A3968A', marginTop: '2px' }}>
-                          Dept: {member.department}
-                        </div>
-                      )}
+                      <div className={styles.rowSub}>
+                        {member.email}
+                        {member.department ? ` · ${member.department}` : ''}
+                      </div>
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <span className={`${styles.memberRoleBadge} ${member.role === 'OWNER' ? styles.memberRoleOwner : styles.memberRoleMember}`} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                      {member.role === 'OWNER' ? <Shield size={11} /> : <User size={11} />}
-                      {member.role === 'OWNER' ? 'Owner' : 'Member'}
+                  <div className={styles.rowActions}>
+                    <span className={`${styles.tag} ${isMemberOwner ? styles.tagExpense : styles.tagNeutral}`}>
+                      {isMemberOwner ? <Shield size={11} /> : <User size={11} />}
+                      {isMemberOwner ? 'Owner' : 'Member'}
                     </span>
 
                     {isOwner && !isSelf && (
                       <button
                         type="button"
-                        className={styles.btnDangerSm}
+                        className={styles.btnDanger}
                         onClick={() => handleRemove(member.id)}
                         disabled={removeMember.isPending}
                         title="Remove user from workspace"
@@ -442,10 +447,10 @@ export default function TeamPage() {
                   </div>
                 </div>
               );
-            })
-          )}
-        </div>
-      </div>
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

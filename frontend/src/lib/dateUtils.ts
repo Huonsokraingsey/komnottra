@@ -56,3 +56,13 @@ export function toIsoDate(dateStr: string | null | undefined): string {
   return '';
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** Human-friendly date for display, e.g. "15 Mar 2026". Falls back to the raw string. */
+export function formatDisplayDate(dateStr: string | null | undefined): string {
+  const iso = toIsoDate(dateStr);
+  if (!iso) return dateStr || '';
+  const [y, m, d] = iso.split('-').map(Number);
+  return `${d} ${MONTHS[m - 1]} ${y}`;
+}
+

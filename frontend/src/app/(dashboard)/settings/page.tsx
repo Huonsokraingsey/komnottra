@@ -20,7 +20,7 @@ import type { WorkspaceSettings } from '@/types';
 import { useUpdateWorkspace } from '@/hooks/useWorkspaceSettings';
 import { PlanUsageCard } from '@/components/PlanUsageCard';
 import { usePlanUsage } from '@/lib/usePlanUsage';
-import styles from '@/app/page.module.css';
+import styles from '@/styles/dashboard.module.css';
 
 const t = TRANSLATIONS.en;
 
@@ -123,18 +123,17 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className={styles.settingsContainer}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+    <div className={styles.pageStack}>
+      {/* Title */}
+      <div className={styles.pageHeader}>
         <div>
-          <div style={{ fontSize: '11px', fontWeight: 700, color: '#8C8075', letterSpacing: '0.08em', marginBottom: '4px' }}>
-            WORKSPACE &amp; POLICIES
-          </div>
-          <h2 style={{ fontFamily: 'var(--font-primary)', fontSize: '28px', fontWeight: 800, letterSpacing: '-0.02em', color: '#1F1916' }}>
-            {t.settings}
-          </h2>
+          <h1 className={styles.pageTitle}>{t.settings}</h1>
+          <p className={styles.pageSubtitle}>
+            Your company profile, currency, and the categories and departments the AI uses to tag receipts.
+          </p>
         </div>
         {settingsNotice && (
-          <div style={{ background: '#E6F4EA', color: '#137333', padding: '8px 16px', borderRadius: '12px', fontWeight: 700, fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <div className={styles.noticeSuccess} role="status">
             <CheckCircle2 size={16} /> {settingsNotice}
           </div>
         )}
@@ -142,49 +141,52 @@ export default function SettingsPage() {
 
       <PlanUsageCard usage={usage} />
 
-      {/* Card 1: Company Profile */}
-      <div className={styles.settingsCard}>
-        <div className={styles.settingsCardHeader}>
-          <div>
-            <div className={styles.settingsCardTitle} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Building2 size={18} /> Company &amp; Workspace Profile
+      {/* 1. Company Profile */}
+      <section className={styles.sectionCard}>
+        <div className={styles.sectionHead}>
+          <div className={styles.sectionHeadMain}>
+            <div className={styles.sectionIcon}>
+              <Building2 size={18} />
             </div>
-            <div className={styles.settingsCardDesc}>
-              Manage your company name and workspace preferences.
+            <div>
+              <h2 className={styles.sectionTitle}>Company Profile</h2>
+              <div className={styles.sectionDesc}>Name, tax details and currency used on your reports</div>
             </div>
           </div>
+          {!isOwner && <span className={styles.softBadge}>Owner managed</span>}
         </div>
 
-        <div className={styles.settingsFormGrid}>
-          <div className={styles.settingsFormGroup}>
-            <label className={styles.settingsLabel}>Company / Organization Name</label>
+        <div className={styles.fieldGrid}>
+          <div>
+            <label htmlFor="settings-name" className={styles.formLabel}>Company / Organization Name</label>
             <input
-              className={styles.warmInput}
+              id="settings-name"
+              className={styles.formInput}
               value={draft.name}
               onChange={(e) => edit({ name: e.target.value })}
               disabled={!isOwner}
             />
           </div>
 
-          <div className={styles.settingsFormGroup}>
-            <label className={styles.settingsLabel}>Company Name in Khmer</label>
+          <div>
+            <label htmlFor="settings-name-km" className={styles.formLabel}>Company Name in Khmer</label>
             <input
-              className={styles.warmInput}
+              id="settings-name-km"
+              className={styles.formInput}
               value={draft.nameKm || ''}
               onChange={(e) => edit({ nameKm: e.target.value })}
               placeholder="ឈ្មោះក្រុមហ៊ុន"
               maxLength={200}
               disabled={!isOwner}
             />
-            <span style={{ fontSize: '11px', color: '#8C8075' }}>
-              Printed on GDT reports. If empty, the English name is used.
-            </span>
+            <span className={styles.fieldHint}>Printed on GDT reports. If empty, the English name is used.</span>
           </div>
 
-          <div className={styles.settingsFormGroup}>
-            <label className={styles.settingsLabel}>Tax ID (TIN)</label>
+          <div>
+            <label htmlFor="settings-tin" className={styles.formLabel}>Tax ID (TIN)</label>
             <input
-              className={styles.warmInput}
+              id="settings-tin"
+              className={styles.formInput}
               value={draft.companyTin || ''}
               onChange={(e) => edit({ companyTin: e.target.value })}
               placeholder="e.g. K001-901234567"
@@ -193,10 +195,11 @@ export default function SettingsPage() {
             />
           </div>
 
-          <div className={styles.settingsFormGroup} style={{ gridColumn: '1 / -1' }}>
-            <label className={styles.settingsLabel}>Company Address</label>
+          <div className={styles.fieldFull}>
+            <label htmlFor="settings-address" className={styles.formLabel}>Company Address</label>
             <input
-              className={styles.warmInput}
+              id="settings-address"
+              className={styles.formInput}
               value={draft.companyAddress || ''}
               onChange={(e) => edit({ companyAddress: e.target.value })}
               placeholder="As registered with the GDT"
@@ -205,33 +208,34 @@ export default function SettingsPage() {
             />
           </div>
 
-          <div className={styles.settingsFormGroup}>
-            <label className={styles.settingsLabel}>Primary Reporting Currency</label>
-            <div className={styles.segmentedToggle} style={{ width: '100%', height: '42px' }}>
+          <div>
+            <span className={styles.formLabel}>Primary Reporting Currency</span>
+            <div className={styles.currencyToggle} role="group" aria-label="Primary reporting currency" style={{ width: 'fit-content' }}>
               <button
                 type="button"
-                className={`${styles.segmentBtn} ${draft.baseCurrency === 'KHR' ? styles.segmentBtnActive : ''}`}
+                className={`${styles.currencyToggleBtn} ${draft.baseCurrency === 'KHR' ? styles.currencyToggleBtnActive : ''}`}
+                aria-pressed={draft.baseCurrency === 'KHR'}
                 onClick={() => handleToggleBaseCurrency('KHR')}
               >
-                <span className={styles.currBadgeIcon}>៛</span>
-                <span>KHR (៛ Riel)</span>
+                ៛ Khmer Riel
               </button>
               <button
                 type="button"
-                className={`${styles.segmentBtn} ${draft.baseCurrency === 'USD' ? styles.segmentBtnActive : ''}`}
+                className={`${styles.currencyToggleBtn} ${draft.baseCurrency === 'USD' ? styles.currencyToggleBtnActive : ''}`}
+                aria-pressed={draft.baseCurrency === 'USD'}
                 onClick={() => handleToggleBaseCurrency('USD')}
               >
-                <span className={styles.currBadgeIcon}>$</span>
-                <span>USD ($ Dollar)</span>
+                $ US Dollar
               </button>
             </div>
           </div>
 
-          <div className={styles.settingsFormGroup}>
-            <label className={styles.settingsLabel}>Exchange Rate (៛ KHR per $1 USD)</label>
+          <div>
+            <label htmlFor="settings-rate" className={styles.formLabel}>Exchange Rate (៛ per $1)</label>
             <input
+              id="settings-rate"
               type="number"
-              className={styles.warmInput}
+              className={styles.formInput}
               value={draft.exchangeRate}
               onChange={(e) => {
                 const val = parseFloat(e.target.value) || 0;
@@ -239,114 +243,40 @@ export default function SettingsPage() {
               }}
               disabled={!isOwner}
             />
-            <span style={{ fontSize: '11px', color: '#8C8075' }}>
-              Rate used to convert amounts between Riel and USD (also editable directly in the top header).
-            </span>
+            <span className={styles.fieldHint}>Used to convert amounts between Riel and USD.</span>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Card 2: Expense Categories */}
-      <div className={styles.settingsCard}>
-        <div className={styles.settingsCardHeader}>
-          <div>
-            <div className={styles.settingsCardTitle} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Tag size={18} /> Expense Categories &amp; AI Vision Classification
+      {/* 2. Expense Categories */}
+      <section className={styles.sectionCard}>
+        <div className={styles.sectionHead}>
+          <div className={styles.sectionHeadMain}>
+            <div className={`${styles.sectionIcon} ${styles.sectionIconGold}`}>
+              <Tag size={18} />
             </div>
-            <div className={styles.settingsCardDesc}>
-              Define company expense categories. Our Gemini AI Vision prompt dynamically injects these categories to classify your receipts accurately during scanning.
+            <div>
+              <h2 className={styles.sectionTitle}>Company Expense Categories</h2>
+              <div className={styles.sectionDesc}>Used by the AI to tag scanned receipts, and in your reports</div>
             </div>
           </div>
-          {!isOwner && (
-            <span style={{ fontSize: '12px', background: '#F1E9DC', color: '#6A5E55', padding: '4px 10px', borderRadius: '8px', fontWeight: 600 }}>
-              Owner Managed
-            </span>
-          )}
+          {!isOwner && <span className={styles.softBadge}>Owner managed</span>}
         </div>
 
-        <div className={styles.categoryChipsContainer}>
-          {draft.expenseCodes.map((cat, idx) => {
-            const color = CATEGORY_COLORS[idx % CATEGORY_COLORS.length];
-            return (
-              <div key={cat} className={styles.categoryChip}>
-                <span className={styles.categoryChipDot} style={{ background: color }} />
-                <span>{cat}</span>
-                {isOwner && draft.expenseCodes.length > 1 && (
-                  <button
-                    type="button"
-                    className={styles.categoryChipRemoveBtn}
-                    title={`Remove ${cat}`}
-                    onClick={() => handleRemoveCategory(cat)}
-                  >
-                    <X size={12} />
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        {isOwner ? (
-          <div className={styles.addCategoryRow}>
-            <input
-              type="text"
-              className={styles.warmInput}
-              placeholder="Add new category (e.g. Software, Equipment, Travel)..."
-              value={newCategoryInput}
-              onChange={(e) => setNewCategoryInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  handleAddCategory();
-                }
-              }}
-            />
-            <button
-              type="button"
-              className={styles.btnAddItemWarm}
-              onClick={handleAddCategory}
-            >
-              <Plus size={14} /> Add Category
-            </button>
-          </div>
-        ) : (
-          <div style={{ fontSize: '12px', color: '#8C8075', fontStyle: 'italic' }}>
-            Only the workspace owner can add or remove expense categories.
-          </div>
-        )}
-      </div>
-
-      {/* Card 3: Company Departments */}
-      <div className={styles.settingsCard}>
-        <div className={styles.settingsCardHeader}>
-          <div>
-            <div className={styles.settingsCardTitle} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <FolderTree size={18} /> Company Departments &amp; Cost Routing
-            </div>
-            <div className={styles.settingsCardDesc}>
-              Define business departments and teams. Gemini AI Vision will intelligently route scanned receipts to the most relevant department.
-            </div>
-          </div>
-          {!isOwner && (
-            <span style={{ fontSize: '12px', background: '#F1E9DC', color: '#6A5E55', padding: '4px 10px', borderRadius: '8px', fontWeight: 600 }}>
-              Owner Managed
-            </span>
-          )}
-        </div>
-
-        <div className={styles.categoryChipsContainer}>
-          {draft.departments.map((dept) => (
-            <div key={dept} className={styles.categoryChip}>
-              <Building2 size={12} color="#7A222B" />
-              <span>{dept}</span>
-              {isOwner && draft.departments.length > 1 && (
+        <div className={styles.chipList}>
+          {draft.expenseCodes.map((cat, idx) => (
+            <div key={cat} className={styles.chip}>
+              <span className={styles.chipDot} style={{ background: CATEGORY_COLORS[idx % CATEGORY_COLORS.length] }} />
+              <span>{cat}</span>
+              {isOwner && draft.expenseCodes.length > 1 && (
                 <button
                   type="button"
-                  className={styles.categoryChipRemoveBtn}
-                  title={`Remove ${dept}`}
-                  onClick={() => handleRemoveDepartment(dept)}
+                  className={styles.chipRemove}
+                  title={`Remove ${cat}`}
+                  aria-label={`Remove ${cat}`}
+                  onClick={() => handleRemoveCategory(cat)}
                 >
-                  <X size={12} />
+                  <X size={14} />
                 </button>
               )}
             </div>
@@ -354,79 +284,133 @@ export default function SettingsPage() {
         </div>
 
         {isOwner ? (
-          <div className={styles.addCategoryRow}>
+          <form
+            className={styles.addRow}
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleAddCategory();
+            }}
+          >
             <input
               type="text"
-              className={styles.warmInput}
-              placeholder="Add new department (e.g. Marketing, Legal, Logistics)..."
-              value={newDeptInput}
-              onChange={(e) => setNewDeptInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  handleAddDepartment();
-                }
-              }}
+              className={styles.formInput}
+              placeholder="New category (e.g. Travel, Software)"
+              aria-label="New category"
+              value={newCategoryInput}
+              onChange={(e) => setNewCategoryInput(e.target.value)}
             />
-            <button
-              type="button"
-              className={styles.btnAddItemWarm}
-              onClick={handleAddDepartment}
-            >
-              <Plus size={14} /> Add Department
+            <button type="submit" className={styles.btnPrimary}>
+              <Plus size={15} /> Add
             </button>
-          </div>
+          </form>
         ) : (
-          <div style={{ fontSize: '12px', color: '#8C8075', fontStyle: 'italic' }}>
-            Only the workspace owner can add or remove company departments.
-          </div>
+          <div className={styles.mutedNote}>Only the workspace owner can add or remove expense categories.</div>
         )}
-      </div>
+      </section>
 
-      {/* Card 4: Column Customizer */}
-      <div className={styles.settingsCard}>
-        <div className={styles.settingsCardHeader}>
-          <div>
-            <div className={styles.settingsCardTitle} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <FileSpreadsheet size={18} /> Spreadsheet Template Column Builder
+      {/* 3. Departments */}
+      <section className={styles.sectionCard}>
+        <div className={styles.sectionHead}>
+          <div className={styles.sectionHeadMain}>
+            <div className={`${styles.sectionIcon} ${styles.sectionIconTeal}`}>
+              <FolderTree size={18} />
             </div>
-            <div className={styles.settingsCardDesc}>
-              Toggle which columns are exported into the generated Cambodian business Excel (.xlsx) file.
+            <div>
+              <h2 className={styles.sectionTitle}>Departments &amp; Cost Centers</h2>
+              <div className={styles.sectionDesc}>The AI routes each scanned receipt to the most relevant department</div>
             </div>
           </div>
+          {!isOwner && <span className={styles.softBadge}>Owner managed</span>}
         </div>
 
-        <div className={styles.columnsGrid}>
-          {draft.columns.map((col, idx) => (
-            <div key={col.id || idx} className={styles.columnToggleItem}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '11px', color: '#8C8075', width: '16px' }}>{idx + 1}</span>
-                <span style={{ color: '#1F1916' }}>{col.label}</span>
-              </div>
-              <input
-                type="checkbox"
-                checked={col.isVisible}
-                onChange={(e) => {
-                  const newCols = [...draft.columns];
-                  newCols[idx] = { ...col, isVisible: e.target.checked };
-                  edit({ columns: newCols });
-                }}
-                disabled={!isOwner}
-                style={{ width: '18px', height: '18px', accentColor: '#7A222B', cursor: isOwner ? 'pointer' : 'not-allowed' }}
-              />
+        <div className={styles.chipList}>
+          {draft.departments.map((dept) => (
+            <div key={dept} className={`${styles.chip} ${styles.chipTeal}`}>
+              <span>{dept}</span>
+              {isOwner && draft.departments.length > 1 && (
+                <button
+                  type="button"
+                  className={styles.chipRemove}
+                  title={`Remove ${dept}`}
+                  aria-label={`Remove ${dept}`}
+                  onClick={() => handleRemoveDepartment(dept)}
+                >
+                  <X size={14} />
+                </button>
+              )}
             </div>
           ))}
         </div>
-      </div>
+
+        {isOwner ? (
+          <form
+            className={styles.addRow}
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleAddDepartment();
+            }}
+          >
+            <input
+              type="text"
+              className={styles.formInput}
+              placeholder="New department (e.g. Marketing, HQ)"
+              aria-label="New department"
+              value={newDeptInput}
+              onChange={(e) => setNewDeptInput(e.target.value)}
+            />
+            <button type="submit" className={styles.btnTeal}>
+              <Plus size={15} /> Add
+            </button>
+          </form>
+        ) : (
+          <div className={styles.mutedNote}>Only the workspace owner can add or remove departments.</div>
+        )}
+      </section>
+
+      {/* 4. Excel export columns */}
+      <section className={styles.sectionCard}>
+        <div className={styles.sectionHead}>
+          <div className={styles.sectionHeadMain}>
+            <div className={styles.sectionIcon}>
+              <FileSpreadsheet size={18} />
+            </div>
+            <div>
+              <h2 className={styles.sectionTitle}>Excel Export Columns</h2>
+              <div className={styles.sectionDesc}>Choose which columns appear in the exported Excel (.xlsx) ledger</div>
+            </div>
+          </div>
+        </div>
+
+        <div className={styles.toggleGrid}>
+          {draft.columns.map((col, idx) => (
+            <button
+              key={col.id || idx}
+              type="button"
+              role="switch"
+              aria-checked={col.isVisible}
+              disabled={!isOwner}
+              className={`${styles.toggleRow} ${col.isVisible ? styles.toggleRowOn : ''}`}
+              onClick={() => {
+                const newCols = [...draft.columns];
+                newCols[idx] = { ...col, isVisible: !col.isVisible };
+                edit({ columns: newCols });
+              }}
+            >
+              <span className={styles.toggleLabel}>{col.label}</span>
+              <span className={styles.switchTrack} aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      </section>
 
       {isOwner && (
-        <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '12px', paddingBottom: '32px' }}>
+        <div className={styles.saveBar}>
           {isDirty && (
             <>
-              <span style={{ fontSize: '13px', color: '#B7791F', fontWeight: 700 }}>You have unsaved changes</span>
+              <span className={styles.unsavedText}>You have unsaved changes</span>
               <button
                 type="button"
-                className={styles.btnOutlineWarm}
+                className={styles.btnSecondary}
                 onClick={() => {
                   setIsDirty(false);
                   setDraft(workspaceSettings);
@@ -437,22 +421,11 @@ export default function SettingsPage() {
               </button>
             </>
           )}
-          <button
-            type="button"
-            className={styles.btnApproveReport}
-            style={{ width: 'auto', padding: '12px 28px' }}
-            onClick={handleSaveSettings}
-            disabled={isSavingSettings}
-          >
-            {isSavingSettings ? 'Saving...' : (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                <Save size={14} /> Save Workspace Settings
-              </span>
-            )}
+          <button type="button" className={styles.btnPrimary} onClick={handleSaveSettings} disabled={isSavingSettings}>
+            <Save size={14} /> {isSavingSettings ? 'Saving…' : 'Save Settings'}
           </button>
         </div>
       )}
     </div>
   );
 }
-

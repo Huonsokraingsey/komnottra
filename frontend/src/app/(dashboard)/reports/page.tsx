@@ -2,16 +2,13 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, Download, FileSpreadsheet, Receipt, TrendingDown, TrendingUp, BookOpen } from 'lucide-react';
+import { AlertTriangle, Calendar, Download, Receipt, TrendingDown, TrendingUp, BookOpen } from 'lucide-react';
 import { useUI } from '@/context/UIContext';
 import { useReceiptList } from '@/hooks/useReceipts';
 import { useCurrentUser } from '@/hooks/useSession';
 import { useWorkspaceInfo } from '@/hooks/useWorkspaceSettings';
-import { TRANSLATIONS } from '@/types';
 import { toIsoDate } from '@/lib/dateUtils';
-import styles from '@/app/page.module.css';
-
-const t = TRANSLATIONS.en;
+import styles from '@/styles/dashboard.module.css';
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -128,39 +125,53 @@ export default function ReportsPage() {
     }
   };
 
-  const cards: { kind: ReportKind; title: string; subtitle: string; icon: React.ReactNode; unit: string }[] = [
-    { kind: 'sales_record', title: 'Sales record', subtitle: 'GDT format · income', icon: <TrendingUp size={18} />, unit: 'income receipt' },
-    { kind: 'purchase_record', title: 'Purchase record', subtitle: 'GDT format · expenses', icon: <TrendingDown size={18} />, unit: 'expense receipt' },
-    { kind: 'ledger', title: 'Ledger', subtitle: 'All receipts · internal', icon: <BookOpen size={18} />, unit: 'receipt' },
+  const cards: {
+    kind: ReportKind;
+    title: string;
+    subtitle: string;
+    icon: React.ReactNode;
+    iconClass: string;
+    unit: string;
+  }[] = [
+    { kind: 'sales_record', title: 'Sales Record', subtitle: 'GDT format · income', icon: <TrendingUp size={18} />, iconClass: styles.sectionIconTeal, unit: 'income receipt' },
+    { kind: 'purchase_record', title: 'Purchase Record', subtitle: 'GDT format · expenses', icon: <TrendingDown size={18} />, iconClass: '', unit: 'expense receipt' },
+    { kind: 'ledger', title: 'Expense Ledger', subtitle: 'All receipts · internal', icon: <BookOpen size={18} />, iconClass: styles.sectionIconGold, unit: 'receipt' },
   ];
 
+  const statusTag = (status: string) =>
+    isApproved(status) ? styles.tagApproved : status === 'REJECTED' ? styles.tagRejected : styles.tagPending;
+
   return (
-    <div>
-      <div style={{ fontSize: '11px', fontWeight: 700, color: '#8C8075', letterSpacing: '0.08em', marginBottom: '4px' }}>
-        MONTHLY REPORTS
-      </div>
-      <div className={styles.reportsHeader}>
-        <h2 style={{ fontFamily: 'var(--font-primary)', fontSize: '28px', fontWeight: 800, letterSpacing: '-0.02em', color: '#1F1916', margin: 0 }}>
-          {t.reports}
-        </h2>
-        <label className={styles.reportsMonthPicker}>
-          <span>Month</span>
-          <select className={styles.warmInput} value={month} onChange={(e) => setMonth(e.target.value)}>
-            {monthOptions.map((m) => (
-              <option key={m} value={m}>{monthLabel(m)}</option>
-            ))}
-          </select>
-        </label>
+    <div className={`${styles.pageStack} ${styles.pageStackWide}`}>
+      {/* Header */}
+      <div className={styles.pageHeader}>
+        <div>
+          <h1 className={styles.pageTitle}>Export Center &amp; Tax Books</h1>
+          <p className={styles.pageSubtitle}>
+            Download GDT tax books and audit-ready Excel ledgers for any month.
+          </p>
+        </div>
+        <div className={styles.headerControls}>
+          <label className={styles.pillControl}>
+            <Calendar size={15} aria-hidden="true" />
+            <select aria-label="Month" value={month} onChange={(e) => setMonth(e.target.value)}>
+              {monthOptions.map((m) => (
+                <option key={m} value={m}>{monthLabel(m)}</option>
+              ))}
+            </select>
+          </label>
+          <div className={styles.infoPill}>1$ = {workspaceSettings.exchangeRate.toLocaleString()} ៛</div>
+        </div>
       </div>
 
       {missingDetails.length > 0 && (
-        <div className={styles.reportsWarning} role="status">
-          <AlertTriangle size={18} />
+        <div className={styles.warnBanner} role="status">
+          <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 1 }} />
           <div>
             <b>Your {missingDetails.join(' and ')} {missingDetails.length > 1 ? 'are' : 'is'} missing.</b>{' '}
             {missingDetails.length > 1 ? 'They appear' : 'It appears'} in the header of the GDT reports.{' '}
             {isOwner ? (
-              <Link href="/settings" className={styles.reportsWarningLink}>Add in Settings</Link>
+              <Link href="/settings">Add in Settings</Link>
             ) : (
               <span>Ask the workspace owner to add {missingDetails.length > 1 ? 'them' : 'it'} in Settings.</span>
             )}
@@ -168,29 +179,31 @@ export default function ReportsPage() {
         </div>
       )}
 
-      <div className={styles.reportCards}>
+      {/* Download cards */}
+      <div className={styles.reportGrid}>
         {cards.map((c) => {
           const n = counts[c.kind];
           return (
-            <div key={c.kind} className={styles.reportCard}>
-              <div className={styles.reportCardTop}>
-                <div className={styles.reportCardIcon}>{c.icon}</div>
+            <div key={c.kind} className={styles.reportCardDemo}>
+              <div className={styles.sectionHeadMain}>
+                <div className={`${styles.sectionIcon} ${c.iconClass}`}>{c.icon}</div>
                 <div>
-                  <div className={styles.reportCardTitle}>{c.title}</div>
-                  <div className={styles.reportCardSubtitle}>{c.subtitle}</div>
+                  <h2 className={styles.sectionTitle} style={{ fontSize: '16px' }}>{c.title}</h2>
+                  <div className={styles.sectionDesc}>{c.subtitle}</div>
                 </div>
               </div>
-              <div className={n > 0 ? styles.reportCardCount : styles.reportCardCountEmpty}>
+              <div className={n > 0 ? styles.reportCount : styles.reportCountEmpty}>
                 {n > 0 ? `${n} approved ${c.unit}${n === 1 ? '' : 's'}` : `No approved ${c.unit}s this month`}
               </div>
               <button
                 type="button"
-                className={styles.reportCardBtn}
+                className={styles.btnPrimary}
+                style={{ width: '100%', padding: '11px 16px' }}
                 onClick={() => handleDownload(c.kind)}
                 disabled={!!downloading}
               >
                 <Download size={15} />
-                {downloading === c.kind ? 'Preparing…' : 'Download'}
+                {downloading === c.kind ? 'Preparing…' : 'Download .xlsx'}
               </button>
             </div>
           );
@@ -198,82 +211,81 @@ export default function ReportsPage() {
       </div>
 
       {downloadError && (
-        <div className={styles.onboardingError} role="alert" style={{ marginBottom: '16px' }}>
-          <AlertTriangle size={16} />
+        <div className={styles.errorBanner} role="alert">
+          <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
           <span>{downloadError}</span>
         </div>
       )}
 
-      <p className={styles.reportsNote}>
+      <p className={styles.footNote}>
         Reports include approved receipts dated in {monthLabel(month)}.
         {pendingInMonth > 0 && ` ${pendingInMonth} receipt${pendingInMonth === 1 ? ' is' : 's are'} still pending approval and won't be included.`}
       </p>
 
-      <div style={{ display: 'flex', gap: '12px', marginBottom: '16px', flexWrap: 'wrap' }}>
-        <input
-          type="text"
-          placeholder="Search vendor, receipt #..."
-          className={styles.warmInput}
-          style={{ width: '240px', maxWidth: '100%' }}
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-        />
-        <select className={styles.warmInput} value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)}>
-          <option value="APPROVED">Approved only</option>
-          <option value="ALL">All statuses</option>
-          <option value="PENDING">Pending approval</option>
-          <option value="REJECTED">Rejected</option>
-        </select>
-        <select className={styles.warmInput} value={selectedDept} onChange={(e) => setSelectedDept(e.target.value)}>
-          <option value="ALL">All departments</option>
-          {workspaceSettings.departments.map((dept) => (
-            <option key={dept} value={dept}>{dept}</option>
-          ))}
-        </select>
-        <select className={styles.warmInput} value={selectedCurrency} onChange={(e) => setSelectedCurrency(e.target.value as 'ALL' | 'KHR' | 'USD')}>
-          <option value="ALL">All currencies</option>
-          <option value="KHR">KHR only</option>
-          <option value="USD">USD only</option>
-        </select>
-      </div>
-
-      <div className={styles.reportsLayout}>
-        <div className={styles.excelPreviewCard}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '18px' }}>
-            <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: '#DCFCE7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <FileSpreadsheet size={20} color="#15803D" />
-            </div>
-            <div>
-              <div style={{ fontSize: '16px', fontWeight: 800, color: '#1F1916' }}>
-                Receipts in {monthLabel(month)}
-              </div>
-              <div style={{ fontSize: '12px', color: '#8C8075', marginTop: '2px' }}>
-                {filteredReceipts.length} shown · Main currency: <strong>{workspaceSettings.baseCurrency}</strong> (1 $ = {workspaceSettings.exchangeRate.toLocaleString()} riel)
-              </div>
-            </div>
+      {/* Receipts in the month */}
+      <div className={styles.dataCard}>
+        <div className={styles.dataCardHead}>
+          <h2 className={styles.dataCardTitle}>Receipts in {monthLabel(month)}</h2>
+          <div className={styles.dataCardSub}>
+            {filteredReceipts.length} shown · Main currency: <strong>{workspaceSettings.baseCurrency}</strong> · Tap a receipt to inspect it
           </div>
+          <div className={styles.filterRow} style={{ marginTop: '14px' }}>
+            <input
+              type="text"
+              placeholder="Search vendor, receipt #..."
+              aria-label="Search receipts"
+              className={`${styles.formInput} ${styles.filterSearch}`}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+            <select className={styles.formInput} aria-label="Status" value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)}>
+              <option value="APPROVED">Approved only</option>
+              <option value="ALL">All statuses</option>
+              <option value="PENDING">Pending approval</option>
+              <option value="REJECTED">Rejected</option>
+            </select>
+            <select className={styles.formInput} aria-label="Department" value={selectedDept} onChange={(e) => setSelectedDept(e.target.value)}>
+              <option value="ALL">All departments</option>
+              {workspaceSettings.departments.map((dept) => (
+                <option key={dept} value={dept}>{dept}</option>
+              ))}
+            </select>
+            <select
+              className={styles.formInput}
+              aria-label="Currency"
+              value={selectedCurrency}
+              onChange={(e) => setSelectedCurrency(e.target.value as 'ALL' | 'KHR' | 'USD')}
+            >
+              <option value="ALL">All currencies</option>
+              <option value="KHR">KHR only</option>
+              <option value="USD">USD only</option>
+            </select>
+          </div>
+        </div>
 
-          <table className={styles.receiptsTable}>
+        <div className={styles.dataTableScroll}>
+          <table className={styles.dataTable}>
             <thead>
               <tr>
                 <th>Date</th>
-                <th>Receipt #</th>
-                <th>Payee / Vendor</th>
+                <th>Vendor / Payee</th>
                 <th>Type</th>
                 <th>Description</th>
                 <th>Category</th>
-                <th style={{ textAlign: 'right' }}>Total Amount</th>
-                <th style={{ textAlign: 'right' }}>{isBaseUsd ? 'USD Equiv' : 'KHR Equiv'}</th>
-                <th style={{ textAlign: 'center' }}>Status</th>
+                <th>Status</th>
+                <th className={styles.alignRight}>Amount</th>
+                <th className={styles.alignRight}>{isBaseUsd ? 'USD Equiv' : 'KHR Equiv'}</th>
               </tr>
             </thead>
             <tbody>
               {filteredReceipts.length === 0 ? (
                 <tr>
-                  <td colSpan={9} style={{ padding: '48px 16px', textAlign: 'center', color: '#8C8075' }}>
-                    <Receipt size={36} color="#A89F91" style={{ margin: '0 auto 10px auto', display: 'block' }} />
-                    <div style={{ fontWeight: 700, fontSize: '14px', color: '#1F1916' }}>No receipts for this month</div>
-                    <div style={{ fontSize: '12px', marginTop: '4px' }}>Pick another month or change the filters above.</div>
+                  <td colSpan={8} className={styles.emptyState}>
+                    <div className={styles.emptyStateIcon}>
+                      <Receipt size={24} />
+                    </div>
+                    <div className={styles.emptyStateTitle}>No receipts for this month</div>
+                    <div className={styles.emptyStateText}>Pick another month or change the filters above.</div>
                   </td>
                 </tr>
               ) : (
@@ -284,42 +296,33 @@ export default function ReportsPage() {
                   const income = r.type === 'INCOME';
 
                   return (
-                    <tr
-                      key={r.id}
-                      onClick={() => handleOpenEditReceipt(r)}
-                      title="Click to inspect photo and edit details"
-                      style={{ cursor: 'pointer' }}
-                    >
-                      <td style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{r.date}</td>
-                      <td style={{ fontWeight: 700, color: '#6A5E55' }}>{r.receiptNo && r.receiptNo !== '—' ? r.receiptNo : '—'}</td>
-                      <td style={{ fontWeight: 700, color: '#1F1916' }}>{r.payee}</td>
+                    <tr key={r.id} className={styles.clickableRow} onClick={() => handleOpenEditReceipt(r)} title="Click to inspect photo and edit details">
+                      <td style={{ whiteSpace: 'nowrap', color: '#6B5E55' }}>{r.date}</td>
                       <td>
-                        <span className={income ? styles.reportTypeIncome : styles.reportTypeExpense}>
+                        <div style={{ fontWeight: 700 }}>{r.payee}</div>
+                        <div style={{ fontSize: '11px', color: '#8C8075' }}>
+                          #{r.receiptNo && r.receiptNo !== '—' ? r.receiptNo : '—'}
+                        </div>
+                      </td>
+                      <td>
+                        <span className={`${styles.tag} ${income ? styles.tagIncome : styles.tagExpense}`}>
                           {income ? 'Income' : 'Expense'}
                         </span>
                       </td>
-                      <td style={{ color: '#5A514B', maxWidth: '300px' }}>{r.description || '—'}</td>
+                      <td style={{ color: '#5A514B', maxWidth: '280px' }}>{r.description || '—'}</td>
                       <td>
-                        <span style={{ background: '#F5EFE6', color: '#7A222B', padding: '4px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 700 }}>
-                          {r.expenseCode || 'General'}
-                        </span>
+                        <span className={`${styles.tag} ${styles.tagNeutral}`}>{r.expenseCode || 'General'}</span>
                       </td>
-                      <td style={{ textAlign: 'right', fontWeight: 800, whiteSpace: 'nowrap', color: r.currency === 'USD' ? '#0F766E' : '#7A222B' }}>
+                      <td>
+                        <span className={`${styles.tag} ${statusTag(r.status)}`}>{r.status}</span>
+                      </td>
+                      <td className={styles.alignRight} style={{ fontWeight: 800, whiteSpace: 'nowrap', color: income ? '#0D9488' : '#1F1916' }}>
                         {r.currency === 'USD' ? `$${Number(r.total).toFixed(2)}` : `${Number(r.total).toLocaleString()} ៛`}
                       </td>
-                      <td style={{ textAlign: 'right', fontWeight: 800, whiteSpace: 'nowrap', color: '#1F1916' }}>
+                      <td className={styles.alignRight} style={{ fontWeight: 700, whiteSpace: 'nowrap', color: '#6B5E55' }}>
                         {isBaseUsd
                           ? `$${equiv.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                           : `${Math.round(equiv).toLocaleString()} ៛`}
-                      </td>
-                      <td style={{ textAlign: 'center' }}>
-                        <span
-                          className={`${styles.statusBadge} ${
-                            r.status === 'APPROVED' ? styles.statusApproved : r.status === 'REIMBURSED' ? styles.statusProcessing : styles.statusNeedsCheck
-                          }`}
-                        >
-                          {r.status}
-                        </span>
                       </td>
                     </tr>
                   );

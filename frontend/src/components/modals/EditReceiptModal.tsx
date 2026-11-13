@@ -19,9 +19,11 @@ import { useUI } from '@/context/UIContext';
 import { useCurrentUser } from '@/hooks/useSession';
 import { useWorkspaceInfo } from '@/hooks/useWorkspaceSettings';
 import { useDeleteReceipt, useReceiptDecision, useUpdateReceipt } from '@/hooks/useReceiptActions';
-import { toIsoDate } from '@/lib/dateUtils';
+import { toIsoDate, formatDisplayDate } from '@/lib/dateUtils';
 import { ReceiptLineItem } from '@/types';
 import styles from '@/styles/dashboard.module.css';
+import { ItemsTotalCheck } from '@/components/ItemsTotalCheck';
+import { ReceiptPhotoViewer } from '@/components/ReceiptPhotoViewer';
 
 export function EditReceiptModal() {
   const { currentUser } = useCurrentUser();
@@ -192,34 +194,27 @@ export function EditReceiptModal() {
       <div className={styles.modalContainer} onClick={(e) => e.stopPropagation()}>
         {/* Header */}
         <div className={styles.modalHeader}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <span
-              style={{
-                fontSize: '11px',
-                fontWeight: 800,
-                padding: '3px 8px',
-                borderRadius: '6px',
-                background: isIncome ? '#CCFBF1' : '#FCE8E6',
-                color: isIncome ? '#0F766E' : '#991B1B',
-              }}
-            >
-              {isIncome ? 'INCOME' : 'EXPENSE'}
-            </span>
-            <span
-              style={{
-                fontSize: '11px',
-                fontWeight: 800,
-                padding: '3px 8px',
-                borderRadius: '6px',
-                background: isPending ? '#FEF3C7' : editingReceipt.status === 'APPROVED' ? '#DCFCE7' : '#F3F4F6',
-                color: isPending ? '#92400E' : editingReceipt.status === 'APPROVED' ? '#166534' : '#475569',
-              }}
-            >
-              {editingReceipt.status || 'PENDING'}
-            </span>
-            <span style={{ fontSize: '13px', fontWeight: 700, color: '#6B5E55' }}>
-              Receipt #{editFormData.receiptNo || '—'} · {toIsoDate(editFormData.date) || editFormData.date}
-            </span>
+          <div className={styles.modalTitleBlock}>
+            <div className={styles.modalTitle}>{editFormData.payee || editingReceipt.payee || 'Receipt'}</div>
+            <div className={styles.modalMeta}>
+              <span className={isIncome ? styles.metaIncome : styles.metaExpense}>{isIncome ? 'Income' : 'Expense'}</span>
+              <span>·</span>
+              <span>Receipt #{editFormData.receiptNo || '—'}</span>
+              <span>·</span>
+              <span>{formatDisplayDate(editFormData.date)}</span>
+              <span>·</span>
+              <span
+                className={
+                  isPending
+                    ? styles.metaPending
+                    : editingReceipt.status === 'APPROVED'
+                      ? styles.metaApproved
+                      : styles.metaRejected
+                }
+              >
+                {(editingReceipt.status || 'PENDING').charAt(0) + (editingReceipt.status || 'PENDING').slice(1).toLowerCase()}
+              </span>
+            </div>
           </div>
 
           <button
@@ -246,98 +241,28 @@ export function EditReceiptModal() {
         <div className={styles.modalBody}>
           {/* Block 1: Left Big Image */}
           <div className={styles.modalImageBlock}>
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                width: '100%',
-                marginBottom: '8px',
-              }}
-            >
-              <span style={{ fontSize: '12px', fontWeight: 700, color: '#6B5E55' }}>Receipt Document</span>
-              {editingReceipt.imageUrl && (
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFullscreenPhotoUrl(editingReceipt.imageUrl);
-                      setIsLightboxZoomed(false);
-                    }}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      fontSize: '11px',
-                      fontWeight: 700,
-                      color: '#7A222B',
-                      background: '#FFF',
-                      border: '1px solid #EFE8DE',
-                      padding: '4px 8px',
-                      borderRadius: '6px',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <Maximize2 size={12} /> Zoom
-                  </button>
-                  <a
-                    href={editingReceipt.imageUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      fontSize: '11px',
-                      fontWeight: 700,
-                      color: '#7A222B',
-                      background: '#FFF',
-                      border: '1px solid #EFE8DE',
-                      padding: '4px 8px',
-                      borderRadius: '6px',
-                      textDecoration: 'none',
-                    }}
-                  >
-                    <ExternalLink size={12} /> Open Full Size
-                  </a>
-                </div>
-              )}
-            </div>
-
             {editingReceipt.imageUrl ? (
-              <div
-                style={{
-                  width: '100%',
-                  flex: 1,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  background: '#FFFFFF',
-                  borderRadius: '8px',
-                  padding: '8px',
-                  border: '1px solid #EFE8DE',
-                  minHeight: '380px',
-                }}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={editingReceipt.imageUrl}
-                  alt={editFormData.payee || 'Receipt Image'}
-                  className={styles.modalImage}
-                  onClick={() => {
-                    setFullscreenPhotoUrl(editingReceipt.imageUrl);
-                    setIsLightboxZoomed(false);
-                  }}
-                  style={{ cursor: 'zoom-in' }}
-                  title="Click to zoom in"
-                  onError={(e) => {
-                    const target = e.currentTarget;
-                    if (target.src.includes('/uploads/') && !target.src.includes('/api/uploads/')) {
-                      target.src = target.src.replace('/uploads/', '/api/uploads/');
-                    }
-                  }}
-                />
-              </div>
+              <ReceiptPhotoViewer
+                src={editingReceipt.imageUrl}
+                alt={editFormData.payee || 'Receipt Image'}
+                actions={
+                  <>
+                    <button
+                      type="button"
+                      className={styles.photoAction}
+                      onClick={() => {
+                        setFullscreenPhotoUrl(editingReceipt.imageUrl);
+                        setIsLightboxZoomed(false);
+                      }}
+                    >
+                      <Maximize2 size={12} /> Full screen
+                    </button>
+                    <a href={editingReceipt.imageUrl} target="_blank" rel="noopener noreferrer" className={styles.photoAction}>
+                      <ExternalLink size={12} /> Open full size
+                    </a>
+                  </>
+                }
+              />
             ) : (
               <div
                 style={{
@@ -353,7 +278,6 @@ export function EditReceiptModal() {
                   border: '1px dashed #D1C7BD',
                   color: '#8C8075',
                   textAlign: 'center',
-                  minHeight: '380px',
                 }}
               >
                 <Camera size={32} color="#8C8075" />
@@ -492,10 +416,10 @@ export function EditReceiptModal() {
               {formattedConverted}
             </div>
 
-            {/* VAT (10%) & Vendor TIN */}
+            {/* VAT amount & Vendor TIN */}
             <div className={styles.formRow}>
               <div>
-                <label className={styles.formLabel}>VAT (10%)</label>
+                <label className={styles.formLabel}>VAT Amount</label>
                 <input
                   type="number"
                   step="any"
@@ -593,7 +517,7 @@ export function EditReceiptModal() {
                   background: '#FFFFFF',
                 }}
               >
-                <div style={{ overflowX: 'auto', maxHeight: '180px' }}>
+                <div style={{ overflowX: 'auto' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
                     <thead>
                       <tr style={{ background: '#F8F5EE', color: '#6B5E55', borderBottom: '1px solid #EFE8DE' }}>
@@ -725,10 +649,12 @@ export function EditReceiptModal() {
                 <div
                   style={{
                     background: '#F8F5EE',
-                    padding: '6px 12px',
+                    padding: '8px 12px',
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: '8px',
                     fontSize: '11px',
                     color: '#6B5E55',
                     borderTop: '1px solid #EFE8DE',
@@ -752,33 +678,12 @@ export function EditReceiptModal() {
                   >
                     <Plus size={12} /> Add another line item
                   </button>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span>
-                      Items Total:{' '}
-                      <strong style={{ color: '#1F1916' }}>
-                        {editFormData.currency === 'USD' ? `$${itemsSum.toFixed(2)}` : `${Math.round(itemsSum).toLocaleString()} ៛`}
-                      </strong>
-                    </span>
-                    {itemsSum > 0 && Math.abs(itemsSum - Number(editFormData.total)) > 0.01 && (
-                      <button
-                        type="button"
-                        onClick={() => setEditFormData((prev) => ({ ...prev, total: String(itemsSum.toFixed(2)) }))}
-                        style={{
-                          background: '#EFE8DE',
-                          border: 'none',
-                          borderRadius: '4px',
-                          color: '#7A222B',
-                          padding: '2px 6px',
-                          fontSize: '10px',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                        }}
-                        title="Update receipt Total Amount to match the sum of item amounts"
-                      >
-                        Apply to Total
-                      </button>
-                    )}
-                  </div>
+                  <ItemsTotalCheck
+                    itemsSum={itemsSum}
+                    total={editFormData.total}
+                    currency={editFormData.currency}
+                    onApplyItemsSum={(sum) => setEditFormData((prev) => ({ ...prev, total: String(sum) }))}
+                  />
                 </div>
               </div>
             </div>
