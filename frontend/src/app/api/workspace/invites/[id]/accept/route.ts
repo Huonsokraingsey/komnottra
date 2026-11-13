@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { fetchBackend } from '@/lib/bff-client';
+import { relay } from '@/lib/bffRelay';
 import { isInviteId } from '@/lib/appOrigin';
 
-/** Join the invited workspace. Forwards the refreshed session cookie to the browser. */
+/** Join the invited workspace; the backend also makes it the user's current one. */
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!isInviteId(id)) {
@@ -12,14 +13,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   try {
     const backendRes = await fetchBackend(`/api/workspace/invites/${id}/accept`, { method: 'POST' });
     const data = await backendRes.json();
-    const response = NextResponse.json(
-      backendRes.ok ? data : { success: false, error: data.detail || 'Could not join the workspace.' },
-      { status: backendRes.status }
-    );
-    for (const cookie of backendRes.headers.getSetCookie()) {
-      response.headers.append('set-cookie', cookie);
-    }
-    return response;
+    return relay(data, backendRes.status, 'Could not join the workspace.');
   } catch (error) {
     console.error('BFF POST /workspace/invites/[id]/accept error:', error);
     return NextResponse.json({ success: false, error: 'Could not join the workspace.' }, { status: 502 });

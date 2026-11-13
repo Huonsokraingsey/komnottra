@@ -266,8 +266,7 @@ export function OnboardingWizard({ mode = 'first' }: { mode?: WizardMode }) {
       });
       const data = await res.json();
       if (!data.success || !data.workspace) {
-        const detail = typeof data.detail === 'string' ? data.detail : '';
-        setError(data.error || detail || 'Could not create the workspace. Please try again.');
+        setError(data.error || 'Could not create the workspace. Please try again.');
         return;
       }
 

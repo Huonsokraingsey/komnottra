@@ -14,7 +14,6 @@ class User(Base):
 
     id = Column(String, primary_key=True, default=generate_uuid, index=True)
     email = Column(String, unique=True, index=True, nullable=False)
-    password_hash = Column(String, nullable=True)
     name = Column(String, nullable=True)
     image = Column(String, nullable=True)
     # The workspace the user last switched to. Only a preference: access always
@@ -44,7 +43,6 @@ class Workspace(Base):
     exchange_rate = Column(Float, default=4100.0)
     rate_mode = Column(String, default="NBC_AUTO")
     flag_missing_tin = Column(Boolean, default=True)
-    invite_code = Column(String, unique=True, index=True, default=generate_uuid)
 
     # Company details printed on GDT reports
     company_tin = Column(String, nullable=True)
