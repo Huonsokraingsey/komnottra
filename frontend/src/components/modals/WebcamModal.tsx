@@ -1,27 +1,75 @@
 'use client';
 
-import React from 'react';
-import { Camera, X, CheckCircle2, Check } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { X, ArrowRight } from 'lucide-react';
 import { useCamera } from '@/context/CameraContext';
 import styles from '@/app/page.module.css';
 
-export function WebcamModal() {
-  const { isWebcamModalOpen, handleCloseWebcamModal, webcamVideoRef, lastSnappedNotice, webcamError, handleSnapWebcamFrame, handleFinishWebcam, webcamShotCount } = useCamera();
+const thumbUrlCache = new WeakMap<File, string>();
+function thumbUrlFor(file: File): string {
+  let url = thumbUrlCache.get(file);
+  if (!url) {
+    url = URL.createObjectURL(file);
+    thumbUrlCache.set(file, url);
+  }
+  return url;
+}
 
-  if (!isWebcamModalOpen) return null;
+export function WebcamModal() {
+  const { isWebcamModalOpen } = useCamera();
+  // Mounting the inner part only while open resets its state each time it opens.
+  return isWebcamModalOpen ? <WebcamModalInner /> : null;
+}
+
+function WebcamModalInner() {
+  const {
+    handleCloseWebcamModal,
+    webcamVideoRef,
+    webcamError,
+    handleSnapWebcamFrame,
+    handleFinishWebcam,
+    webcamShots,
+    removeWebcamShot,
+  } = useCamera();
+
+  const [cameraReady, setCameraReady] = useState(false);
+  const [flashKey, setFlashKey] = useState(0); // bumping it replays the flash
+  const shotCount = webcamShots.length;
+  const canSnap = cameraReady && !webcamError;
+
+  // One preview URL per photo, made once and reused. Not revoked: the photos are
+  // passed on to the Scan page anyway, and it's a handful of images per session.
+  const thumbUrls = useMemo(() => webcamShots.map(thumbUrlFor), [webcamShots]);
+
+  const snap = () => {
+    if (!canSnap) return;
+    handleSnapWebcamFrame();
+    setFlashKey((k) => k + 1);
+  };
+
+  // Space takes a photo, Escape closes.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && ['BUTTON', 'INPUT', 'TEXTAREA', 'A'].includes(target.tagName)) return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        snap();
+      } else if (e.key === 'Escape') {
+        handleCloseWebcamModal();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   return (
     <div className={styles.webcamModalBackdrop}>
-      <div className={styles.webcamModalContent}>
+      <div className={styles.webcamModalContent} role="dialog" aria-modal="true" aria-label="Take photos">
         <div className={styles.webcamModalHeader}>
-          <div className={styles.webcamModalTitle}>
-            <div style={{ width: 36, height: 36, borderRadius: '10px', background: '#FAF1EB', border: '1px solid #EFE8DE', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Camera size={19} color="#7A222B" />
-            </div>
-            <div>
-              <div style={{ fontSize: '16px', fontWeight: 800, color: '#1F1916', lineHeight: 1.2 }}>Laptop Webcam Snapshot</div>
-              <div style={{ fontSize: '12px', fontWeight: 500, color: '#8C8075', marginTop: '2px' }}>Snap each receipt, then press Scan.</div>
-            </div>
+          <div>
+            <div className={styles.webcamTitle}>Take photos</div>
+            <div className={styles.webcamSubtitle}>One receipt per photo.</div>
           </div>
           <button
             type="button"
@@ -35,44 +83,63 @@ export function WebcamModal() {
         </div>
 
         <div className={styles.webcamModalViewfinder}>
-          <video ref={webcamVideoRef} autoPlay playsInline muted className={styles.webcamModalVideo} />
-          <div className={styles.webcamGuideBox}>
-            <div className={styles.webcamGuideLabel}>
-              <Camera size={13} /> Hold receipt inside guide and hold still
-            </div>
+          <video
+            ref={webcamVideoRef}
+            autoPlay
+            playsInline
+            muted
+            className={styles.webcamModalVideo}
+            onLoadedData={() => setCameraReady(true)}
+          />
+          <div className={styles.webcamCorners} aria-hidden="true">
+            <span />
+            <span />
+            <span />
+            <span />
           </div>
-          {lastSnappedNotice && (
-            <div className={styles.webcamSnappedNotice}>
-              <CheckCircle2 size={15} /> {lastSnappedNotice}
-            </div>
-          )}
-          {webcamError && (
-            <div style={{ position: 'absolute', background: 'rgba(220, 38, 38, 0.9)', color: '#FFF', padding: '12px 18px', borderRadius: '12px', fontSize: '13px', fontWeight: 600, maxWidth: '80%', textAlign: 'center' }}>
-              {webcamError}
-            </div>
-          )}
+          {flashKey > 0 && <div key={flashKey} className={styles.webcamFlash} aria-hidden="true" />}
+          {!cameraReady && !webcamError && <div className={styles.webcamStatus}>Starting camera…</div>}
+          {webcamError && <div className={styles.webcamErrorBox}>{webcamError}</div>}
         </div>
+        <p className={styles.webcamHint}>Hold the receipt flat inside the frame. Press Space to take a photo.</p>
 
-        <div className={styles.webcamModalFooter}>
+        <div className={styles.webcamFooter}>
+          <div className={styles.webcamThumbs}>
+            {thumbUrls.map((url, i) => (
+              <div key={url} className={styles.webcamThumb}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={url} alt={`Photo ${i + 1}`} />
+                <button
+                  type="button"
+                  className={styles.webcamThumbRemove}
+                  onClick={() => removeWebcamShot(i)}
+                  title="Remove this photo"
+                  aria-label={`Remove photo ${i + 1}`}
+                >
+                  <X size={11} />
+                </button>
+              </div>
+            ))}
+          </div>
+
           <button
             type="button"
-            className={styles.btnWebcamSnap}
-            onClick={handleSnapWebcamFrame}
-            disabled={!!webcamError}
+            className={styles.webcamShutter}
+            onClick={snap}
+            disabled={!canSnap}
+            title="Take photo (Space)"
+            aria-label="Take photo"
           >
-            <Camera size={18} /> Snap Photo (#{webcamShotCount + 1})
+            <span />
           </button>
-          <button
-            type="button"
-            className={styles.btnWebcamDone}
-            onClick={handleFinishWebcam}
-            disabled={webcamShotCount === 0}
-          >
-            <Check size={16} />{' '}
-            {webcamShotCount === 0
-              ? 'Scan'
-              : `Scan ${webcamShotCount} photo${webcamShotCount > 1 ? 's' : ''}`}
-          </button>
+
+          <div className={styles.webcamFooterEnd}>
+            {shotCount > 0 && (
+              <button type="button" className={styles.webcamScanBtn} onClick={handleFinishWebcam}>
+                Scan {shotCount} photo{shotCount > 1 ? 's' : ''} <ArrowRight size={15} />
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>
@@ -80,4 +147,3 @@ export function WebcamModal() {
 }
 
 export default WebcamModal;
-

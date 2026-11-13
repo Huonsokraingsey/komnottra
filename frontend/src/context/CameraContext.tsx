@@ -17,8 +17,9 @@ interface CameraContextType {
   isWebcamModalOpen: boolean;
   webcamVideoRef: React.RefObject<HTMLVideoElement | null>;
   webcamError: string;
-  lastSnappedNotice: string;
-  webcamShotCount: number;
+  /** Photos taken so far in this webcam session (shown as thumbnails). */
+  webcamShots: File[];
+  removeWebcamShot: (index: number) => void;
   handleSnapWebcamFrame: () => void;
   /** Close without scanning (asks first if photos would be lost). */
   handleCloseWebcamModal: () => void;
@@ -39,7 +40,6 @@ export function CameraProvider({ children }: { children: ReactNode }) {
   const [isWebcamModalOpen, setIsWebcamModalOpen] = useState<boolean>(false);
   const [webcamStream, setWebcamStream] = useState<MediaStream | null>(null);
   const [webcamError, setWebcamError] = useState<string>('');
-  const [lastSnappedNotice, setLastSnappedNotice] = useState<string>('');
   const [webcamShots, setWebcamShots] = useState<File[]>([]);
   const [webcamHandoff, setWebcamHandoff] = useState<File[]>([]);
 
@@ -120,8 +120,6 @@ export function CameraProvider({ children }: { children: ReactNode }) {
         if (!blob) return;
         const file = new File([blob], `receipt-snap-${Date.now()}.jpg`, { type: 'image/jpeg' });
         setWebcamShots((prev) => [...prev, file]);
-        setLastSnappedNotice('Photo taken');
-        setTimeout(() => setLastSnappedNotice(''), 2000);
       },
       'image/jpeg',
       0.82
@@ -138,8 +136,8 @@ export function CameraProvider({ children }: { children: ReactNode }) {
         isWebcamModalOpen,
         webcamVideoRef,
         webcamError,
-        lastSnappedNotice,
-        webcamShotCount: webcamShots.length,
+        webcamShots,
+        removeWebcamShot: (index: number) => setWebcamShots((prev) => prev.filter((_, i) => i !== index)),
         handleSnapWebcamFrame,
         handleCloseWebcamModal,
         handleFinishWebcam,
