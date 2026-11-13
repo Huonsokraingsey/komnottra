@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Trash2 } from 'lucide-react';
-import { useDeleteWorkspace } from '@/lib/usePlanUsage';
+import { useDeleteWorkspace } from '@/hooks/useWorkspaces';
 import styles from '@/styles/dashboard.module.css';
 
 /**
