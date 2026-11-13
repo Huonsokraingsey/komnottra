@@ -84,6 +84,9 @@ class ReceiptItemResponse(BaseModel):
     rejectionReason: Optional[str] = None
     imageUrl: str
     rawExtractedJson: Optional[str] = None
+    # Line items, read out of rawExtractedJson so the frontend gets a ready list
+    items: List[Dict[str, Any]] = []
+    qty: Optional[float] = None
     claimant: Optional[UserBrief] = None
     approvedBy: Optional[UserBrief] = None
 
