@@ -7,7 +7,6 @@ import {
   Upload,
   CheckCircle2,
   Trash2,
-  ChevronRight,
   ExternalLink,
   Plus,
   X,
@@ -16,7 +15,6 @@ import {
   ShieldCheck,
   TrendingUp,
   RotateCw,
-  Split,
   AlertTriangle,
 } from 'lucide-react';
 import { useCamera } from '@/context/CameraContext';
@@ -24,10 +22,12 @@ import { useUI } from '@/context/UIContext';
 import { useRefreshReceipts } from '@/hooks/useReceipts';
 import { useCurrentUser } from '@/hooks/useSession';
 import { useWorkspaceInfo } from '@/hooks/useWorkspaceSettings';
-import { toIsoDate } from '@/lib/dateUtils';
+import { toIsoDate, formatDisplayDate } from '@/lib/dateUtils';
 import { usePlanUsage, receiptsLeft, formatResetDate } from '@/lib/usePlanUsage';
 import { ReceiptLineItem } from '@/types';
 import styles from '@/styles/dashboard.module.css';
+import { ItemsTotalCheck } from '@/components/ItemsTotalCheck';
+import { ReceiptPhotoViewer } from '@/components/ReceiptPhotoViewer';
 import pageStyles from '@/app/page.module.css';
 
 export interface StagedScanCard {
@@ -58,7 +58,6 @@ function StagedCardEditModal({
   exchangeRate,
   onSave,
   onDelete,
-  onSplit,
   onClose,
 }: {
   item: StagedScanCard;
@@ -67,7 +66,6 @@ function StagedCardEditModal({
   exchangeRate: number;
   onSave: (updated: StagedScanCard) => void;
   onDelete: (id: string) => void;
-  onSplit?: (id: string) => void;
   onClose: () => void;
 }) {
   const [form, setForm] = useState<StagedScanCard>(() => {
@@ -214,34 +212,17 @@ function StagedCardEditModal({
       <div className={styles.modalContainer} onClick={(e) => e.stopPropagation()}>
         {/* Header */}
         <div className={styles.modalHeader}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <span
-              style={{
-                fontSize: '11px',
-                fontWeight: 800,
-                padding: '3px 8px',
-                borderRadius: '6px',
-                background: isIncome ? '#CCFBF1' : '#FCE8E6',
-                color: isIncome ? '#0F766E' : '#991B1B',
-              }}
-            >
-              {isIncome ? 'INCOME' : 'EXPENSE'}
-            </span>
-            <span
-              style={{
-                fontSize: '11px',
-                fontWeight: 800,
-                padding: '3px 8px',
-                borderRadius: '6px',
-                background: '#FEF3C7',
-                color: '#92400E',
-              }}
-            >
-              STAGED DRAFT
-            </span>
-            <span style={{ fontSize: '13px', fontWeight: 700, color: '#6B5E55' }}>
-              Receipt #{form.receiptNo || '—'} · {toIsoDate(form.date) || form.date}
-            </span>
+          <div className={styles.modalTitleBlock}>
+            <div className={styles.modalTitle}>{form.payee || 'Receipt'}</div>
+            <div className={styles.modalMeta}>
+              <span className={isIncome ? styles.metaIncome : styles.metaExpense}>{isIncome ? 'Income' : 'Expense'}</span>
+              <span>·</span>
+              <span>Receipt #{form.receiptNo || '—'}</span>
+              <span>·</span>
+              <span>{formatDisplayDate(form.date)}</span>
+              <span>·</span>
+              <span className={styles.metaPending}>Not submitted yet</span>
+            </div>
           </div>
 
           <button
@@ -268,91 +249,22 @@ function StagedCardEditModal({
         <div className={styles.modalBody}>
           {/* Block 1: Receipt Photo Preview */}
           <div className={styles.modalImageBlock}>
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                width: '100%',
-                marginBottom: '8px',
-              }}
-            >
-              <span style={{ fontSize: '12px', fontWeight: 700, color: '#6B5E55' }}>Receipt Document</span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <button
-                  type="button"
-                  onClick={handleRotate}
-                  style={{
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    color: '#2D241E',
-                    background: '#FFFFFF',
-                    border: '1px solid #E2D9CD',
-                    borderRadius: '6px',
-                    padding: '4px 8px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    cursor: 'pointer',
-                  }}
-                  title="Rotate 90 degrees clockwise"
-                >
-                  <RotateCw size={12} /> Rotate 90°
-                </button>
-                {form.imageUrl && (
-                  <a
-                    href={form.imageUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{
-                      fontSize: '11px',
-                      fontWeight: 700,
-                      color: '#7A222B',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      textDecoration: 'none',
-                    }}
-                  >
-                    <ExternalLink size={12} /> Open Full Size
-                  </a>
-                )}
-              </div>
-            </div>
-
             {form.imageUrl ? (
-              <div
-                style={{
-                  width: '100%',
-                  flex: 1,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  background: '#FFFFFF',
-                  borderRadius: '8px',
-                  padding: '8px',
-                  border: '1px solid #EFE8DE',
-                  minHeight: '380px',
-                  overflow: 'hidden',
-                }}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={form.imageUrl}
-                  alt={form.payee || 'Receipt Image'}
-                  className={styles.modalImage}
-                  style={{
-                    transform: `rotate(${rotation}deg)`,
-                    transition: 'transform 0.2s ease',
-                  }}
-                  onError={(e) => {
-                    const target = e.currentTarget;
-                    if (target.src.includes('/uploads/') && !target.src.includes('/api/uploads/')) {
-                      target.src = target.src.replace('/uploads/', '/api/uploads/');
-                    }
-                  }}
-                />
-              </div>
+              <ReceiptPhotoViewer
+                src={form.imageUrl}
+                alt={form.payee || 'Receipt Image'}
+                rotation={rotation}
+                actions={
+                  <>
+                    <button type="button" onClick={handleRotate} className={styles.photoAction} title="Rotate 90° clockwise">
+                      <RotateCw size={12} /> Rotate
+                    </button>
+                    <a href={form.imageUrl} target="_blank" rel="noopener noreferrer" className={styles.photoAction}>
+                      <ExternalLink size={12} /> Open full size
+                    </a>
+                  </>
+                }
+              />
             ) : (
               <div
                 style={{
@@ -368,7 +280,6 @@ function StagedCardEditModal({
                   border: '1px dashed #D1C7BD',
                   color: '#8C8075',
                   textAlign: 'center',
-                  minHeight: '380px',
                 }}
               >
                 <Camera size={32} color="#8C8075" />
@@ -507,10 +418,10 @@ function StagedCardEditModal({
               {formattedConverted}
             </div>
 
-            {/* VAT (10%) & Vendor TIN */}
+            {/* VAT amount & Vendor TIN */}
             <div className={styles.formRow}>
               <div>
-                <label className={styles.formLabel}>VAT (10%)</label>
+                <label className={styles.formLabel}>VAT Amount</label>
                 <input
                   type="number"
                   step="any"
@@ -580,28 +491,6 @@ function StagedCardEditModal({
                   Line Items & Quantities
                 </label>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  {onSplit && form.items && form.items.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => onSplit(form.id)}
-                      style={{
-                        background: '#7A222B',
-                        color: '#FFFFFF',
-                        border: 'none',
-                        borderRadius: '6px',
-                        padding: '3px 8px',
-                        fontSize: '11px',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                      }}
-                      title="Split this multi-item receipt into separate individual receipts"
-                    >
-                      <Split size={11} /> Split ({form.items.length})
-                    </button>
-                  )}
                   <button
                     type="button"
                     onClick={handleAddItem}
@@ -632,7 +521,7 @@ function StagedCardEditModal({
                   background: '#FFFFFF',
                 }}
               >
-                <div style={{ overflowX: 'auto', maxHeight: '190px' }}>
+                <div style={{ overflowX: 'auto' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
                     <thead>
                       <tr style={{ background: '#F8F5EE', color: '#6B5E55', borderBottom: '1px solid #EFE8DE' }}>
@@ -764,10 +653,12 @@ function StagedCardEditModal({
                 <div
                   style={{
                     background: '#F8F5EE',
-                    padding: '6px 12px',
+                    padding: '8px 12px',
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: '8px',
                     fontSize: '11px',
                     color: '#6B5E55',
                     borderTop: '1px solid #EFE8DE',
@@ -791,33 +682,12 @@ function StagedCardEditModal({
                   >
                     <Plus size={12} /> Add another line item
                   </button>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span>
-                      Items Total:{' '}
-                      <strong style={{ color: '#1F1916' }}>
-                        {form.currency === 'USD' ? `$${itemsSum.toFixed(2)}` : `${Math.round(itemsSum).toLocaleString()} ៛`}
-                      </strong>
-                    </span>
-                    {itemsSum > 0 && Math.abs(itemsSum - Number(form.total)) > 0.01 && (
-                      <button
-                        type="button"
-                        onClick={() => handleFieldChange('total', parseFloat(itemsSum.toFixed(2)))}
-                        style={{
-                          background: '#EFE8DE',
-                          border: 'none',
-                          borderRadius: '4px',
-                          color: '#7A222B',
-                          padding: '2px 6px',
-                          fontSize: '10px',
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                        }}
-                        title="Update receipt Total Amount to match the sum of item amounts"
-                      >
-                        Apply to Total
-                      </button>
-                    )}
-                  </div>
+                  <ItemsTotalCheck
+                    itemsSum={itemsSum}
+                    total={form.total}
+                    currency={form.currency}
+                    onApplyItemsSum={(sum) => handleFieldChange('total', sum)}
+                  />
                 </div>
               </div>
             </div>
@@ -1108,51 +978,6 @@ function ScanContent() {
     }
   };
 
-  // Split a multi-item receipt into separate individual receipts
-  const handleSplitCard = (cardId: string) => {
-    setStagedCards((prev) => {
-      const target = prev.find((c) => c.id === cardId);
-      if (!target || !target.items || target.items.length <= 1) return prev;
-
-      const newEntries: StagedScanCard[] = target.items.map((it, idx) => {
-        const itemTotal =
-          it.total != null && it.total > 0
-            ? Number(it.total)
-            : it.unitPrice != null && it.unitPrice > 0
-            ? Number(it.unitPrice) * (Number(it.qty) || 1)
-            : Number(target.total) / target.items!.length;
-        const ratio = target.total > 0 ? itemTotal / Number(target.total) : 1 / target.items!.length;
-        const itemVat = target.vat > 0 ? Number(target.vat) * ratio : 0;
-
-        return {
-          id: `staged-split-${Date.now()}-${idx}-${Math.random().toString(36).substring(2, 6)}`,
-          imageUrl: target.imageUrl,
-          payee: target.payee,
-          receiptNo: target.receiptNo || '',
-          date: target.date,
-          total: Number(itemTotal.toFixed(2)),
-          currency: target.currency,
-          vat: Number(itemVat.toFixed(2)),
-          vendorTin: target.vendorTin,
-          category: target.category,
-          department: target.department,
-          description: target.description || '',
-          qty: it.qty || 1,
-          type: target.type,
-          isReviewed: true,
-          items: [it],
-        };
-      });
-
-      const idx = prev.findIndex((c) => c.id === cardId);
-      const copy = [...prev];
-      copy.splice(idx, 1, ...newEntries);
-      return copy;
-    });
-
-    setActiveCardForModal(null);
-  };
-
   // Submit all staged cards to real backend database as PENDING claims
   const handleSubmitAll = async () => {
     if (stagedCards.length === 0 || isSubmitting) return;
@@ -1228,6 +1053,11 @@ function ScanContent() {
     }
   });
 
+  // Show the batch total in the receipts' own currency when they all share one,
+  // so the bar matches the cards; otherwise use the workspace's base currency.
+  const batchCurrencies = new Set(stagedCards.map((c) => (c.currency === 'USD' ? 'USD' : 'KHR')));
+  const barUsd = batchCurrencies.size === 1 ? batchCurrencies.has('USD') : isUsd;
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {/* Hidden File & Camera Inputs */}
@@ -1253,12 +1083,12 @@ function ScanContent() {
         <div>
           <h1 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 6px 0', color: '#1F1916' }}>
             {stagedCards.length > 0
-              ? `Review Staged Receipts (${stagedCards.length})`
+              ? `Review receipts (${stagedCards.length})`
               : 'Scan & Upload Receipts'}
           </h1>
           <p style={{ margin: 0, color: '#6B5E55', fontSize: '14px' }}>
             {stagedCards.length > 0
-              ? 'Click any receipt card to inspect the image and edit details before submitting all for approval.'
+              ? 'Check each receipt, then submit them for approval.'
               : 'Upload batches of receipt photos, KHQR payment screenshots, or invoices for instant OCR extraction.'}
           </p>
         </div>
@@ -1396,75 +1226,35 @@ function ScanContent() {
               ? `${isCardIncome ? '+' : '−'}$${cardTotalNum.toFixed(2)}`
               : `${isCardIncome ? '+' : '−'}${Math.round(cardTotalNum).toLocaleString()} ៛`;
 
-            const cardConverted = cardIsUsd
-              ? `≈ ${Math.round(cardTotalNum * exchangeRate).toLocaleString()} ៛`
-              : `≈ $${(cardTotalNum / exchangeRate).toFixed(2)}`;
-
             return (
               <div
                 key={card.id}
                 className={styles.batchCard}
                 onClick={() => setActiveCardForModal(card)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setActiveCardForModal(card);
+                  }
+                }}
+                aria-label={`Review ${card.payee}`}
               >
-                {/* Card Header Pills */}
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    marginBottom: '8px',
-                  }}
-                >
-                  <span
-                    style={{
-                      fontSize: '10px',
-                      fontWeight: 800,
-                      padding: '2px 8px',
-                      borderRadius: '4px',
-                      background: isCardIncome ? '#CCFBF1' : '#FCE8E6',
-                      color: isCardIncome ? '#0F766E' : '#991B1B',
-                    }}
-                  >
-                    {isCardIncome ? 'INCOME' : 'EXPENSE'}
-                  </span>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span
-                      style={{
-                        fontSize: '10px',
-                        fontWeight: 700,
-                        padding: '2px 6px',
-                        borderRadius: '4px',
-                        background: card.isReviewed ? '#DCFCE7' : '#FEF3C7',
-                        color: card.isReviewed ? '#166534' : '#92400E',
-                      }}
-                    >
-                      {card.isReviewed ? 'Reviewed' : 'Click to review'}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleDeleteCard(card.id);
-                      }}
-                      style={{
-                        border: 'none',
-                        background: 'transparent',
-                        color: '#991B1B',
-                        cursor: 'pointer',
-                        padding: '2px',
-                        display: 'flex',
-                        alignItems: 'center',
-                      }}
-                      title="Remove card"
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Card Media Preview */}
+                {/* Photo fills the top of the card */}
                 <div className={styles.batchCardImgWrapper}>
+                  <button
+                    type="button"
+                    className={styles.batchCardDelete}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDeleteCard(card.id);
+                    }}
+                    title="Remove receipt"
+                    aria-label="Remove receipt"
+                  >
+                    <Trash2 size={14} />
+                  </button>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={card.imageUrl}
@@ -1480,125 +1270,35 @@ function ScanContent() {
                   />
                 </div>
 
-                {/* Card Metadata */}
-                <div style={{ marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                  <div
-                    style={{
-                      fontSize: '14px',
-                      fontWeight: 800,
-                      color: '#1F1916',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                    }}
-                  >
-                    {card.payee}
-                  </div>
-                  <div style={{ fontSize: '11px', color: '#8C8075' }}>
-                    {toIsoDate(card.date) || card.date} · #{card.receiptNo || '—'}
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginTop: '6px' }}>
-                    <span
-                      style={{
-                        fontSize: '17px',
-                        fontWeight: 800,
-                        color: isCardIncome ? '#0F766E' : '#991B1B',
-                        letterSpacing: '-0.02em',
-                      }}
-                    >
+                {/* Name + amount, then plain details */}
+                <div className={styles.batchCardBody}>
+                  <div className={styles.batchCardTop}>
+                    <span className={styles.batchCardName}>{card.payee}</span>
+                    <span className={isCardIncome ? styles.batchCardAmountIncome : styles.batchCardAmountExpense}>
                       {cardFormatted}
                     </span>
-                    <span style={{ fontSize: '11px', color: '#8C8075', fontWeight: 600 }}>
-                      ({cardConverted})
-                    </span>
                   </div>
-
-                  {/* VAT & TIN Badges */}
-                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '6px' }}>
-                    {card.vat > 0 && (
-                      <span
-                        style={{
-                          fontSize: '10px',
-                          fontWeight: 700,
-                          padding: '2px 6px',
-                          borderRadius: '4px',
-                          background: '#F1F5F9',
-                          color: '#475569',
-                        }}
-                      >
-                        VAT 10%
-                      </span>
-                    )}
-                    {card.vendorTin && card.vendorTin !== '—' && (
-                      <span
-                        style={{
-                          fontSize: '10px',
-                          fontWeight: 700,
-                          padding: '2px 6px',
-                          borderRadius: '4px',
-                          background: '#CCFBF1',
-                          color: '#0F766E',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '2px',
-                        }}
-                      >
-                        <ShieldCheck size={10} /> TIN
-                      </span>
-                    )}
-                    {card.items && card.items.length > 0 && (
-                      <span
-                        style={{
-                          fontSize: '10px',
-                          fontWeight: 700,
-                          padding: '2px 6px',
-                          borderRadius: '4px',
-                          background: '#F8F5EE',
-                          border: '1px solid #EFE8DE',
-                          color: '#7A222B',
-                        }}
-                      >
-                        {card.items.length} items (qty: {card.qty || card.items.reduce((s, it) => s + (Number(it.qty) || 1), 0)})
-                      </span>
-                    )}
+                  <div className={styles.batchCardMeta}>
+                    {formatDisplayDate(card.date)} · #{card.receiptNo || '—'}
+                  </div>
+                  <div className={styles.batchCardMeta}>
+                    {[
+                      card.items && card.items.length > 0
+                        ? `${card.items.length} item${card.items.length === 1 ? '' : 's'}`
+                        : null,
+                      card.vat > 0 ? 'VAT' : null,
+                      card.vendorTin && card.vendorTin !== '—' ? 'TIN' : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                    {card.isReviewed && <span className={styles.batchCardReviewed}> · ✓ Reviewed</span>}
                   </div>
 
                   {card.warning && !card.isReviewed && (
-                    <div
-                      role="note"
-                      style={{
-                        marginTop: '8px',
-                        padding: '6px 8px',
-                        borderRadius: '6px',
-                        background: '#FEF3C7',
-                        color: '#92400E',
-                        fontSize: '11px',
-                        fontWeight: 600,
-                        lineHeight: 1.4,
-                      }}
-                    >
-                      ⚠ {card.warning}
+                    <div role="note" className={styles.batchCardWarning}>
+                      {card.warning}
                     </div>
                   )}
-                </div>
-
-                {/* Inspect Footer Link */}
-                <div
-                  style={{
-                    marginTop: '10px',
-                    paddingTop: '8px',
-                    borderTop: '1px solid #EFE8DE',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    color: '#7A222B',
-                  }}
-                >
-                  <span>Inspect &amp; Edit Details</span>
-                  <ChevronRight size={13} />
                 </div>
               </div>
             );
@@ -1634,12 +1334,12 @@ function ScanContent() {
               </div>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginTop: '2px' }}>
                 <span style={{ fontSize: '20px', fontWeight: 800, color: '#991B1B', letterSpacing: '-0.02em' }}>
-                  {isUsd
+                  {barUsd
                     ? `−$${totalExpenseUsd.toFixed(2)}`
                     : `−${Math.round(totalExpenseKhr).toLocaleString()} ៛`}
                 </span>
                 <span style={{ fontSize: '11px', color: '#8C8075', fontWeight: 600 }}>
-                  ({isUsd ? `≈ ${Math.round(totalExpenseKhr).toLocaleString()} ៛` : `≈ $${totalExpenseUsd.toFixed(2)}`})
+                  ({barUsd ? `≈ ${Math.round(totalExpenseKhr).toLocaleString()} ៛` : `≈ $${totalExpenseUsd.toFixed(2)}`})
                 </span>
               </div>
             </div>
@@ -1652,12 +1352,12 @@ function ScanContent() {
                 </div>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginTop: '2px' }}>
                   <span style={{ fontSize: '20px', fontWeight: 800, color: '#0F766E', letterSpacing: '-0.02em' }}>
-                    {isUsd
+                    {barUsd
                       ? `+$${totalIncomeUsd.toFixed(2)}`
                       : `+${Math.round(totalIncomeKhr).toLocaleString()} ៛`}
                   </span>
                   <span style={{ fontSize: '11px', color: '#8C8075', fontWeight: 600 }}>
-                    ({isUsd ? `≈ ${Math.round(totalIncomeKhr).toLocaleString()} ៛` : `≈ $${totalIncomeUsd.toFixed(2)}`})
+                    ({barUsd ? `≈ ${Math.round(totalIncomeKhr).toLocaleString()} ៛` : `≈ $${totalIncomeUsd.toFixed(2)}`})
                   </span>
                 </div>
               </div>
@@ -1725,7 +1425,6 @@ function ScanContent() {
           exchangeRate={exchangeRate}
           onSave={handleUpdateCard}
           onDelete={handleDeleteCard}
-          onSplit={handleSplitCard}
           onClose={() => setActiveCardForModal(null)}
         />
       )}
