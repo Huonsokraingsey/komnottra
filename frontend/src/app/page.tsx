@@ -114,7 +114,7 @@ export default function LandingPage() {
             </h1>
 
             <p className={styles.heroSubtitle}>
-              Komnottra turns paper receipts and Telegram slips into structured, dual-currency accounting entries in seconds. Built for Cambodian businesses, NGOs, and bookkeepers.
+              Komnottra turns paper receipts, invoices and payment screenshots into clean, dual-currency records in seconds. Built for Cambodian businesses, NGOs and bookkeepers.
             </p>
 
             <div className={styles.heroActions}>
@@ -133,10 +133,10 @@ export default function LandingPage() {
             <div className={styles.previewApprovalCard}>
               <div className={styles.previewHeader}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span className={styles.previewHeaderTitle}>Expense Verification</span>
+                  <span className={styles.previewHeaderTitle}>Approvals</span>
                   <span className={styles.previewBadgeNew}>3 Pending</span>
                 </div>
-                <span style={{ fontSize: 11, color: '#8C8075', fontWeight: 600 }}>Live OCR</span>
+                <span style={{ fontSize: 11, color: '#8C8075', fontWeight: 600 }}>Example</span>
               </div>
 
               {/* Receipt Items Mockup */}
@@ -187,40 +187,22 @@ export default function LandingPage() {
                 </div>
               </div>
 
-              {/* Actions */}
-              <div className={styles.previewActionsRow}>
-                <button
-                  type="button"
-                  className={styles.previewApproveAllBtn}
-                  onClick={() => alert('All receipts approved! Export ready.')}
-                >
-                  ✓ Approve All
-                </button>
-                <Link
-                  href={isLoggedIn ? '/home' : '/login'}
-                  className={styles.previewReviewBtn}
-                  style={{ textAlign: 'center', textDecoration: 'none' }}
-                >
-                  Inspect Extraction
-                </Link>
-              </div>
-
               {/* Stats Bar */}
               <div className={styles.previewStatsGrid}>
                 <div className={styles.previewStatBox}>
                   <div className={styles.previewStatLabel}>THIS MONTH</div>
                   <div className={styles.previewStatVal}>$1,428.50</div>
-                  <div className={styles.previewStatSub}>+12% vs last month</div>
+                  <div className={styles.previewStatSub}>≈ 5,714,000 ៛</div>
                 </div>
                 <div className={styles.previewStatBox}>
-                  <div className={styles.previewStatLabel}>RECEIPTS CAPTURED</div>
-                  <div className={styles.previewStatVal}>142 slips</div>
-                  <div className={styles.previewStatSub}>99.4% AI confidence</div>
+                  <div className={styles.previewStatLabel}>RECEIPTS</div>
+                  <div className={styles.previewStatVal}>142</div>
+                  <div className={styles.previewStatSub}>3 waiting for approval</div>
                 </div>
               </div>
 
               <div className={styles.previewCaption}>
-                * Real extraction sample from standard Cambodian tax invoices and thermal receipts.
+                * Example data for illustration.
               </div>
             </div>
           </div>
@@ -231,30 +213,30 @@ export default function LandingPage() {
       <section className={styles.burgundyBar}>
         <div className={`${styles.container} ${styles.burgundyGrid}`}>
           <div className={styles.statItem}>
-            <div className={styles.statNum}>~2 sec</div>
+            <div className={styles.statNum}>ខ្មែរ + EN</div>
             <div className={styles.statDesc}>
-              Average capture time from receipt photo to structured data
-            </div>
-          </div>
-
-          <div className={styles.statItem}>
-            <div className={styles.statNum}>360×</div>
-            <div className={styles.statDesc}>
-              Faster than manual data entry into Excel spreadsheets
+              AI reads Khmer, English and mixed receipts
             </div>
           </div>
 
           <div className={styles.statItem}>
             <div className={styles.statNum}>KHR + USD</div>
             <div className={styles.statDesc}>
-              Built-in dual currency with live NBC reference rates
+              Both currencies on every receipt, at your exchange rate
             </div>
           </div>
 
           <div className={styles.statItem}>
-            <div className={styles.statNum}>100%</div>
+            <div className={styles.statNum}>GDT</div>
             <div className={styles.statDesc}>
-              Data ownership & exportable to Excel or CSV at any time
+              Monthly purchase and sales records in Excel
+            </div>
+          </div>
+
+          <div className={styles.statItem}>
+            <div className={styles.statNum}>Free</div>
+            <div className={styles.statDesc}>
+              30 receipts every month, no credit card needed
             </div>
           </div>
         </div>
@@ -274,7 +256,7 @@ export default function LandingPage() {
             <span className={styles.chipItem}>📊 Bookkeeping Agencies</span>
           </div>
           <div className={styles.hackathonNote}>
-            🇰🇭 Developed at Techo Startup Center Hackathon · Tailored for Cambodian GDT invoicing and tax practices
+            🇰🇭 Tailored for Cambodian GDT invoicing and tax practices
           </div>
         </div>
       </section>
@@ -284,43 +266,43 @@ export default function LandingPage() {
         <div className={styles.container}>
           <div className={styles.sectionHeadingCenter}>
             <div className={styles.sectionPreTitle}>
-              CORE CAPABILITIES
+              WHAT IT DOES
             </div>
             <h2 className={styles.sectionMainTitle}>
-              Engineered specifically for how business is done in Cambodia
+              Built for how business is done in Cambodia
             </h2>
             <p className={styles.sectionDesc}>
-              Stop spending Friday afternoons manually typing thermal paper receipts into Excel. Komnottra automates the entire flow from camera snap to ledger export.
+              Stop typing thermal paper receipts into Excel. Komnottra takes you from a photo to a tax-ready spreadsheet.
             </p>
           </div>
 
           {/* Feature 1: Smart receipt capture */}
           <div className={styles.featureRow}>
             <div className={styles.featureContent}>
-              <div className={styles.featureIndex}>01 · BILINGUAL OCR</div>
+              <div className={styles.featureIndex}>01 · KHMER & ENGLISH AI READING</div>
               <h3 className={styles.featureTitle}>
-                Snap anywhere, anytime — even crumpled thermal paper
+                Snap a photo, upload a PDF, or use your webcam
               </h3>
               <p className={styles.sectionDesc}>
-                Our custom OCR engine is trained specifically on Khmer and English typography. It effortlessly reads faded thermal ink, wrinkles, and bilingual receipts.
+                AI reads Khmer, English and mixed receipts, including thermal slips, tax invoices and payment screenshots. You check the result before anything is saved.
               </p>
               <ul className={styles.featureList}>
                 <li className={styles.featureListItem}>
                   <span className={styles.checkBullet}>✓</span>
                   <span>
-                    <strong>Instant extraction:</strong> Vendor name, date, invoice number, items, VAT (10%), and total.
+                    <strong>Fields filled in for you:</strong> Vendor, date, receipt number, vendor TIN, VAT, total and every line item.
                   </span>
                 </li>
                 <li className={styles.featureListItem}>
                   <span className={styles.checkBullet}>✓</span>
                   <span>
-                    <strong>Bilingual Khmer & English:</strong> Accurately parses mixed language receipts without manual correction.
+                    <strong>Many at once:</strong> Upload a whole batch of photos and review them one by one.
                   </span>
                 </li>
                 <li className={styles.featureListItem}>
                   <span className={styles.checkBullet}>✓</span>
                   <span>
-                    <strong>Telegram Bot Integration:</strong> Snap and forward photos directly via Telegram while on the road.
+                    <strong>Works on your phone:</strong> Take the photo straight from your phone&apos;s camera.
                   </span>
                 </li>
               </ul>
@@ -328,8 +310,8 @@ export default function LandingPage() {
 
             <div className={styles.featureMockupCard}>
               <div className={styles.mockupHeader}>
-                <span className={styles.mockupTitle}>OCR Extraction Breakdown</span>
-                <span className={styles.mockupBadge}>99.4% Confidence</span>
+                <span className={styles.mockupTitle}>What the AI reads</span>
+                <span className={styles.mockupBadge}>Example</span>
               </div>
               <div className={styles.mockupRow}>
                 <span className={styles.mockupLabel}>Vendor / <span className={styles.khmerFont}>អាជីវកម្ម</span></span>
@@ -337,7 +319,7 @@ export default function LandingPage() {
               </div>
               <div className={styles.mockupRow}>
                 <span className={styles.mockupLabel}>Invoice Date</span>
-                <span className={styles.mockupValue}>Nov 06, 2026 · 10:14 AM</span>
+                <span className={styles.mockupValue}>06 Nov 2026</span>
               </div>
               <div className={styles.mockupRow}>
                 <span className={styles.mockupLabel}>Subtotal</span>
@@ -349,41 +331,41 @@ export default function LandingPage() {
               </div>
               <div className={styles.mockupHighlightBox}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: 13, fontWeight: 700, color: '#7A222B' }}>Total Payable</span>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: '#7A222B' }}>Total</span>
                   <span style={{ fontSize: 18, fontWeight: 850, color: '#1F1916' }}>KHR 18,200 ($4.55)</span>
                 </div>
-                <span style={{ fontSize: 11, color: '#8C8075' }}>Detected Currency: KHR · Auto-converted @ 4,000 KHR/USD</span>
+                <span style={{ fontSize: 11, color: '#8C8075' }}>Currency detected: KHR · Converted at your rate of 4,000 KHR/USD</span>
               </div>
             </div>
           </div>
 
-          {/* Feature 2: Dual-currency accuracy */}
+          {/* Feature 2: Dual currency */}
           <div className={`${styles.featureRow} ${styles.featureRowReverse}`}>
             <div className={styles.featureContent}>
-              <div className={styles.featureIndex}>02 · DUAL-CURRENCY LEDGER</div>
+              <div className={styles.featureIndex}>02 · RIEL & DOLLARS</div>
               <h3 className={styles.featureTitle}>
-                KHR & USD side-by-side with real-time NBC rates
+                KHR and USD side by side
               </h3>
               <p className={styles.sectionDesc}>
-                Cambodia runs on two currencies. Komnottra automatically identifies whether an invoice is in Riel or US Dollars and stores both amounts side-by-side.
+                Cambodia runs on two currencies. Komnottra detects whether a receipt is in Riel or US Dollars and shows both amounts everywhere.
               </p>
               <ul className={styles.featureList}>
                 <li className={styles.featureListItem}>
                   <span className={styles.checkBullet}>✓</span>
                   <span>
-                    <strong>Official NBC rates:</strong> Pulls the National Bank of Cambodia daily reference exchange rate automatically.
+                    <strong>Your exchange rate:</strong> Set it once for your business and every receipt is converted with it.
                   </span>
                 </li>
                 <li className={styles.featureListItem}>
                   <span className={styles.checkBullet}>✓</span>
                   <span>
-                    <strong>Exact Bank Matching:</strong> Match dual currency transactions easily with ABA, Wing, or ACLEDA statements.
+                    <strong>Items check:</strong> Warns you when the line items don&apos;t add up to the receipt total.
                   </span>
                 </li>
                 <li className={styles.featureListItem}>
                   <span className={styles.checkBullet}>✓</span>
                   <span>
-                    <strong>Zero rounding headaches:</strong> Maintain clean historical books for accurate year-end tax returns.
+                    <strong>Income too:</strong> Record sales as well as expenses, each in its own colour.
                   </span>
                 </li>
               </ul>
@@ -391,59 +373,59 @@ export default function LandingPage() {
 
             <div className={styles.featureMockupCard}>
               <div className={styles.mockupHeader}>
-                <span className={styles.mockupTitle}>Currency Reconciliation</span>
-                <span className={styles.mockupBadgeBurgundy}>NBC Reference</span>
+                <span className={styles.mockupTitle}>Both currencies</span>
+                <span className={styles.mockupBadgeBurgundy}>Example</span>
               </div>
               <div className={styles.mockupGrid2}>
                 <div style={{ background: '#FAF7F2', padding: 14, borderRadius: 10, textAlign: 'center' }}>
-                  <div style={{ fontSize: 11, color: '#8C8075', fontWeight: 700 }}>ORIGINAL RECEIPT</div>
+                  <div style={{ fontSize: 11, color: '#8C8075', fontWeight: 700 }}>ON THE RECEIPT</div>
                   <div style={{ fontSize: 22, fontWeight: 850, color: '#7A222B', marginTop: 4 }}>$25.00</div>
-                  <div style={{ fontSize: 11, color: '#15803D', fontWeight: 600 }}>USD Billed</div>
+                  <div style={{ fontSize: 11, color: '#15803D', fontWeight: 600 }}>Billed in USD</div>
                 </div>
                 <div style={{ background: '#FAF7F2', padding: 14, borderRadius: 10, textAlign: 'center' }}>
-                  <div style={{ fontSize: 11, color: '#8C8075', fontWeight: 700 }}>KHR EQUIVALENT</div>
+                  <div style={{ fontSize: 11, color: '#8C8075', fontWeight: 700 }}>IN RIEL</div>
                   <div style={{ fontSize: 22, fontWeight: 850, color: '#1F1916', marginTop: 4 }}>100,000 <span className={styles.khmerFont}>៛</span></div>
                   <div style={{ fontSize: 11, color: '#8C8075', fontWeight: 600 }}>@ 4,000 KHR/USD</div>
                 </div>
               </div>
               <div className={styles.mockupRow}>
-                <span className={styles.mockupLabel}>Bank Statement Match</span>
-                <span style={{ color: '#15803D', fontWeight: 700 }}>ABA PAY · Exact Match ✓</span>
+                <span className={styles.mockupLabel}>Exchange rate</span>
+                <span className={styles.mockupValue}>4,000 · set by the owner</span>
               </div>
               <div className={styles.mockupRow}>
-                <span className={styles.mockupLabel}>GDT Tax Declared</span>
-                <span className={styles.mockupValue}>KHR 100,000 (Compliant)</span>
+                <span className={styles.mockupLabel}>Items check</span>
+                <span style={{ color: '#15803D', fontWeight: 700 }}>Items add up to the total ✓</span>
               </div>
             </div>
           </div>
 
-          {/* Feature 3: One-click approval & fraud check */}
+          {/* Feature 3: Approvals */}
           <div className={styles.featureRow}>
             <div className={styles.featureContent}>
-              <div className={styles.featureIndex}>03 · FRAUD PREVENTION & APPROVALS</div>
+              <div className={styles.featureIndex}>03 · REVIEW & APPROVALS</div>
               <h3 className={styles.featureTitle}>
-                Review before it hits your general ledger
+                Nothing counts until an owner approves it
               </h3>
               <p className={styles.sectionDesc}>
-                Side-by-side view of the receipt photo and extracted data fields lets finance managers review and approve transactions in under 3 seconds.
+                Staff submit receipts. Owners see the photo next to the extracted data, fix anything that&apos;s off, then approve or reject.
               </p>
               <ul className={styles.featureList}>
                 <li className={styles.featureListItem}>
                   <span className={styles.checkBullet}>✓</span>
                   <span>
-                    <strong>Duplicate Detection:</strong> Automatically flags receipts submitted more than once to prevent accidental double-payouts.
+                    <strong>Owner and member roles:</strong> Members submit receipts; owners approve them and manage the team.
                   </span>
                 </li>
                 <li className={styles.featureListItem}>
                   <span className={styles.checkBullet}>✓</span>
                   <span>
-                    <strong>Multi-Branch & Categories:</strong> Categorize spending by branch (e.g. Toul Kork, BKK1, Siem Reap) and department.
+                    <strong>Categories & departments:</strong> Use your own lists to sort spending the way your business does.
                   </span>
                 </li>
                 <li className={styles.featureListItem}>
                   <span className={styles.checkBullet}>✓</span>
                   <span>
-                    <strong>Audit Trail:</strong> Full log of who captured, edited, and approved every receipt.
+                    <strong>Who did what:</strong> Every receipt records who submitted it and who approved it.
                   </span>
                 </li>
               </ul>
@@ -451,57 +433,57 @@ export default function LandingPage() {
 
             <div className={styles.featureMockupCard}>
               <div className={styles.mockupHeader}>
-                <span className={styles.mockupTitle}>Audit & Duplicate Check</span>
-                <span className={styles.mockupBadge}>Passed · No Dupes</span>
+                <span className={styles.mockupTitle}>Approval queue</span>
+                <span className={styles.mockupBadge}>Example</span>
               </div>
               <div className={styles.mockupRow}>
-                <span className={styles.mockupLabel}>Branch / <span className={styles.khmerFont}>សាខា</span></span>
-                <span className={styles.mockupValue}>BKK1 Flagship Store</span>
+                <span className={styles.mockupLabel}>Department</span>
+                <span className={styles.mockupValue}>Operations</span>
               </div>
               <div className={styles.mockupRow}>
                 <span className={styles.mockupLabel}>Category / <span className={styles.khmerFont}>ប្រភេទ</span></span>
-                <span className={styles.mockupValue}>Meals & Entertainment</span>
+                <span className={styles.mockupValue}>Meals & Dining</span>
               </div>
               <div className={styles.mockupRow}>
-                <span className={styles.mockupLabel}>Submitted By</span>
-                <span className={styles.mockupValue}>Sokha (Operations)</span>
+                <span className={styles.mockupLabel}>Submitted by</span>
+                <span className={styles.mockupValue}>Sokha (Member)</span>
               </div>
-              <div style={{ background: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: 8, padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ color: '#059669', fontSize: 16 }}>🛡️</span>
-                <span style={{ fontSize: 12, color: '#065F46', fontWeight: 600 }}>
-                  Duplicate Check: 0 matches found in 90-day archive. Safe to approve.
+              <div style={{ background: '#FFFBEB', border: '1px solid #FCD34D', borderRadius: 8, padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ fontSize: 16 }}>⏳</span>
+                <span style={{ fontSize: 12, color: '#92400E', fontWeight: 600 }}>
+                  Waiting for an owner to approve
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Feature 4: Seamless exports & integrations */}
+          {/* Feature 4: Exports */}
           <div className={`${styles.featureRow} ${styles.featureRowReverse}`}>
             <div className={styles.featureContent}>
-              <div className={styles.featureIndex}>04 · ONE-CLICK EXPORTS</div>
+              <div className={styles.featureIndex}>04 · EXCEL EXPORTS</div>
               <h3 className={styles.featureTitle}>
-                Export to Excel, CSV, or your accounting software
+                Excel reports ready for your tax filing
               </h3>
               <p className={styles.sectionDesc}>
-                Download pre-formatted monthly expense reports with high-resolution receipt images attached. Seamlessly import into QuickBooks, Xero, or custom templates.
+                Download your approved receipts as Excel files, laid out for the GDT monthly records and your own bookkeeping.
               </p>
               <ul className={styles.featureList}>
                 <li className={styles.featureListItem}>
                   <span className={styles.checkBullet}>✓</span>
                   <span>
-                    <strong>Tax-ready reports:</strong> Pre-calculated VAT columns and exchange rates aligned with Cambodian GDT standards.
+                    <strong>GDT monthly records:</strong> Purchase record for expenses, sales record for income.
                   </span>
                 </li>
                 <li className={styles.featureListItem}>
                   <span className={styles.checkBullet}>✓</span>
                   <span>
-                    <strong>Permanent Photo Archive:</strong> Every transaction row links directly to the original receipt image in the cloud.
+                    <strong>Expense ledger:</strong> All receipts with VAT, both currencies, category and department.
                   </span>
                 </li>
                 <li className={styles.featureListItem}>
                   <span className={styles.checkBullet}>✓</span>
                   <span>
-                    <strong>Universal Format:</strong> Export cleanly to .xlsx, .csv, or JSON for seamless ERP integration.
+                    <strong>Photo archive:</strong> The original photo of every receipt stays in Komnottra.
                   </span>
                 </li>
               </ul>
@@ -509,16 +491,16 @@ export default function LandingPage() {
 
             <div className={styles.featureMockupCard}>
               <div className={styles.mockupHeader}>
-                <span className={styles.mockupTitle}>Export Format Selection</span>
-                <span className={styles.mockupBadgeBurgundy}>Instant Ready</span>
+                <span className={styles.mockupTitle}>Export</span>
+                <span className={styles.mockupBadgeBurgundy}>Excel (.xlsx)</span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 12, border: '1px solid #C8A85B', background: '#FDF9F0', borderRadius: 10 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <span style={{ fontSize: 18 }}>📊</span>
                     <div>
-                      <div style={{ fontSize: 13, fontWeight: 750, color: '#1F1916' }}>Microsoft Excel (.xlsx)</div>
-                      <div style={{ fontSize: 11, color: '#8C8075' }}>Dual-currency columns + VAT breakdown</div>
+                      <div style={{ fontSize: 13, fontWeight: 750, color: '#1F1916' }}>Expense ledger</div>
+                      <div style={{ fontSize: 11, color: '#8C8075' }}>Both currencies + VAT breakdown</div>
                     </div>
                   </div>
                   <span style={{ fontSize: 11, fontWeight: 700, color: '#7A222B', background: 'rgba(122,34,43,0.08)', padding: '4px 8px', borderRadius: 6 }}>
@@ -528,10 +510,10 @@ export default function LandingPage() {
 
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 12, border: '1px solid #EFE8DE', background: '#FAF7F2', borderRadius: 10 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <span style={{ fontSize: 18 }}>📄</span>
+                    <span style={{ fontSize: 18 }}>🧾</span>
                     <div>
-                      <div style={{ fontSize: 13, fontWeight: 750, color: '#1F1916' }}>QuickBooks / Xero CSV</div>
-                      <div style={{ fontSize: 11, color: '#8C8075' }}>Formatted general ledger upload file</div>
+                      <div style={{ fontSize: 13, fontWeight: 750, color: '#1F1916' }}>GDT Purchase Record</div>
+                      <div style={{ fontSize: 11, color: '#8C8075' }}>Approved expenses for one month</div>
                     </div>
                   </div>
                   <span style={{ fontSize: 12, color: '#8C8075' }}>Download</span>
@@ -539,10 +521,10 @@ export default function LandingPage() {
 
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: 12, border: '1px solid #EFE8DE', background: '#FAF7F2', borderRadius: 10 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <span style={{ fontSize: 18 }}>🗂️</span>
+                    <span style={{ fontSize: 18 }}>💵</span>
                     <div>
-                      <div style={{ fontSize: 13, fontWeight: 750, color: '#1F1916' }}>Audit ZIP Archive</div>
-                      <div style={{ fontSize: 11, color: '#8C8075' }}>All full-res receipt photos indexed by date</div>
+                      <div style={{ fontSize: 13, fontWeight: 750, color: '#1F1916' }}>GDT Sales Record</div>
+                      <div style={{ fontSize: 11, color: '#8C8075' }}>Approved income for one month</div>
                     </div>
                   </div>
                   <span style={{ fontSize: 12, color: '#8C8075' }}>Download</span>
@@ -558,13 +540,13 @@ export default function LandingPage() {
         <div className={styles.container}>
           <div className={styles.sectionHeadingCenter}>
             <div className={styles.sectionPreTitle}>
-              SIMPLE 4-STEP PROCESS
+              FOUR STEPS
             </div>
             <h2 className={styles.sectionMainTitle}>
-              How Komnottra works in four simple steps
+              How Komnottra works
             </h2>
             <p className={styles.sectionDesc}>
-              Zero complex setup or accounting expertise required. Your team will be up and running in minutes.
+              No accounting software to learn. Sign in with Google, name your business, and start scanning.
             </p>
           </div>
 
@@ -573,10 +555,10 @@ export default function LandingPage() {
             <div className={styles.howStepCard}>
               <div className={styles.howStepNum}>1</div>
               <h4 className={styles.howStepTitle}>
-                Snap or Forward
+                Snap or upload
               </h4>
               <p className={styles.howStepDesc}>
-                Take a photo on your phone or forward receipts and invoice PDFs directly to our integrated Telegram bot.
+                Take a photo with your phone or webcam, or upload photos and PDF invoices, one or many at a time.
               </p>
             </div>
 
@@ -584,10 +566,10 @@ export default function LandingPage() {
             <div className={styles.howStepCard}>
               <div className={styles.howStepNum}>2</div>
               <h4 className={styles.howStepTitle}>
-                AI Extraction
+                AI reads it
               </h4>
               <p className={styles.howStepDesc}>
-                In ~2 seconds, bilingual OCR reads vendor name, items, VAT, and dual-currency totals with high confidence.
+                In a few seconds the vendor, date, line items, VAT and total are filled in, in Riel or Dollars.
               </p>
             </div>
 
@@ -595,10 +577,10 @@ export default function LandingPage() {
             <div className={styles.howStepCard}>
               <div className={styles.howStepNum}>3</div>
               <h4 className={styles.howStepTitle}>
-                Review & Approve
+                Review & approve
               </h4>
               <p className={styles.howStepDesc}>
-                Finance managers review the receipt photo alongside extracted fields and approve with a single tap.
+                Check the photo next to the fields, fix anything, and an owner approves it.
               </p>
             </div>
 
@@ -606,10 +588,10 @@ export default function LandingPage() {
             <div className={styles.howStepCard}>
               <div className={styles.howStepNum}>4</div>
               <h4 className={styles.howStepTitle}>
-                Export & Close
+                Export to Excel
               </h4>
               <p className={styles.howStepDesc}>
-                Download tax-ready Excel summaries or push directly to QuickBooks/Xero to close your monthly books in minutes.
+                Download your expense ledger or the GDT monthly purchase and sales records.
               </p>
             </div>
           </div>
@@ -621,13 +603,13 @@ export default function LandingPage() {
         <div className={styles.container}>
           <div className={styles.sectionHeadingCenter}>
             <div className={styles.sectionPreTitle}>
-              THE KOMNOTTRA ADVANTAGE
+              BEFORE & AFTER
             </div>
             <h2 className={styles.sectionMainTitle}>
-              Before vs. After Komnottra
+              Paper receipts vs. Komnottra
             </h2>
             <p className={styles.sectionDesc}>
-              See how switching from manual paper-chasing saves hours of stressful work every single week.
+              What changes when you stop typing receipts by hand.
             </p>
           </div>
 
@@ -635,55 +617,55 @@ export default function LandingPage() {
             <table className={styles.compTable}>
               <thead>
                 <tr>
-                  <th style={{ width: '25%' }}>Aspect</th>
-                  <th style={{ width: '37.5%', color: '#8C8075' }}>Without Komnottra (Manual)</th>
-                  <th style={{ width: '37.5%', color: '#7A222B' }}>With Komnottra (AI)</th>
+                  <th style={{ width: '25%' }}>Task</th>
+                  <th style={{ width: '37.5%', color: '#8C8075' }}>By hand</th>
+                  <th style={{ width: '37.5%', color: '#7A222B' }}>With Komnottra</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
-                  <td className={styles.compColFeature}>Data Entry Speed</td>
+                  <td className={styles.compColFeature}>Data entry</td>
                   <td className={styles.compColBefore}>
-                    10–15 minutes per receipt batch typing into Excel
+                    Typing every receipt into Excel
                   </td>
                   <td className={styles.compColAfter}>
-                    ~2 seconds per receipt automated capture
+                    AI fills in the fields; you just check them
                   </td>
                 </tr>
                 <tr>
-                  <td className={styles.compColFeature}>Dual Currency (KHR / USD)</td>
+                  <td className={styles.compColFeature}>Riel & Dollars</td>
                   <td className={styles.compColBefore}>
-                    Manual exchange rate math, rounding errors
+                    Converting by hand, rounding mistakes
                   </td>
                   <td className={styles.compColAfter}>
-                    Automatic NBC official daily reference conversion
+                    Both amounts shown automatically at your rate
                   </td>
                 </tr>
                 <tr>
-                  <td className={styles.compColFeature}>Receipt Storage</td>
+                  <td className={styles.compColFeature}>Keeping receipts</td>
                   <td className={styles.compColBefore}>
-                    Shoeboxes of faded thermal receipts, lost slips
+                    Boxes of fading thermal paper, lost slips
                   </td>
                   <td className={styles.compColAfter}>
-                    Permanent cloud archive searchable by vendor and date
+                    Every original photo kept with its record
                   </td>
                 </tr>
                 <tr>
-                  <td className={styles.compColFeature}>Duplicate Prevention</td>
+                  <td className={styles.compColFeature}>Approvals</td>
                   <td className={styles.compColBefore}>
-                    High risk of double-paying same invoice
+                    Chasing staff for slips and signatures
                   </td>
                   <td className={styles.compColAfter}>
-                    Automated duplicate detection flags repeats instantly
+                    Staff submit, owners approve in one place
                   </td>
                 </tr>
                 <tr>
-                  <td className={styles.compColFeature}>Month-End Closing</td>
+                  <td className={styles.compColFeature}>Month-end</td>
                   <td className={styles.compColBefore}>
-                    Stressful 2–3 day marathon entering receipts
+                    Days of building the GDT records
                   </td>
                   <td className={styles.compColAfter}>
-                    15-minute review and one-click Excel export
+                    Download the monthly Excel records
                   </td>
                 </tr>
               </tbody>
@@ -697,13 +679,13 @@ export default function LandingPage() {
         <div className={styles.container}>
           <div className={styles.sectionHeadingCenter}>
             <div className={styles.sectionPreTitle}>
-              TRANSPARENT PRICING
+              PRICING
             </div>
             <h2 className={styles.sectionMainTitle}>
-              Plans tailored to your business volume
+              Start free, upgrade when you need more
             </h2>
             <p className={styles.sectionDesc}>
-              Pay conveniently via KHQR (Bakong / ABA / ACLEDA / Wing) or card. No hidden setup fees.
+              Receipt limits reset on the 1st of every month. To upgrade, email us and we&apos;ll set up your plan.
             </p>
           </div>
 
@@ -717,11 +699,11 @@ export default function LandingPage() {
                   <span className={styles.pricePerMonth}>/ month</span>
                 </div>
                 <ul className={styles.priceFeaturesList}>
-                  <li className={styles.priceFeatureItem}>✓ <strong>50 receipts</strong> / month</li>
+                  <li className={styles.priceFeatureItem}>✓ <strong>30 receipts</strong> / month</li>
                   <li className={styles.priceFeatureItem}>✓ 1 team member</li>
-                  <li className={styles.priceFeatureItem}>✓ Standard OCR processing</li>
-                  <li className={styles.priceFeatureItem}>✓ Telegram Bot access</li>
-                  <li className={styles.priceFeatureItem}>✓ CSV & Excel exports</li>
+                  <li className={styles.priceFeatureItem}>✓ Khmer & English AI reading</li>
+                  <li className={styles.priceFeatureItem}>✓ KHR & USD side by side</li>
+                  <li className={styles.priceFeatureItem}>✓ Excel & GDT exports</li>
                 </ul>
               </div>
               <Link href="/login" className={styles.priceActionBtn}>
@@ -729,72 +711,44 @@ export default function LandingPage() {
               </Link>
             </div>
 
-            {/* Starter */}
-            <div className={styles.priceCard}>
-              <div>
-                <div className={styles.priceTierName}>Starter</div>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
-                  <span className={styles.priceAmount}>$9</span>
-                  <span className={styles.pricePerMonth}>/ month</span>
-                </div>
-                <ul className={styles.priceFeaturesList}>
-                  <li className={styles.priceFeatureItem}>✓ <strong>300 receipts</strong> / month</li>
-                  <li className={styles.priceFeatureItem}>✓ 2 team members</li>
-                  <li className={styles.priceFeatureItem}>✓ Priority OCR speed</li>
-                  <li className={styles.priceFeatureItem}>✓ Dual-currency NBC rates</li>
-                  <li className={styles.priceFeatureItem}>✓ 6-month image archive</li>
-                  <li className={styles.priceFeatureItem}>✓ Email & Telegram support</li>
-                </ul>
-              </div>
-              <Link href="/login" className={styles.priceActionBtn}>
-                Choose Starter
-              </Link>
-            </div>
-
-            {/* Office (Popular) */}
+            {/* Smart (Popular) */}
             <div className={`${styles.priceCard} ${styles.priceCardPopular}`}>
               <div className={styles.popularBadge}>POPULAR</div>
               <div>
-                <div className={styles.priceTierName}>Office</div>
+                <div className={styles.priceTierName}>Smart</div>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
-                  <span className={styles.priceAmount}>$24</span>
+                  <span className={styles.priceAmount}>$20</span>
                   <span className={styles.pricePerMonth}>/ month</span>
                 </div>
                 <ul className={styles.priceFeaturesList}>
-                  <li className={styles.priceFeatureItem}>✓ <strong>1,200 receipts</strong> / month</li>
-                  <li className={styles.priceFeatureItem}>✓ 5 team members</li>
-                  <li className={styles.priceFeatureItem}>✓ Real-time instant OCR</li>
-                  <li className={styles.priceFeatureItem}>✓ Duplicate fraud detection</li>
-                  <li className={styles.priceFeatureItem}>✓ Role-based approvals</li>
-                  <li className={styles.priceFeatureItem}>✓ Unlimited receipt archive</li>
-                  <li className={styles.priceFeatureItem}>✓ Priority chat support</li>
+                  <li className={styles.priceFeatureItem}>✓ <strong>500 receipts</strong> / month</li>
+                  <li className={styles.priceFeatureItem}>✓ Unlimited team members</li>
+                  <li className={styles.priceFeatureItem}>✓ Invite your whole team</li>
+                  <li className={styles.priceFeatureItem}>✓ Everything in Free</li>
                 </ul>
               </div>
-              <Link href="/login" className={styles.priceActionBtnSolid}>
-                Start 14-Day Free Trial
-              </Link>
+              <a href="mailto:support@komnottra.org?subject=Upgrade%20to%20Smart" className={styles.priceActionBtn}>
+                Contact Us
+              </a>
             </div>
 
-            {/* Business */}
+            {/* Growth */}
             <div className={styles.priceCard}>
               <div>
-                <div className={styles.priceTierName}>Business</div>
+                <div className={styles.priceTierName}>Growth</div>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
-                  <span className={styles.priceAmount}>$59</span>
+                  <span className={styles.priceAmount}>$30</span>
                   <span className={styles.pricePerMonth}>/ month</span>
                 </div>
                 <ul className={styles.priceFeaturesList}>
-                  <li className={styles.priceFeatureItem}>✓ <strong>4,000 receipts</strong> / month</li>
-                  <li className={styles.priceFeatureItem}>✓ 15 team members</li>
-                  <li className={styles.priceFeatureItem}>✓ Multi-branch accounting</li>
-                  <li className={styles.priceFeatureItem}>✓ Custom ledger categories</li>
-                  <li className={styles.priceFeatureItem}>✓ Dedicated account manager</li>
-                  <li className={styles.priceFeatureItem}>✓ REST API sync access</li>
+                  <li className={styles.priceFeatureItem}>✓ <strong>1,000 receipts</strong> / month</li>
+                  <li className={styles.priceFeatureItem}>✓ Unlimited team members</li>
+                  <li className={styles.priceFeatureItem}>✓ Everything in Smart</li>
                 </ul>
               </div>
-              <Link href="/login" className={styles.priceActionBtn}>
-                Choose Business
-              </Link>
+              <a href="mailto:support@komnottra.org?subject=Upgrade%20to%20Growth" className={styles.priceActionBtn}>
+                Contact Us
+              </a>
             </div>
 
             {/* Enterprise */}
@@ -806,21 +760,14 @@ export default function LandingPage() {
                 </div>
                 <ul className={styles.priceFeaturesList}>
                   <li className={styles.priceFeatureItem}>✓ <strong>Unlimited</strong> receipts</li>
-                  <li className={styles.priceFeatureItem}>✓ Unlimited members</li>
-                  <li className={styles.priceFeatureItem}>✓ On-premise or cloud option</li>
-                  <li className={styles.priceFeatureItem}>✓ Custom GDT tax integrations</li>
-                  <li className={styles.priceFeatureItem}>✓ Dedicated 24/7 SLA</li>
-                  <li className={styles.priceFeatureItem}>✓ Custom training for staff</li>
+                  <li className={styles.priceFeatureItem}>✓ Unlimited team members</li>
+                  <li className={styles.priceFeatureItem}>✓ Everything in Growth</li>
                 </ul>
               </div>
-              <a href="mailto:support@komnottra.org" className={styles.priceActionBtn}>
+              <a href="mailto:support@komnottra.org?subject=Enterprise%20plan" className={styles.priceActionBtn}>
                 Contact Us
               </a>
             </div>
-          </div>
-
-          <div style={{ textAlign: 'center', marginTop: 24, fontSize: 13, color: '#8C8075' }}>
-            🇰🇭 We accept <strong>KHQR (Bakong, ABA PAY, ACLEDA, Wing, Prince)</strong> and all major international credit cards.
           </div>
         </div>
       </section>
@@ -830,97 +777,47 @@ export default function LandingPage() {
         <div className={styles.container}>
           <div style={{ textAlign: 'center', maxWidth: 720, margin: '0 auto 40px auto' }}>
             <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.08em', color: '#E8BA5A', textTransform: 'uppercase', marginBottom: 8 }}>
-              DATA SECURITY & PRIVACY
+              DATA & PRIVACY
             </div>
             <h2 style={{ fontSize: 36, fontWeight: 850, margin: '0 0 14px 0', letterSpacing: '-0.02em' }}>
               Your financial data stays yours
             </h2>
             <p style={{ fontSize: 15, color: '#CBD5E1', lineHeight: 1.6, margin: 0 }}>
-              We understand that invoices and expense slips contain sensitive business and tax intelligence.
-              Komnottra is engineered with strict privacy, zero AI data harvesting, and bank-grade safeguards.
+              Receipts hold sensitive business and tax information. Here is how Komnottra looks after it.
             </p>
           </div>
 
           <div className={styles.securityGrid}>
             <div className={styles.securityCard}>
               <div style={{ fontSize: 24, marginBottom: 12 }}>🔒</div>
-              <h4 className={styles.securityCardTitle}>Bank-Grade Encryption</h4>
+              <h4 className={styles.securityCardTitle}>Encrypted connection</h4>
               <p className={styles.securityCardDesc}>
-                All receipt photos and financial records are encrypted using AES-256 at rest and TLS 1.3 in transit.
+                Everything between your device and Komnottra travels over HTTPS.
               </p>
             </div>
 
             <div className={styles.securityCard}>
-              <div style={{ fontSize: 24, marginBottom: 12 }}>🛡️</div>
-              <h4 className={styles.securityCardTitle}>Zero AI Model Training</h4>
+              <div style={{ fontSize: 24, marginBottom: 12 }}>🏢</div>
+              <h4 className={styles.securityCardTitle}>Private to your business</h4>
               <p className={styles.securityCardDesc}>
-                Your receipts are never used to train public AI models. Your business data remains strictly isolated.
+                Each business has its own workspace. Only the people you invite can see its receipts.
               </p>
             </div>
 
             <div className={styles.securityCard}>
               <div style={{ fontSize: 24, marginBottom: 12 }}>👥</div>
-              <h4 className={styles.securityCardTitle}>Role-Based Access</h4>
+              <h4 className={styles.securityCardTitle}>Owner & member roles</h4>
               <p className={styles.securityCardDesc}>
-                Granular permission controls ensure drivers/staff can only submit, while managers and accountants approve.
+                Members submit receipts. Only owners approve them, change settings and manage the team.
               </p>
             </div>
 
             <div className={styles.securityCard}>
-              <div style={{ fontSize: 24, marginBottom: 12 }}>⚡</div>
-              <h4 className={styles.securityCardTitle}>Data Sovereignty & Export</h4>
+              <div style={{ fontSize: 24, marginBottom: 12 }}>🔑</div>
+              <h4 className={styles.securityCardTitle}>Sign in with Google</h4>
               <p className={styles.securityCardDesc}>
-                Full ownership of your data at all times. Export your entire receipt archive or delete everything with one click.
+                No new password to remember, and Komnottra never stores one.
               </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ================= TESTIMONIALS ================= */}
-      <section className={styles.testimonialsSection}>
-        <div className={styles.container}>
-          <div className={styles.sectionHeadingCenter}>
-            <div className={styles.sectionPreTitle}>
-              VOICES FROM PHNOM PENH
-            </div>
-            <h2 className={styles.sectionMainTitle}>
-              Loved by Cambodian finance teams
-            </h2>
-            <p className={styles.sectionDesc}>
-              Here is what operations managers, accountants, and business owners say about Komnottra.
-            </p>
-          </div>
-
-          <div className={styles.testimonialsGrid}>
-            <div className={styles.testimonialCard}>
-              <p className={styles.testimonialQuote}>
-                &ldquo;Komnottra cut our weekly expense reporting time from 6 hours to less than 30 minutes. The automatic KHR/USD handling alone saved us from countless manual mistakes.&rdquo;
-              </p>
-              <div>
-                <div className={styles.testimonialAuthor}>Sokha C.</div>
-                <div style={{ fontSize: 12, color: '#8C8075' }}>Operations Manager · Café Chain (Phnom Penh)</div>
-              </div>
-            </div>
-
-            <div className={styles.testimonialCard}>
-              <p className={styles.testimonialQuote}>
-                &ldquo;Our delivery drivers simply snap gas and vehicle maintenance slips via Telegram on the road. By evening, everything is already classified into our ledger.&rdquo;
-              </p>
-              <div>
-                <div className={styles.testimonialAuthor}>Vicheka P.</div>
-                <div style={{ fontSize: 12, color: '#8C8075' }}>Fleet Coordinator · Nationwide Courier Service</div>
-              </div>
-            </div>
-
-            <div className={styles.testimonialCard}>
-              <p className={styles.testimonialQuote}>
-                &ldquo;As a freelance bookkeeper managing 12 SME clients in Cambodia, Komnottra has been a total game-changer. Month-end closing is now completely stress-free.&rdquo;
-              </p>
-              <div>
-                <div className={styles.testimonialAuthor}>Dara M., CPA</div>
-                <div style={{ fontSize: 12, color: '#8C8075' }}>Certified Public Accountant · BKK1</div>
-              </div>
             </div>
           </div>
         </div>
@@ -931,101 +828,47 @@ export default function LandingPage() {
         <div className={styles.container}>
           <div className={styles.sectionHeadingCenter}>
             <div className={styles.sectionPreTitle}>
-              FREQUENTLY ASKED QUESTIONS
+              FAQ
             </div>
             <h2 className={styles.sectionMainTitle}>
               Frequently Asked Questions
             </h2>
             <p className={styles.sectionDesc}>
-              Have more questions? Contact our team on Telegram or via email at support@komnottra.org.
+              Have more questions? Email us at support@komnottra.org.
             </p>
           </div>
 
           <div className={styles.faqList}>
-            {/* FAQ 1 */}
-            <div className={styles.faqItem}>
-              <button
-                type="button"
-                className={styles.faqQuestion}
-                onClick={() => toggleFaq(0)}
-              >
-                <span>Does Komnottra accurately support receipts in Khmer?</span>
-                <span>{openFaq === 0 ? '−' : '+'}</span>
-              </button>
-              {openFaq === 0 && (
-                <div className={styles.faqAnswer}>
-                  Yes! Our custom OCR model is specifically trained on Khmer typography, bilingual Khmer-English invoices, handwritten notes, and standard thermal printed slips used in Cambodian restaurants, supermarkets, and gas stations.
-                </div>
-              )}
-            </div>
-
-            {/* FAQ 2 */}
-            <div className={styles.faqItem}>
-              <button
-                type="button"
-                className={styles.faqQuestion}
-                onClick={() => toggleFaq(1)}
-              >
-                <span>How does the dual-currency (KHR / USD) conversion work?</span>
-                <span>{openFaq === 1 ? '−' : '+'}</span>
-              </button>
-              {openFaq === 1 && (
-                <div className={styles.faqAnswer}>
-                  Komnottra automatically identifies whether a receipt was issued in Riel or US Dollars. It pulls the official National Bank of Cambodia (NBC) daily reference rate and stores both currencies side-by-side so your books reconcile seamlessly with your Cambodian bank accounts (ABA, Wing, ACLEDA).
-                </div>
-              )}
-            </div>
-
-            {/* FAQ 3 */}
-            <div className={styles.faqItem}>
-              <button
-                type="button"
-                className={styles.faqQuestion}
-                onClick={() => toggleFaq(2)}
-              >
-                <span>Can my drivers and staff submit receipts via Telegram?</span>
-                <span>{openFaq === 2 ? '−' : '+'}</span>
-              </button>
-              {openFaq === 2 && (
-                <div className={styles.faqAnswer}>
-                  Yes. Each Komnottra workspace includes a connected Telegram Bot. Team members can snap receipt photos on the go and send them straight to Telegram without needing access to your full accounting dashboard.
-                </div>
-              )}
-            </div>
-
-            {/* FAQ 4 */}
-            <div className={styles.faqItem}>
-              <button
-                type="button"
-                className={styles.faqQuestion}
-                onClick={() => toggleFaq(3)}
-              >
-                <span>How can I pay for paid subscription plans in Cambodia?</span>
-                <span>{openFaq === 3 ? '−' : '+'}</span>
-              </button>
-              {openFaq === 3 && (
-                <div className={styles.faqAnswer}>
-                  We accept all Cambodian banking apps via KHQR (Bakong, ABA PAY, ACLEDA, Wing, Prince, etc.) as well as international Visa, Mastercard, and American Express credit cards.
-                </div>
-              )}
-            </div>
-
-            {/* FAQ 5 */}
-            <div className={styles.faqItem}>
-              <button
-                type="button"
-                className={styles.faqQuestion}
-                onClick={() => toggleFaq(4)}
-              >
-                <span>Is my business financial data secure and private?</span>
-                <span>{openFaq === 4 ? '−' : '+'}</span>
-              </button>
-              {openFaq === 4 && (
-                <div className={styles.faqAnswer}>
-                  Absolutely. All documents are encrypted with AES-256 at rest and TLS 1.3 in transit. We never share or sell your data, and your receipts are strictly isolated and never used to train public AI models.
-                </div>
-              )}
-            </div>
+            {[
+              {
+                q: 'Does Komnottra read receipts in Khmer?',
+                a: 'Yes. The AI reads Khmer, English and mixed receipts, including thermal slips, tax invoices and payment screenshots. You always see the result next to the photo and can correct anything before it is saved.',
+              },
+              {
+                q: 'How does the KHR / USD conversion work?',
+                a: 'Komnottra detects whether a receipt is in Riel or US Dollars. The workspace owner sets the exchange rate once, and every receipt shows both amounts using that rate.',
+              },
+              {
+                q: 'Can my staff submit receipts?',
+                a: 'Yes. Invite them by email as members. Members scan and submit receipts; owners review, approve or reject them, and manage the team. The Free plan includes one person; paid plans have unlimited team members.',
+              },
+              {
+                q: 'How do I upgrade my plan?',
+                a: 'Email support@komnottra.org with your business name and the plan you want, and we will set it up for you. Your receipt count resets on the 1st of every month.',
+              },
+              {
+                q: 'What can I export?',
+                a: 'An Excel expense ledger with VAT and both currencies, plus the GDT monthly purchase record (expenses) and sales record (income) for approved receipts.',
+              },
+            ].map((item, i) => (
+              <div key={item.q} className={styles.faqItem}>
+                <button type="button" className={styles.faqQuestion} onClick={() => toggleFaq(i)}>
+                  <span>{item.q}</span>
+                  <span>{openFaq === i ? '−' : '+'}</span>
+                </button>
+                {openFaq === i && <div className={styles.faqAnswer}>{item.a}</div>}
+              </div>
+            ))}
           </div>
         </div>
       </section>
@@ -1037,14 +880,14 @@ export default function LandingPage() {
             Ready to stop drowning in paper receipts?
           </h2>
           <p className={styles.bottomCtaDesc}>
-            Join Cambodian businesses that save hours every week on bookkeeping. No credit card required to start.
+            Start on the Free plan. No credit card needed.
           </p>
           <div className={styles.bottomCtaButtons}>
             <Link
               href={isLoggedIn ? '/home' : '/login'}
               className={styles.bottomWhiteBtn}
             >
-              {isLoggedIn ? 'Go to Dashboard →' : 'Start Free Trial →'}
+              {isLoggedIn ? 'Go to Dashboard →' : 'Start free →'}
             </Link>
             <a href="mailto:support@komnottra.org" className={styles.bottomOutlineBtn}>
               Talk to our team
@@ -1089,7 +932,6 @@ export default function LandingPage() {
               <li><a href="#how-it-works">How it works</a></li>
               <li><a href="#pricing">Pricing</a></li>
               <li><Link href={isLoggedIn ? '/home' : '/login'}>Dashboard</Link></li>
-              <li><a href="#telegram">Telegram Bot</a></li>
             </ul>
           </div>
 
@@ -1097,10 +939,9 @@ export default function LandingPage() {
           <div>
             <div className={styles.footerColTitle}>Cambodia</div>
             <ul className={styles.footerList}>
-              <li><a href="#features">Dual-Currency (KHR/USD)</a></li>
-              <li><a href="#features">NBC Exchange Rates</a></li>
-              <li><a href="#features">GDT Tax Invoices</a></li>
-              <li><a href="#pricing">KHQR Payments</a></li>
+              <li><a href="#features">Riel & Dollars (KHR/USD)</a></li>
+              <li><a href="#features">Khmer & English receipts</a></li>
+              <li><a href="#features">GDT monthly records</a></li>
             </ul>
           </div>
 
@@ -1109,8 +950,8 @@ export default function LandingPage() {
             <div className={styles.footerColTitle}>Contact & Security</div>
             <ul className={styles.footerList}>
               <li><a href="mailto:support@komnottra.org">support@komnottra.org</a></li>
-              <li><a href="#security">Privacy & Encryption</a></li>
-              <li><a href="#security">Zero AI Data Training</a></li>
+              <li><a href="#security">Data & privacy</a></li>
+              <li><a href="#faq">FAQ</a></li>
               <li><span>Phnom Penh, Cambodia</span></li>
             </ul>
           </div>
@@ -1122,9 +963,7 @@ export default function LandingPage() {
               © {new Date().getFullYear()} Komnottra (<span className={styles.khmerFont}>កំណត់ត្រា</span>). All rights reserved.
             </div>
             <div style={{ display: 'flex', gap: 20 }}>
-              <a href="#security" style={{ color: '#8C8075', textDecoration: 'none' }}>Privacy</a>
-              <a href="#security" style={{ color: '#8C8075', textDecoration: 'none' }}>Terms</a>
-              <a href="#security" style={{ color: '#8C8075', textDecoration: 'none' }}>Security</a>
+              <a href="#security" style={{ color: '#8C8075', textDecoration: 'none' }}>Data & privacy</a>
             </div>
           </div>
         </div>
