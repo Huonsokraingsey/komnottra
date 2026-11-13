@@ -19,6 +19,7 @@ from app.schemas.auth import (
 )
 from app.core.security import create_access_token
 from app.core.dependencies import get_current_user
+from app.core.rate_limit import limiter, ip_key, SIGN_IN_LIMIT
 from app.config import settings
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
@@ -72,7 +73,8 @@ def set_session_cookie(response: Response, user: User) -> None:
 
 
 @router.post("/google/authorize-url", response_model=GoogleAuthorizeUrlResponse)
-def google_authorize_url(payload: GoogleAuthorizeUrlRequest):
+@limiter.limit(SIGN_IN_LIMIT, key_func=ip_key)
+def google_authorize_url(request: Request, payload: GoogleAuthorizeUrlRequest):
     """Builds the Google consent-screen URL. Called by the BFF, which owns the `state` cookie."""
     _require_google_config()
     params = {
@@ -87,7 +89,10 @@ def google_authorize_url(payload: GoogleAuthorizeUrlRequest):
 
 
 @router.post("/google", response_model=AuthResponse)
-def google_sign_in(payload: GoogleCallbackRequest, response: Response, db: Session = Depends(get_db)):
+@limiter.limit(SIGN_IN_LIMIT, key_func=ip_key)
+def google_sign_in(
+    request: Request, payload: GoogleCallbackRequest, response: Response, db: Session = Depends(get_db)
+):
     """
     Exchanges Google's one-time authorization code for an ID token, verifies it,
     then finds or creates the user and sets the session cookie.

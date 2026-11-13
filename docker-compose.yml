@@ -34,6 +34,7 @@ services:
       - CORS_ORIGINS  # optional, from .env (JSON array); defaults live in app/config.py
       - GOOGLE_CLIENT_ID      # optional until Google login is set up
       - GOOGLE_CLIENT_SECRET
+      - REDIS_URL=redis://redis:6379/0
       - APP_URL               # used for links in invite emails
       - RESEND_API_KEY        # optional: invite emails are skipped without it
       - EMAIL_FROM
@@ -42,6 +43,21 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Shared rate-limit counters for all API workers. Temporary data only: nothing is
+  # saved to disk, no port is published (only the backend can reach it).
+  redis:
+    image: redis:7.4-alpine
+    container_name: komnottra-redis
+    restart: unless-stopped
+    command: redis-server --save "" --appendonly no --maxmemory 64mb --maxmemory-policy volatile-ttl
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
 
   frontend:
     build:

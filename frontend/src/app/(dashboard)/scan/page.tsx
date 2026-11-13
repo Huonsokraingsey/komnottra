@@ -979,6 +979,14 @@ function ScanContent() {
           stopMessage = data.error || 'You have reached your monthly receipt limit.';
           break;
         }
+        if (apiRes.status === 429) {
+          // Scanning too fast (rate limit): stop the batch; nothing was saved for this file.
+          const wait = Number(data.retryAfter) || 60;
+          const waitText = wait < 60 ? `${wait} seconds` : `${Math.ceil(wait / 60)} minute${wait >= 120 ? 's' : ''}`;
+          stoppedAt = i;
+          stopMessage = `You're scanning too fast. Please wait ${waitText}, then scan the rest.`;
+          break;
+        }
         const ext = apiRes.ok && data.success ? data.extracted || data.data || {} : {};
 
         const itemsList: ReceiptLineItem[] = Array.isArray(ext.items)

@@ -13,7 +13,9 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     const backendRes = await fetchBackend(`/api/workspace/invites/${id}/resend`, { method: 'POST' });
     const data = await backendRes.json();
     return NextResponse.json(
-      backendRes.ok ? data : { success: false, error: data.detail || 'Could not renew the invite.' },
+      backendRes.ok
+        ? data
+        : { success: false, error: data.detail || 'Could not renew the invite.', retryAfter: data.retry_after },
       { status: backendRes.status }
     );
   } catch (error) {

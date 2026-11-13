@@ -8,6 +8,7 @@ from app.database import get_db
 from app.models.entities import Workspace, User
 from app.schemas.scan import ScanResponse, ExtractedReceiptData
 from app.core.dependencies import get_current_user
+from app.core.rate_limit import limiter, SCAN_LIMIT
 from app.core.sanitize import validate_and_sanitize_image
 from app.core.uploads import save_receipt_image
 from app.services.gemini_ocr import extract_receipt_with_gemini
@@ -17,6 +18,7 @@ router = APIRouter(prefix="/api/scan", tags=["Receipt OCR & Scanning"])
 
 
 @router.post("", response_model=ScanResponse)
+@limiter.limit(SCAN_LIMIT)  # counts every attempt, including failed scans (which the plan refunds)
 async def scan_receipt(
     request: Request,
     file: Optional[UploadFile] = File(None),

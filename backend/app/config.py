@@ -33,6 +33,11 @@ class Settings(BaseSettings):
     EMAIL_FROM: Optional[str] = None  # e.g. "Komnottra <invites@komnottra.org>"
     APP_URL: Optional[str] = None  # public site URL, used for links in emails
 
+    # Rate limiting. REDIS_URL is shared by all API workers; without it, counts are kept
+    # in memory per worker (fine for local dev and tests, not for production).
+    REDIS_URL: Optional[str] = None
+    RATE_LIMIT_ENABLED: bool = True
+
     # Google Gemini Vision OCR
     GEMINI_API_KEY: str
     GEMINI_MODEL: str
