@@ -14,11 +14,15 @@ import {
   UserPlus,
   LogOut,
   ChevronDown,
+  Check,
+  Lock,
+  Plus,
 } from 'lucide-react';
 import { CameraProvider } from '@/context/CameraContext';
 import { UIProvider, useUI } from '@/context/UIContext';
 import { useReceiptList } from '@/hooks/useReceipts';
 import { useAuthActions, useCurrentUser } from '@/hooks/useSession';
+import type { CurrentUser } from '@/types';
 import { getUserInitials } from '@/lib/userInitials';
 import { QueryProvider } from '@/lib/queryClient';
 import { EditReceiptModal } from '@/components/modals/EditReceiptModal';
@@ -42,7 +46,62 @@ const MORE_NAV = [
   { href: '/archive', label: 'Archive', icon: Archive },
 ] as const;
 
-/** Avatar button + dropdown: account info, secondary pages, invite people (owners), sign out. */
+/** The user's workspaces: switch between them, or start a new one. */
+function WorkspaceSwitcher({ currentUser, onDone }: { currentUser: CurrentUser; onDone: () => void }) {
+  const router = useRouter();
+  const { switchWorkspace } = useAuthActions();
+  const [switchingId, setSwitchingId] = useState('');
+  const [error, setError] = useState('');
+
+  const pick = async (id: string) => {
+    if (id === currentUser.workspaceId || switchingId) return;
+    setSwitchingId(id);
+    setError('');
+    try {
+      await switchWorkspace(id);
+      onDone();
+      router.push('/home');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not switch workspace.');
+    } finally {
+      setSwitchingId('');
+    }
+  };
+
+  return (
+    <div className={styles.profileSection}>
+      <div className={styles.profileSectionLabel}>Workspaces</div>
+      {currentUser.workspaces.map((w) => {
+        const isCurrent = w.id === currentUser.workspaceId;
+        return (
+          <button
+            key={w.id}
+            type="button"
+            role="menuitemradio"
+            aria-checked={isCurrent}
+            className={`${styles.profileItem} ${isCurrent ? styles.profileItemActive : ''}`}
+            onClick={() => pick(w.id)}
+            disabled={!!switchingId}
+          >
+            <span className={styles.workspaceItemName}>{w.name}</span>
+            {w.locked && <Lock size={13} aria-label="Locked" className={styles.workspaceItemLock} />}
+            {switchingId === w.id ? (
+              <span className={styles.workspaceItemMeta}>Switching…</span>
+            ) : (
+              isCurrent && <Check size={14} aria-hidden />
+            )}
+          </button>
+        );
+      })}
+      <Link href="/new-workspace" role="menuitem" className={styles.profileItem} onClick={onDone}>
+        <Plus size={15} /> New workspace
+      </Link>
+      {error && <div className={styles.workspaceSwitchError} role="alert">{error}</div>}
+    </div>
+  );
+}
+
+/** Avatar button + dropdown: account info, workspaces, secondary pages, invite people (owners), sign out. */
 function ProfileMenu() {
   const pathname = usePathname();
   const { currentUser } = useCurrentUser();
@@ -97,6 +156,8 @@ function ProfileMenu() {
             </div>
           </div>
 
+          <WorkspaceSwitcher currentUser={currentUser} onDone={() => setOpen(false)} />
+
           <div className={styles.profileSection}>
             {MORE_NAV.map(({ href, label, icon: Icon }) => (
               <Link
@@ -111,7 +172,7 @@ function ProfileMenu() {
             ))}
           </div>
 
-          {isOwner && (
+          {isOwner && !currentUser.workspaceLocked && (
             <div className={styles.profileSection}>
               <Link
                 href="/team#invite"
@@ -220,6 +281,22 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
+
+      {/* Locked workspace: the owner's plan covers fewer workspaces */}
+      {currentUser.workspaceLocked && (
+        <div className={styles.lockedBanner} role="status">
+          <Lock size={16} aria-hidden />
+          <span>
+            <b>{currentUser.workspaceName}</b> is locked because its owner&apos;s plan includes fewer workspaces. You
+            can still view and export receipts here.{' '}
+            {currentUser.isPlanOwner ? (
+              <Link href="/settings#plan">Choose which workspace stays active</Link>
+            ) : (
+              'Ask the workspace owner to upgrade.'
+            )}
+          </span>
+        </div>
+      )}
 
       {/* Real-time feedback banner */}
       {settingsNotice && <div className={pageStyles.settingsAlertNotice}>{settingsNotice}</div>}

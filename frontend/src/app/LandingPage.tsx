@@ -16,6 +16,12 @@ function receiptsLine(plan: Plan) {
   );
 }
 
+function workspacesLine(plan: Plan) {
+  // Enterprise has no fixed number: it's agreed with each customer.
+  if (plan.workspaces === null) return plan.price === null ? 'Custom number of workspaces' : 'Unlimited workspaces';
+  return `${plan.workspaces} workspace${plan.workspaces === 1 ? '' : 's'}`;
+}
+
 function usersLine(plan: Plan) {
   if (plan.users === null) return 'Unlimited team members';
   return `${plan.users} team member${plan.users === 1 ? '' : 's'}`;
@@ -41,6 +47,7 @@ function PriceCard({ plan }: { plan: Plan }) {
         </div>
         <ul className={styles.priceFeaturesList}>
           <li className={styles.priceFeatureItem}>✓ {receiptsLine(plan)}</li>
+          <li className={styles.priceFeatureItem}>✓ {workspacesLine(plan)}</li>
           <li className={styles.priceFeatureItem}>✓ {usersLine(plan)}</li>
           {plan.features.map((feature) => (
             <li key={feature} className={styles.priceFeatureItem}>✓ {feature}</li>
@@ -731,7 +738,8 @@ export default function LandingPage({ plans }: { plans: Plan[] | null }) {
               Start free, upgrade when you need more
             </h2>
             <p className={styles.sectionDesc}>
-              Receipt limits reset on the 1st of every month. To upgrade, email us and we&apos;ll set up your plan.
+              Each plan&apos;s receipts are shared by all its workspaces and reset on the 1st of every month. To
+              upgrade, email us and we&apos;ll set up your plan.
             </p>
           </div>
 

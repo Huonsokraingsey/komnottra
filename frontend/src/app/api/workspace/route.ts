@@ -38,3 +38,20 @@ export async function PATCH(req: NextRequest) {
     );
   }
 }
+
+/** Deletes the current workspace (plan owner only, with its name typed to confirm). */
+export async function DELETE(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const backendRes = await fetchBackend('/api/workspace', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ confirmName: body?.confirmName }),
+    });
+    const data = await backendRes.json();
+    return relay(data, backendRes.status, 'Failed to delete the workspace.');
+  } catch (error) {
+    console.error('BFF DELETE /workspace error:', error);
+    return NextResponse.json({ success: false, error: 'Failed to delete the workspace.' }, { status: 502 });
+  }
+}

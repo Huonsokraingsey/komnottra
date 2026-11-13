@@ -91,7 +91,8 @@ export function EditReceiptModal() {
     });
   };
 
-  const isOwner = currentUser?.role === 'OWNER';
+  // Owner actions (approve, edit, change settings) are off in a locked workspace: view and export only.
+  const isOwner = currentUser?.role === 'OWNER' && !currentUser?.workspaceLocked;
   const isPending = editingReceipt.status === 'PENDING';
   const isIncome = editFormData.type === 'INCOME';
 

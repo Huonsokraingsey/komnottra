@@ -29,7 +29,8 @@ export default function DashboardHomePage() {
   const { workspaceSettings, exchangeRate, isBaseUsd } = useWorkspaceInfo();
   const receipts = useReceiptList();
   const { handleOpenEditReceipt, setSettingsNotice } = useUI();
-  const isOwner = currentUser?.role === 'OWNER';
+  // Owner actions (approve, edit, change settings) are off in a locked workspace: view and export only.
+  const isOwner = currentUser?.role === 'OWNER' && !currentUser?.workspaceLocked;
   const updateWorkspace = useUpdateWorkspace();
 
   // The rate box keeps what's typed and saves when you leave it or press Enter.

@@ -15,7 +15,6 @@ interface InviteDetails {
   signedIn: boolean;
   emailMatches: boolean;
   isMember: boolean;
-  inOtherWorkspace: boolean;
   viewerEmail?: string | null;
 }
 
@@ -81,9 +80,6 @@ export default function JoinPage() {
     setIsJoining(false);
   };
 
-  const goHome = () => {
-    window.location.href = '/home';
-  };
 
   let body: React.ReactNode;
 
@@ -108,9 +104,11 @@ export default function JoinPage() {
       <>
         <div className={styles.joinIconGood}><CheckCircle2 size={22} /></div>
         <h1 className={styles.joinTitle}>You&apos;re already in {invite.workspaceName}</h1>
-        <button type="button" className={styles.onboardingBtnPrimary} onClick={goHome}>
-          Go to dashboard
+        {/* Accepting again just switches to that workspace. */}
+        <button type="button" className={styles.onboardingBtnPrimary} onClick={join} disabled={isJoining}>
+          {isJoining ? 'Opening…' : `Open ${invite.workspaceName}`}
         </button>
+        {joinError && <div className={styles.inviteNoticeError} role="alert">{joinError}</div>}
       </>
     );
   } else if (invite.status !== 'PENDING') {
@@ -155,20 +153,6 @@ export default function JoinPage() {
         <button type="button" className={styles.authGoogleBtn} onClick={switchAccount}>
           <GoogleIcon />
           <span>Switch account</span>
-        </button>
-      </>
-    );
-  } else if (invite.inOtherWorkspace) {
-    body = (
-      <>
-        <div className={styles.joinIconBad}><AlertTriangle size={22} /></div>
-        <h1 className={styles.joinTitle}>You&apos;re already in another workspace</h1>
-        <p className={styles.joinText}>
-          For now, an account can only belong to one workspace, so you can&apos;t join{' '}
-          <b>{invite.workspaceName}</b> with <b>{invite.viewerEmail}</b>.
-        </p>
-        <button type="button" className={styles.onboardingBtnSecondary} onClick={goHome}>
-          Back to my dashboard
         </button>
       </>
     );

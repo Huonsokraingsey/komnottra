@@ -1,14 +1,16 @@
 'use client';
 
-import { Gauge } from 'lucide-react';
-import type { PlanUsage } from '@/types';
-import { formatResetDate } from '@/lib/usePlanUsage';
+import { useState } from 'react';
+import { CalendarClock, Gauge, Lock } from 'lucide-react';
+import type { PlanUsage, PlanWorkspace } from '@/types';
+import { formatResetDate, useChooseActiveWorkspaces } from '@/lib/usePlanUsage';
 import styles from '@/app/page.module.css';
 import ds from '@/styles/dashboard.module.css';
 
-function Meter({ label, used, limit }: { label: string; used: number; limit: number | null }) {
+/** `warn`: turn amber, then red, as it fills up (receipts). Off for counts where full is normal (workspaces). */
+function Meter({ label, used, limit, warn = true }: { label: string; used: number; limit: number | null; warn?: boolean }) {
   const pct = limit ? Math.min(100, Math.round((used / limit) * 100)) : 0;
-  const level = limit === null ? '' : pct >= 100 ? styles.usageBarFull : pct >= 80 ? styles.usageBarWarn : '';
+  const level = limit === null || !warn ? '' : pct >= 100 ? styles.usageBarFull : pct >= 80 ? styles.usageBarWarn : '';
   return (
     <div className={styles.usageMeter}>
       <div className={styles.usageMeterRow}>
@@ -33,8 +35,110 @@ function Meter({ label, used, limit }: { label: string; used: number; limit: num
   );
 }
 
-/** Plan name plus this month's receipts and team seats. */
+/** The plan owner's workspaces: receipts each used this month, and which are locked. */
+function WorkspaceBreakdown({ workspaces }: { workspaces: PlanWorkspace[] }) {
+  return (
+    <ul className={styles.usageWorkspaceList}>
+      {workspaces.map((w) => (
+        <li key={w.id} className={styles.usageWorkspaceRow}>
+          <span className={styles.usageWorkspaceName}>
+            {w.locked && <Lock size={12} aria-label="Locked" />} {w.name}
+          </span>
+          <span className={styles.usageWorkspaceMeta}>
+            {w.receiptsUsed} receipt{w.receiptsUsed === 1 ? '' : 's'}
+            {w.locked ? ' · locked' : ''}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Shown when the plan covers fewer workspaces than the owner has: pick which stay active.
+ * The others stay viewable and exportable. Allowed once a month.
+ */
+function ChooseActive({ usage, workspaces, limit }: { usage: PlanUsage; workspaces: PlanWorkspace[]; limit: number }) {
+  const choose = useChooseActiveWorkspaces();
+  const current = workspaces.filter((w) => !w.locked).map((w) => w.id);
+  const [selected, setSelected] = useState<string[]>(current);
+  const [saved, setSaved] = useState(false);
+
+  const toggle = (id: string) => {
+    setSaved(false);
+    choose.reset();
+    setSelected((prev) => {
+      if (prev.includes(id)) return prev.filter((x) => x !== id);
+      // With a limit of 1, picking another simply moves the choice.
+      return limit === 1 ? [id] : prev.length < limit ? [...prev, id] : prev;
+    });
+  };
+
+  const unchanged = selected.length === current.length && selected.every((id) => current.includes(id));
+  const noun = limit === 1 ? 'workspace' : 'workspaces';
+
+  return (
+    <div className={styles.usageChooseBox} id="plan">
+      <div className={styles.usageMeterLabel}>
+        Your {usage.planName} plan includes {limit} {noun}.{' '}
+        {limit === 1 ? 'Choose which one stays active' : `Choose which ${limit} stay active`}
+      </div>
+      <p className={styles.usageNote}>
+        The others are locked: everyone can still view and export their receipts, but nothing new can be added.
+        {usage.canChooseActive
+          ? ' You can change this once a month.'
+          : ` You've already changed this month. You can change again on ${formatResetDate(usage.resetsOn)}.`}
+      </p>
+      <div className={styles.usageChooseList} role="group" aria-label="Active workspaces">
+        {workspaces.map((w) => (
+          <label key={w.id} className={styles.usageChooseOption}>
+            <input
+              type={limit === 1 ? 'radio' : 'checkbox'}
+              name="active-workspace"
+              checked={selected.includes(w.id)}
+              onChange={() => toggle(w.id)}
+              disabled={!usage.canChooseActive || choose.isPending}
+            />
+            <span>{w.name}</span>
+          </label>
+        ))}
+      </div>
+      {usage.canChooseActive && (
+        <div className={styles.usageChooseActions}>
+          <button
+            type="button"
+            className={ds.btnPrimary}
+            onClick={() => choose.mutate(selected, { onSuccess: () => setSaved(true) })}
+            disabled={unchanged || selected.length !== limit || choose.isPending}
+          >
+            {choose.isPending ? 'Saving…' : 'Keep these active'}
+          </button>
+          {selected.length !== limit && (
+            <span className={styles.usageNote}>
+              Choose {limit} {noun}.
+            </span>
+          )}
+        </div>
+      )}
+      {choose.error && (
+        <div className={styles.inviteNoticeError} role="alert">
+          {choose.error.message}
+        </div>
+      )}
+      {saved && <p className={styles.usageNote}>Saved.</p>}
+    </div>
+  );
+}
+
+/** The workspace owner's plan: receipts shared by their workspaces, workspaces, and this workspace's team. */
 export function PlanUsageCard({ usage }: { usage: PlanUsage | null }) {
+  const shared = !!usage && usage.workspacesUsed > 1;
+  const overLimit =
+    !!usage?.isPlanOwner &&
+    usage.workspacesLimit !== null &&
+    usage.workspacesUsed > usage.workspacesLimit &&
+    !!usage.workspaces;
+
   return (
     <section className={ds.sectionCard}>
       <div className={ds.sectionHead}>
@@ -46,7 +150,7 @@ export function PlanUsageCard({ usage }: { usage: PlanUsage | null }) {
             <h2 className={ds.sectionTitle}>Plan &amp; usage</h2>
             <div className={ds.sectionDesc}>
               {usage
-                ? `${usage.planName} plan · receipts reset on ${formatResetDate(usage.resetsOn)}`
+                ? `${usage.planName} plan${usage.isPlanOwner ? '' : " (the workspace owner's)"} · receipts reset on ${formatResetDate(usage.resetsOn)}`
                 : 'Loading your plan…'}
             </div>
           </div>
@@ -56,11 +160,48 @@ export function PlanUsageCard({ usage }: { usage: PlanUsage | null }) {
 
       {usage && (
         <div className={styles.usageMeters}>
-          <Meter label="Receipts this month" used={usage.receiptsUsed} limit={usage.receiptsLimit} />
-          <Meter label="Team members" used={usage.usersUsed} limit={usage.usersLimit} />
+          {usage.scheduledChange && (
+            <div className={styles.usageSchedule} role="status">
+              <CalendarClock size={16} aria-hidden />
+              <span>
+                {usage.isPlanOwner ? 'Your' : 'The'} plan changes to <b>{usage.scheduledChange.planName}</b> on{' '}
+                {formatResetDate(usage.scheduledChange.on)}. Until then nothing changes.
+              </span>
+            </div>
+          )}
+
+          <Meter
+            label={
+              !shared
+                ? 'Receipts this month'
+                : usage.isPlanOwner
+                  ? 'Receipts this month (all workspaces)'
+                  : 'Receipts this month (shared with the owner’s other workspaces)'
+            }
+            used={usage.receiptsUsed}
+            limit={usage.receiptsLimit}
+          />
+          {usage.isPlanOwner && (
+            <Meter label="Workspaces" used={usage.workspacesUsed} limit={usage.workspacesLimit} warn={false} />
+          )}
+          <Meter label="Team members in this workspace" used={usage.usersUsed} limit={usage.usersLimit} />
+
+          {usage.isPlanOwner && usage.workspaces && usage.workspaces.length > 1 && (
+            <WorkspaceBreakdown workspaces={usage.workspaces} />
+          )}
+          {overLimit && usage.workspaces && usage.workspacesLimit !== null && (
+            <ChooseActive usage={usage} workspaces={usage.workspaces} limit={usage.workspacesLimit} />
+          )}
+
           <p className={styles.usageNote}>
-            Need more? Contact <a href="mailto:support@komnottra.org">support@komnottra.org</a> to upgrade.
-            Team members include pending invites.
+            {usage.isPlanOwner ? (
+              <>
+                Need more? Contact <a href="mailto:support@komnottra.org">support@komnottra.org</a> to upgrade.
+                Receipts are shared by all your workspaces. Team members include pending invites.
+              </>
+            ) : (
+              'This workspace uses its owner’s plan. Ask them if you need more.'
+            )}
           </p>
         </div>
       )}
