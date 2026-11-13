@@ -25,13 +25,22 @@ export function useWorkspaceId(): string | null {
   return data?.workspaceId || null;
 }
 
+/**
+ * True when the workspace being worked in is locked (its owner's plan covers fewer
+ * workspaces): receipts can be viewed and exported, but nothing new added or changed.
+ */
+export function useWorkspaceLocked(): boolean {
+  const { data } = useSession();
+  return !!data?.workspaceLocked;
+}
+
 /** The signed-in user, plus whether the first check is still running. */
 export function useCurrentUser() {
   const query = useSession();
   return { currentUser: query.data ?? null, isAuthLoading: query.isPending };
 }
 
-/** Re-check the session (after creating or joining a workspace) and sign out. */
+/** Re-check the session (after creating or joining a workspace), switch workspace, sign out. */
 export function useAuthActions() {
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -46,5 +55,18 @@ export function useAuthActions() {
     router.push('/login');
   };
 
-  return { refreshSession, logout };
+  /** Work in another workspace. Data is cached per workspace, so its own data loads in. */
+  const switchWorkspace = async (workspaceId: string) => {
+    const res = await fetch('/api/workspace/switch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ workspaceId }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) throw new Error(data.error || 'Could not switch workspace.');
+    await queryClient.invalidateQueries({ queryKey: queryKeys.session });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.usage });
+  };
+
+  return { refreshSession, logout, switchWorkspace };
 }

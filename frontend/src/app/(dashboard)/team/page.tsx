@@ -143,8 +143,9 @@ function InviteForm({ onDone, usage }: { onDone: () => Promise<void>; usage: Pla
         {full && (
           <div className={styles.warnBanner} role="status">
             <span>
-              Your {usage?.planName} plan includes {usage?.usersLimit} user{usage?.usersLimit === 1 ? '' : 's'}, and it&apos;s full.
-              Cancel a pending invite, or contact support@komnottra.org to upgrade.
+              The {usage?.planName} plan includes {usage?.usersLimit} user{usage?.usersLimit === 1 ? '' : 's'} per workspace, and
+              this one is full. Cancel a pending invite, or
+              {usage?.isPlanOwner ? ' contact support@komnottra.org to upgrade.' : ' ask the workspace owner to upgrade.'}
             </span>
           </div>
         )}
@@ -315,6 +316,8 @@ function PendingInviteRow({ invite, onChanged }: { invite: PendingInvite; onChan
 export default function TeamPage() {
   const { currentUser } = useCurrentUser();
   const isOwner = currentUser?.role === 'OWNER';
+  // Nobody new can be invited into a locked workspace (removing people still works).
+  const canInvite = isOwner && !currentUser?.workspaceLocked;
 
   const { members, pendingInvites, isLoading, isRefreshing: isRefreshingMembers, error: membersError } = useMembers();
   const { usage } = usePlanUsage();
@@ -351,7 +354,7 @@ export default function TeamPage() {
         </button>
       </div>
 
-      {isOwner && <InviteForm onDone={async () => { await refreshTeam(); }} usage={usage} />}
+      {canInvite && <InviteForm onDone={async () => { await refreshTeam(); }} usage={usage} />}
 
       {isOwner && pendingInvites.length > 0 && (
         <section className={styles.sectionCard}>
@@ -433,7 +436,8 @@ export default function TeamPage() {
                       {isMemberOwner ? 'Owner' : 'Member'}
                     </span>
 
-                    {isOwner && !isSelf && (
+                    {/* The plan owner can't be removed: the workspace runs on their plan. */}
+                    {isOwner && !isSelf && !member.isPlanOwner && (
                       <button
                         type="button"
                         className={styles.btnDanger}

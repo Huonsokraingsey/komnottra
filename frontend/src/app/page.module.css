@@ -4792,6 +4792,106 @@
   font-weight: 700;
 }
 
+/* A plan change waiting for the 1st of next month */
+.usageSchedule {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-muted);
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.usageSchedule svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--brand);
+}
+
+/* The plan owner's workspaces and the receipts each used this month */
+.usageWorkspaceList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.usageWorkspaceRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  font-size: 13px;
+}
+
+.usageWorkspaceRow + .usageWorkspaceRow {
+  border-top: 1px solid var(--surface-muted);
+}
+
+.usageWorkspaceName {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 700;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.usageWorkspaceMeta {
+  flex-shrink: 0;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Choosing which workspaces stay active after a downgrade */
+.usageChooseBox {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--warning-bg);
+  scroll-margin-top: 90px;
+}
+
+.usageChooseList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.usageChooseOption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.usageChooseOption input {
+  accent-color: var(--brand);
+}
+
+.usageChooseActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
 /* =========================================================================
    WEBCAM PHOTOS (camera-app layout: thumbnails · shutter · scan)
    ========================================================================= */
@@ -4985,4 +5085,15 @@
 
 .webcamScanBtn:hover {
   background: var(--brand-hover);
+}
+
+/* Quiet link under the onboarding card (sign out / back to dashboard) */
+.onboardingFooterLink {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--text-3);
+  font-size: 13px;
+  cursor: pointer;
+  text-decoration: underline;
 }

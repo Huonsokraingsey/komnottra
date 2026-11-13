@@ -18,7 +18,7 @@ import {
 import { useCamera } from '@/context/CameraContext';
 import { useUI } from '@/context/UIContext';
 import { useRefreshReceipts } from '@/hooks/useReceipts';
-import { useCurrentUser } from '@/hooks/useSession';
+import { useCurrentUser, useWorkspaceLocked } from '@/hooks/useSession';
 import { useWorkspaceInfo } from '@/hooks/useWorkspaceSettings';
 import { toIsoDate, formatDisplayDate } from '@/lib/dateUtils';
 import { usePlanUsage, receiptsLeft, formatResetDate } from '@/lib/usePlanUsage';
@@ -488,8 +488,9 @@ function ScanContent() {
   const [stagedCards, setStagedCards] = useState<StagedScanCard[]>([]);
   const [activeCardForModal, setActiveCardForModal] = useState<StagedScanCard | null>(null);
 
-  // Monthly receipt limit from the workspace plan
+  // Monthly receipts from the workspace owner's plan (shared by all their workspaces)
   const { usage, refresh: refreshUsage } = usePlanUsage();
+  const isLocked = useWorkspaceLocked();
   const [limitMessage, setLimitMessage] = useState<string>('');
   const left = receiptsLeft(usage);
   const lowWarning =
@@ -504,11 +505,16 @@ function ScanContent() {
   const processFiles = async (files: File[]) => {
     if (!files || files.length === 0) return;
 
-    // Already at the limit: don't upload anything (the backend would refuse anyway).
+    // Locked workspace or already at the limit: don't upload anything (the backend would refuse anyway).
+    if (isLocked) {
+      setLimitMessage("This workspace is locked, so new receipts can't be added here.");
+      clearFileInputs();
+      return;
+    }
     if (usage && left === 0) {
       setLimitMessage(
-        `You've used all ${usage.receiptsLimit} receipts on the ${usage.planName} plan this month. ` +
-          `Upgrade your plan, or scanning resumes on ${formatResetDate(usage.resetsOn)}.`
+        `All ${usage.receiptsLimit} receipts on the ${usage.planName} plan have been used this month. ` +
+          `Scanning resumes on ${formatResetDate(usage.resetsOn)}.`
       );
       clearFileInputs();
       return;
@@ -793,7 +799,14 @@ function ScanContent() {
         <div className={pageStyles.onboardingError} role="alert">
           <AlertTriangle size={16} />
           <span>
-            {limitMessage} Contact <a href="mailto:support@komnottra.org">support@komnottra.org</a> to upgrade.
+            {limitMessage}{' '}
+            {usage?.isPlanOwner ? (
+              <>
+                Contact <a href="mailto:support@komnottra.org">support@komnottra.org</a> to upgrade.
+              </>
+            ) : (
+              'Ask the workspace owner to upgrade.'
+            )}
           </span>
         </div>
       )}
@@ -801,7 +814,8 @@ function ScanContent() {
         <div className={pageStyles.reportsWarning} role="status" style={{ marginBottom: 0 }}>
           <AlertTriangle size={18} />
           <span>
-            <b>{left} receipt{left === 1 ? '' : 's'} left this month</b> on the {usage.planName} plan. It resets on{' '}
+            <b>{left} receipt{left === 1 ? '' : 's'} left this month</b> on the {usage.planName} plan
+            {usage.workspacesUsed > 1 ? ', shared with the owner’s other workspaces' : ''}. It resets on{' '}
             {formatResetDate(usage.resetsOn)}.
           </span>
         </div>

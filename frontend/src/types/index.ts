@@ -34,14 +34,27 @@ export interface ReceiptData {
   items?: ReceiptLineItem[];
 }
 
+/** One of the workspaces the signed-in user belongs to (for the workspace switcher). */
+export interface WorkspaceBrief {
+  id: string;
+  name: string;
+  role: 'OWNER' | 'MEMBER'; // the user's role in that workspace
+  locked: boolean;
+  isPlanOwner: boolean; // the workspace runs on this user's plan
+}
+
+/** The signed-in user. Role, department and workspace are for the workspace they're working in now. */
 export interface CurrentUser {
   userId: string;
   email: string;
   name: string;
-  role: 'OWNER' | 'MEMBER';
-  department?: string;
-  workspaceId?: string;
-  workspaceName?: string;
+  role?: 'OWNER' | 'MEMBER' | null;
+  department?: string | null;
+  workspaceId?: string | null;
+  workspaceName?: string | null;
+  workspaceLocked: boolean;
+  isPlanOwner: boolean;
+  workspaces: WorkspaceBrief[];
 }
 
 /** A pending invite as the owner sees it on the Team page. */
@@ -151,21 +164,41 @@ export interface Plan {
   name: string;
   price: number | null;
   receipts: number | null;
+  workspaces: number | null;
   users: number | null;
   features: string[];
   popular: boolean;
 }
 
-/** This month's plan usage for the workspace (null limit = unlimited). */
+/** One of the plan owner's workspaces, with this month's receipts (only the owner sees these). */
+export interface PlanWorkspace {
+  id: string;
+  name: string;
+  locked: boolean;
+  receiptsUsed: number;
+}
+
+/**
+ * The workspace owner's plan and this month's usage (null limit = unlimited).
+ * Receipts are shared by all the owner's workspaces; users are per workspace.
+ */
 export interface PlanUsage {
   plan: PlanKey;
   planName: string;
   month: string;
   receiptsUsed: number;
   receiptsLimit: number | null;
+  workspaceReceiptsUsed: number;
   usersUsed: number;
   usersLimit: number | null;
+  workspacesUsed: number;
+  workspacesLimit: number | null;
   resetsOn: string;
+  scheduledChange: { plan: PlanKey; planName: string; on: string } | null;
+  locked: boolean;
+  isPlanOwner: boolean;
+  canChooseActive: boolean;
+  workspaces: PlanWorkspace[] | null;
 }
 
 /** A person in the workspace, as listed on the Team page. */
@@ -176,6 +209,7 @@ export interface WorkspaceMember {
   image: string | null;
   role: 'OWNER' | 'MEMBER';
   department: string | null;
+  isPlanOwner: boolean; // the workspace runs on this person's plan; they can't be removed
 }
 
 /** A pending receipt as shown in the Approvals queue. */

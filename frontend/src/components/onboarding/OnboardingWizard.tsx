@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { ArrowRight, ChevronLeft, Plus, X, Mail, Check, AlertCircle } from 'lucide-react';
 import { ReceiptIcon } from '@/components/ReceiptIcon';
 import { useAuthActions, useCurrentUser } from '@/hooks/useSession';
@@ -79,23 +81,26 @@ interface InviteResult {
   message: string;
 }
 
+/** 'first': no workspace yet (shown instead of the dashboard). 'another': a further workspace on the user's plan. */
+type WizardMode = 'first' | 'another';
+
 /** The setup is kept in this browser tab only, so a refresh doesn't lose it. */
-function draftKey(userId: string) {
-  return `komnottra:onboarding-draft:${userId}`;
+function draftKey(userId: string, mode: WizardMode) {
+  return `komnottra:onboarding-draft:${mode === 'another' ? 'another:' : ''}${userId}`;
 }
 
-function readDraft(userId: string): Partial<Draft> | null {
+function readDraft(userId: string, mode: WizardMode): Partial<Draft> | null {
   try {
-    const raw = window.sessionStorage.getItem(draftKey(userId));
+    const raw = window.sessionStorage.getItem(draftKey(userId, mode));
     return raw ? (JSON.parse(raw) as Partial<Draft>) : null;
   } catch {
     return null;
   }
 }
 
-function clearDraft(userId: string) {
+function clearDraft(userId: string, mode: WizardMode) {
   try {
-    window.sessionStorage.removeItem(draftKey(userId));
+    window.sessionStorage.removeItem(draftKey(userId, mode));
   } catch {
     // Nothing to clear.
   }
@@ -106,9 +111,17 @@ function parseRate(value: string): number | null {
   return Number.isFinite(n) && n >= 1 ? n : null;
 }
 
-export function OnboardingWizard() {
+export function OnboardingWizard({ mode = 'first' }: { mode?: WizardMode }) {
+  const router = useRouter();
   const { currentUser } = useCurrentUser();
   const { refreshSession: fetchSession, logout: handleLogout } = useAuthActions();
+  const isAnother = mode === 'another';
+
+  /** The new workspace is now the current one: show its dashboard. */
+  const finish = async () => {
+    await fetchSession();
+    if (isAnother) router.push('/home');
+  };
 
   const [step, setStep] = useState<number>(0);
   const [name, setName] = useState<string>('');
@@ -129,28 +142,29 @@ export function OnboardingWizard() {
   useEffect(() => {
     if (!userId || draftLoaded.current) return;
     draftLoaded.current = true;
-    const d = readDraft(userId);
+    const d = readDraft(userId, mode);
     if (!d) return;
     if (typeof d.name === 'string') setName(d.name);
     if (d.currency === 'KHR' || d.currency === 'USD') setCurrency(d.currency);
     if (typeof d.rate === 'string') setRate(d.rate);
     if (Array.isArray(d.inviteEmails)) setInviteEmails(d.inviteEmails.filter((e) => typeof e === 'string'));
     if (d.step === 1 && typeof d.name === 'string' && d.name.trim()) setStep(1);
-  }, [userId]);
+  }, [userId, mode]);
 
   // Save the setup as it changes (not once the workspace exists).
   useEffect(() => {
     if (!userId || !draftLoaded.current || step >= 2) return;
     const draft: Draft = { step, name, currency, rate, inviteEmails };
     try {
-      window.sessionStorage.setItem(draftKey(userId), JSON.stringify(draft));
+      window.sessionStorage.setItem(draftKey(userId, mode), JSON.stringify(draft));
     } catch {
       // Private mode or storage full: setup still works, it just won't survive a refresh.
     }
-  }, [userId, step, name, currency, rate, inviteEmails]);
+  }, [userId, mode, step, name, currency, rate, inviteEmails]);
 
-  // Show any pending invites for this Google email above the "create" form.
+  // Show any pending invites for this Google email above the "create" form (first workspace only).
   useEffect(() => {
+    if (isAnother) return;
     let cancelled = false;
     fetch('/api/workspace/invites/mine')
       .then((res) => res.json())
@@ -163,7 +177,7 @@ export function OnboardingWizard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isAnother]);
 
   const handleContinue = (e: React.FormEvent) => {
     e.preventDefault();
@@ -262,7 +276,7 @@ export function OnboardingWizard() {
         return;
       }
 
-      clearDraft(userId);
+      clearDraft(userId, mode);
       // The workspace exists now, so the new owner can send invites.
       const results = emails.length > 0 ? await sendInvites(emails) : [];
       if (results.some((r) => !r.ok)) {
@@ -270,7 +284,7 @@ export function OnboardingWizard() {
         setStep(2);
         return;
       }
-      await fetchSession();
+      await finish();
     } catch {
       setError('Could not reach the server. Please check your connection and try again.');
     } finally {
@@ -288,14 +302,24 @@ export function OnboardingWizard() {
   ) : null;
 
   const title =
-    step === 2 ? 'Your workspace is ready' : step === 1 ? 'Invite your team' : myInvites.length > 0 ? 'Join your team' : 'Create your workspace';
+    step === 2
+      ? 'Your workspace is ready'
+      : step === 1
+        ? 'Invite your team'
+        : isAnother
+          ? 'Create another workspace'
+          : myInvites.length > 0
+            ? 'Join your team'
+            : 'Create your workspace';
   const subtitle =
     step === 1
       ? `Add the Google emails of people who'll submit receipts. You can also do this later.`
       : step === 0
-        ? myInvites.length > 0
-          ? 'You have an invite waiting. Join it, or create your own workspace below.'
-          : 'Set up your company in a few seconds.'
+        ? isAnother
+          ? "For another company. It uses your plan, and shares its monthly receipts with your other workspaces."
+          : myInvites.length > 0
+            ? 'You have an invite waiting. Join it, or create your own workspace below.'
+            : 'Set up your company in a few seconds.'
         : '';
 
   return (
@@ -306,7 +330,7 @@ export function OnboardingWizard() {
             <ReceiptIcon size={40} />
           </div>
           <div className={styles.onboardingWelcome}>
-            <span>Welcome, {currentUser.name}!</span>
+            <span>{isAnother ? currentUser.name : `Welcome, ${currentUser.name}!`}</span>
           </div>
           <h1 className={styles.onboardingTitle}>{title}</h1>
           {subtitle && <p className={styles.onboardingSubtitle}>{subtitle}</p>}
@@ -341,7 +365,7 @@ export function OnboardingWizard() {
                       setName(e.target.value);
                       if (error) setError('');
                     }}
-                    autoFocus={myInvites.length === 0}
+                    autoFocus={isAnother || myInvites.length === 0}
                   />
                 </div>
 
@@ -404,7 +428,7 @@ export function OnboardingWizard() {
               </form>
             </div>
 
-            {myInvites.length === 0 && (
+            {!isAnother && myInvites.length === 0 && (
               <p className={styles.onboardingSwitch}>
                 Joining your company? Ask the owner to invite this email.
               </p>
@@ -521,7 +545,7 @@ export function OnboardingWizard() {
                     </li>
                   ))}
                 </ul>
-                <button type="button" className={styles.onboardingBtnPrimary} onClick={() => fetchSession()}>
+                <button type="button" className={styles.onboardingBtnPrimary} onClick={() => finish()}>
                   <span>Go to dashboard</span>
                   <ArrowRight size={16} />
                 </button>
@@ -531,13 +555,15 @@ export function OnboardingWizard() {
         )}
 
         <div style={{ textAlign: 'center', marginTop: '8px' }}>
-          <button
-            type="button"
-            onClick={handleLogout}
-            style={{ background: 'none', border: 'none', color: 'var(--text-3)', fontSize: '13px', cursor: 'pointer', textDecoration: 'underline' }}
-          >
-            Sign out ({currentUser.email})
-          </button>
+          {isAnother ? (
+            <Link href="/home" className={styles.onboardingFooterLink}>
+              Back to dashboard
+            </Link>
+          ) : (
+            <button type="button" onClick={handleLogout} className={styles.onboardingFooterLink}>
+              Sign out ({currentUser.email})
+            </button>
+          )}
         </div>
       </div>
     </div>

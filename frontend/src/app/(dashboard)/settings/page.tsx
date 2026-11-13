@@ -18,6 +18,7 @@ import { CATEGORY_COLORS } from '@/types';
 import type { WorkspaceSettings } from '@/types';
 import { useUpdateWorkspace } from '@/hooks/useWorkspaceSettings';
 import { PlanUsageCard } from '@/components/PlanUsageCard';
+import { DeleteWorkspaceCard } from '@/components/settings/DeleteWorkspaceCard';
 import { usePlanUsage } from '@/lib/usePlanUsage';
 import styles from '@/styles/dashboard.module.css';
 
@@ -28,7 +29,8 @@ export default function SettingsPage() {
   const { workspaceSettings } = useWorkspaceInfo();
   const { settingsNotice, setSettingsNotice } = useUI();
 
-  const isOwner = currentUser?.role === 'OWNER';
+  // Owners manage settings, except in a locked workspace (view and export only).
+  const canManage = currentUser?.role === 'OWNER' && !currentUser?.workspaceLocked;
   const { usage } = usePlanUsage();
   const [newCategoryInput, setNewCategoryInput] = useState<string>('');
   const [newDeptInput, setNewDeptInput] = useState<string>('');
@@ -49,7 +51,7 @@ export default function SettingsPage() {
   };
 
   const handleToggleBaseCurrency = async (curr: 'KHR' | 'USD') => {
-    if (!isOwner) {
+    if (!canManage) {
       alert('Only Company Owners can change the base reporting currency.');
       return;
     }
@@ -108,7 +110,7 @@ export default function SettingsPage() {
   };
 
   const handleSaveSettings = async () => {
-    if (!isOwner) {
+    if (!canManage) {
       alert('Only Workspace Owners can edit workspace policies.');
       return;
     }
@@ -152,7 +154,7 @@ export default function SettingsPage() {
               <div className={styles.sectionDesc}>Name, tax details and currency used on your reports</div>
             </div>
           </div>
-          {!isOwner && <span className={styles.softBadge}>Owner managed</span>}
+          {!canManage && <span className={styles.softBadge}>Owner managed</span>}
         </div>
 
         <div className={styles.fieldGrid}>
@@ -163,7 +165,7 @@ export default function SettingsPage() {
               className={styles.formInput}
               value={draft.name}
               onChange={(e) => edit({ name: e.target.value })}
-              disabled={!isOwner}
+              disabled={!canManage}
             />
           </div>
 
@@ -176,7 +178,7 @@ export default function SettingsPage() {
               onChange={(e) => edit({ nameKm: e.target.value })}
               placeholder="ឈ្មោះក្រុមហ៊ុន"
               maxLength={200}
-              disabled={!isOwner}
+              disabled={!canManage}
             />
             <span className={styles.fieldHint}>Printed on GDT reports. If empty, the English name is used.</span>
           </div>
@@ -190,7 +192,7 @@ export default function SettingsPage() {
               onChange={(e) => edit({ companyTin: e.target.value })}
               placeholder="e.g. K001-901234567"
               maxLength={50}
-              disabled={!isOwner}
+              disabled={!canManage}
             />
           </div>
 
@@ -203,7 +205,7 @@ export default function SettingsPage() {
               onChange={(e) => edit({ companyAddress: e.target.value })}
               placeholder="As registered with the GDT"
               maxLength={500}
-              disabled={!isOwner}
+              disabled={!canManage}
             />
           </div>
 
@@ -240,7 +242,7 @@ export default function SettingsPage() {
                 const val = parseFloat(e.target.value) || 0;
                 edit({ exchangeRate: val });
               }}
-              disabled={!isOwner}
+              disabled={!canManage}
             />
             <span className={styles.fieldHint}>Used to convert amounts between Riel and USD.</span>
           </div>
@@ -259,7 +261,7 @@ export default function SettingsPage() {
               <div className={styles.sectionDesc}>Used by the AI to tag scanned receipts, and in your reports</div>
             </div>
           </div>
-          {!isOwner && <span className={styles.softBadge}>Owner managed</span>}
+          {!canManage && <span className={styles.softBadge}>Owner managed</span>}
         </div>
 
         <div className={styles.chipList}>
@@ -267,7 +269,7 @@ export default function SettingsPage() {
             <div key={cat} className={styles.chip}>
               <span className={styles.chipDot} style={{ background: CATEGORY_COLORS[idx % CATEGORY_COLORS.length] }} />
               <span>{cat}</span>
-              {isOwner && draft.expenseCodes.length > 1 && (
+              {canManage && draft.expenseCodes.length > 1 && (
                 <button
                   type="button"
                   className={styles.chipRemove}
@@ -282,7 +284,7 @@ export default function SettingsPage() {
           ))}
         </div>
 
-        {isOwner ? (
+        {canManage ? (
           <form
             className={styles.addRow}
             onSubmit={(e) => {
@@ -319,14 +321,14 @@ export default function SettingsPage() {
               <div className={styles.sectionDesc}>The AI routes each scanned receipt to the most relevant department</div>
             </div>
           </div>
-          {!isOwner && <span className={styles.softBadge}>Owner managed</span>}
+          {!canManage && <span className={styles.softBadge}>Owner managed</span>}
         </div>
 
         <div className={styles.chipList}>
           {draft.departments.map((dept) => (
             <div key={dept} className={`${styles.chip} ${styles.chipTeal}`}>
               <span>{dept}</span>
-              {isOwner && draft.departments.length > 1 && (
+              {canManage && draft.departments.length > 1 && (
                 <button
                   type="button"
                   className={styles.chipRemove}
@@ -341,7 +343,7 @@ export default function SettingsPage() {
           ))}
         </div>
 
-        {isOwner ? (
+        {canManage ? (
           <form
             className={styles.addRow}
             onSubmit={(e) => {
@@ -366,7 +368,7 @@ export default function SettingsPage() {
         )}
       </section>
 
-      {isOwner && (
+      {canManage && (
         <div className={styles.saveBar}>
           {isDirty && (
             <>
@@ -388,6 +390,10 @@ export default function SettingsPage() {
             <Save size={14} /> {isSavingSettings ? 'Saving…' : 'Save Settings'}
           </button>
         </div>
+      )}
+
+      {currentUser?.isPlanOwner && currentUser.workspaceName && (
+        <DeleteWorkspaceCard workspaceName={currentUser.workspaceName} />
       )}
     </div>
   );
