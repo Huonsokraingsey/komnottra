@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Camera,
@@ -8,12 +8,10 @@ import {
   CheckCircle2,
   Trash2,
   ExternalLink,
-  Plus,
   X,
   Check,
   Loader2,
   ShieldCheck,
-  TrendingUp,
   RotateCw,
   AlertTriangle,
 } from 'lucide-react';
@@ -27,6 +25,7 @@ import { usePlanUsage, receiptsLeft, formatResetDate } from '@/lib/usePlanUsage'
 import { ReceiptLineItem } from '@/types';
 import styles from '@/styles/dashboard.module.css';
 import { ItemsTotalCheck } from '@/components/ItemsTotalCheck';
+import { LineItemsEditor } from '@/components/LineItemsEditor';
 import { ReceiptPhotoViewer } from '@/components/ReceiptPhotoViewer';
 import pageStyles from '@/app/page.module.css';
 
@@ -255,24 +254,9 @@ function StagedCardEditModal({
                 }
               />
             ) : (
-              <div
-                style={{
-                  width: '100%',
-                  flex: 1,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  background: 'var(--surface)',
-                  borderRadius: '8px',
-                  padding: '32px 16px',
-                  border: '1px dashed var(--border-input)',
-                  color: 'var(--text-3)',
-                  textAlign: 'center',
-                }}
-              >
+              <div className={styles.noPhoto}>
                 <Camera size={32} color="#8C8075" />
-                <div style={{ fontSize: '13px', marginTop: '6px' }}>No image preview</div>
+                <div>No image preview</div>
               </div>
             )}
           </div>
@@ -361,20 +345,7 @@ function StagedCardEditModal({
             </div>
 
             {/* Live Dual Currency Equivalent */}
-            <div
-              style={{
-                fontSize: '11px',
-                fontWeight: 600,
-                color: 'var(--text-3)',
-                marginTop: '-6px',
-                padding: '4px 8px',
-                background: 'var(--surface-muted)',
-                borderRadius: '6px',
-                border: '1px solid var(--border)',
-              }}
-            >
-              {formattedConverted}
-            </div>
+            <div className={styles.convertHint}>{formattedConverted}</div>
 
             {/* VAT amount & Vendor TIN */}
             <div className={styles.formRow}>
@@ -390,7 +361,7 @@ function StagedCardEditModal({
               </div>
               <div>
                 <label className={styles.formLabel}>
-                  <ShieldCheck size={12} color="#0F766E" style={{ display: 'inline', marginRight: '4px' }} />
+                  <ShieldCheck size={12} color="#0F766E" className={styles.labelIcon} />
                   Vendor TIN (GDT)
                 </label>
                 <input
@@ -435,190 +406,23 @@ function StagedCardEditModal({
               </div>
             </div>
 
-            {/* Line Items Breakdown: Items, Qty, Unit Price, Amount */}
-            <div style={{ marginTop: '10px' }}>
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  marginBottom: '6px',
-                }}
-              >
-                <label className={styles.formLabel} style={{ marginBottom: 0 }}>
-                  Line Items & Quantities
-                </label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <button
-                    className={`${styles.btnSecondary} ${styles.btnSmall}`}
-                    type="button"
-                    onClick={handleAddItem}
-                  >
-                    <Plus size={11} /> Add Item
-                  </button>
-                </div>
-              </div>
-
-              <div
-                style={{
-                  border: '1.5px solid var(--border)',
-                  borderRadius: '8px',
-                  overflow: 'hidden',
-                  background: 'var(--surface)',
-                }}
-              >
-                <div style={{ overflowX: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
-                    <thead>
-                      <tr style={{ background: 'var(--surface-muted)', color: 'var(--text-2)', borderBottom: '1px solid var(--border)' }}>
-                        <th style={{ padding: '6px 10px', textAlign: 'left', fontWeight: 600 }}>Item Description</th>
-                        <th style={{ padding: '6px 8px', textAlign: 'center', fontWeight: 600, width: '64px' }}>Qty</th>
-                        <th style={{ padding: '6px 8px', textAlign: 'right', fontWeight: 600, width: '85px' }}>Price</th>
-                        <th style={{ padding: '6px 8px', textAlign: 'right', fontWeight: 600, width: '90px' }}>Amount</th>
-                        <th style={{ padding: '6px 6px', textAlign: 'center', width: '30px' }}></th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(form.items || []).map((it, idx) => (
-                        <tr key={idx} style={{ borderBottom: '1px solid var(--surface-muted)' }}>
-                          <td style={{ padding: '4px 8px' }}>
-                            <input
-                              type="text"
-                              value={it.name || ''}
-                              onChange={(e) => handleItemChange(idx, 'name', e.target.value)}
-                              placeholder="e.g. ICE-LATTE"
-                              style={{
-                                width: '100%',
-                                padding: '5px 8px',
-                                border: '1px solid var(--border-strong)',
-                                borderRadius: '5px',
-                                fontSize: '12px',
-                                color: 'var(--ink)',
-                                background: 'var(--surface-subtle)',
-                                outline: 'none',
-                                boxSizing: 'border-box',
-                              }}
-                            />
-                          </td>
-                          <td style={{ padding: '4px 6px', textAlign: 'center' }}>
-                            <input
-                              type="number"
-                              min="1"
-                              step="any"
-                              value={it.qty ?? ''}
-                              onChange={(e) => handleItemChange(idx, 'qty', e.target.value)}
-                              placeholder="1"
-                              style={{
-                                width: '100%',
-                                padding: '5px 4px',
-                                textAlign: 'center',
-                                border: '1px solid var(--border-strong)',
-                                borderRadius: '5px',
-                                fontSize: '12px',
-                                color: 'var(--ink)',
-                                background: 'var(--surface-subtle)',
-                                outline: 'none',
-                                boxSizing: 'border-box',
-                              }}
-                            />
-                          </td>
-                          <td style={{ padding: '4px 6px', textAlign: 'right' }}>
-                            <input
-                              type="number"
-                              step="any"
-                              min="0"
-                              value={it.unitPrice ?? ''}
-                              onChange={(e) => handleItemChange(idx, 'unitPrice', e.target.value)}
-                              placeholder="0.00"
-                              style={{
-                                width: '100%',
-                                padding: '5px 6px',
-                                textAlign: 'right',
-                                border: '1px solid var(--border-strong)',
-                                borderRadius: '5px',
-                                fontSize: '12px',
-                                color: 'var(--ink)',
-                                background: 'var(--surface-subtle)',
-                                outline: 'none',
-                                boxSizing: 'border-box',
-                              }}
-                            />
-                          </td>
-                          <td style={{ padding: '4px 6px', textAlign: 'right' }}>
-                            <input
-                              type="number"
-                              step="any"
-                              min="0"
-                              value={it.total ?? ''}
-                              onChange={(e) => handleItemChange(idx, 'total', e.target.value)}
-                              placeholder="0.00"
-                              style={{
-                                width: '100%',
-                                padding: '5px 6px',
-                                textAlign: 'right',
-                                border: '1px solid var(--border-strong)',
-                                borderRadius: '5px',
-                                fontSize: '12px',
-                                fontWeight: 700,
-                                color: 'var(--ink)',
-                                background: 'var(--surface-subtle)',
-                                outline: 'none',
-                                boxSizing: 'border-box',
-                              }}
-                            />
-                          </td>
-                          <td style={{ padding: '4px 4px', textAlign: 'center' }}>
-                            <button
-                              className={`${styles.btnGhost} ${styles.btnIcon}`}
-                              type="button"
-                              onClick={() => handleRemoveItem(idx)}
-                              title="Remove line item"
-                              onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--danger)')}
-                              onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-4)')}
-                            >
-                              <Trash2 size={13} />
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                {/* Subtotal & Action Footer */}
-                <div
-                  style={{
-                    background: 'var(--surface-muted)',
-                    padding: '8px 12px',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    flexWrap: 'wrap',
-                    gap: '8px',
-                    fontSize: '11px',
-                    color: 'var(--text-2)',
-                    borderTop: '1px solid var(--border)',
-                  }}
-                >
-                  <button
-                    className={`${styles.btnLink}`}
-                    type="button"
-                    onClick={handleAddItem}
-                  >
-                    <Plus size={12} /> Add another line item
-                  </button>
-                  <ItemsTotalCheck
-                    itemsSum={itemsSum}
-                    total={form.total}
-                    currency={form.currency}
-                    onApplyItemsSum={(sum) => handleFieldChange('total', sum)}
-                  />
-                </div>
-              </div>
-            </div>
+            <LineItemsEditor
+              items={form.items || []}
+              onItemChange={handleItemChange}
+              onAdd={handleAddItem}
+              onRemove={handleRemoveItem}
+              footer={
+                <ItemsTotalCheck
+                  itemsSum={itemsSum}
+                  total={form.total}
+                  currency={form.currency}
+                  onApplyItemsSum={(sum) => handleFieldChange('total', sum)}
+                />
+              }
+            />
 
             {/* Description: what the receipt was for. Used in the GDT report when there are no items. */}
-            <div style={{ marginTop: '8px' }}>
+            <div className={styles.descriptionField}>
               <label className={styles.formLabel}>Description (Optional)</label>
               <input
                 type="text"
@@ -633,7 +437,7 @@ function StagedCardEditModal({
         </div>
 
         {/* Modal Footer */}
-        <div className={styles.modalFooter} style={{ justifyContent: 'space-between' }}>
+        <div className={styles.modalFooter}>
           <button
             className={`${styles.btnDanger}`}
             type="button"
@@ -642,7 +446,7 @@ function StagedCardEditModal({
             <Trash2 size={14} /> Remove Receipt
           </button>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div className={styles.modalFooterGroup}>
             <button
               className={`${styles.btnSecondary}`}
               type="button"
@@ -950,14 +754,14 @@ function ScanContent() {
   const barUsd = batchCurrencies.size === 1 ? batchCurrencies.has('USD') : isUsd;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div className={styles.scanPage}>
       {/* Hidden File & Camera Inputs */}
       <input
         ref={fileInputRef}
         type="file"
         accept="image/*,application/pdf"
         multiple
-        style={{ display: 'none' }}
+        className={styles.hiddenInput}
         onChange={handleFileChange}
       />
       <input
@@ -965,19 +769,19 @@ function ScanContent() {
         type="file"
         accept="image/*"
         capture="environment"
-        style={{ display: 'none' }}
+        className={styles.hiddenInput}
         onChange={handleFileChange}
       />
 
       {/* Top Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+      <div className={styles.pageHeader}>
         <div>
-          <h1 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 6px 0', color: 'var(--ink)' }}>
+          <h1 className={styles.pageTitle}>
             {stagedCards.length > 0
               ? `Review receipts (${stagedCards.length})`
               : 'Scan & Upload Receipts'}
           </h1>
-          <p style={{ margin: 0, color: 'var(--text-2)', fontSize: '14px' }}>
+          <p className={styles.pageSubtitle}>
             {stagedCards.length > 0
               ? 'Check each receipt, then submit them for approval.'
               : 'Upload batches of receipt photos, KHQR payment screenshots, or invoices for instant OCR extraction.'}
@@ -1005,7 +809,7 @@ function ScanContent() {
 
       {/* Centered Action Buttons when cards are staged */}
       {stagedCards.length > 0 && (
-        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '12px', margin: '4px 0 8px 0' }}>
+        <div className={styles.scanMoreActions}>
           <button
             className={`${styles.btnSecondary}`}
             type="button"
@@ -1025,20 +829,7 @@ function ScanContent() {
 
       {/* Extraction In-Progress Banner */}
       {isScanning && (
-        <div
-          style={{
-            background: 'var(--warning-bg)',
-            border: '1px solid #FCD34D',
-            padding: '16px 20px',
-            borderRadius: '12px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px',
-            color: 'var(--warning)',
-            fontWeight: 700,
-            fontSize: '14px',
-          }}
-        >
+        <div className={styles.scanProgress}>
           <Loader2 size={20} className={styles.spinning} />
           <span>{scanStepText || 'Processing receipt images with AI OCR...'}</span>
         </div>
@@ -1175,19 +966,19 @@ function ScanContent() {
       {stagedCards.length > 0 && (
         <div className={styles.batchBar}>
           {/* Summary Breakdown (Total Expenses vs Total Income) */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '24px', flexWrap: 'wrap' }}>
+          <div className={styles.batchTotals}>
             {/* Expenses */}
             <div>
-              <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--danger)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              <div className={`${styles.batchTotalLabel} ${styles.toneDanger}`}>
                 Total Expenses ({stagedCards.filter((c) => c.type !== 'INCOME').length})
               </div>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginTop: '2px' }}>
-                <span style={{ fontSize: '20px', fontWeight: 800, color: 'var(--danger)', letterSpacing: '-0.02em' }}>
+              <div className={styles.batchTotalRow}>
+                <span className={`${styles.batchTotalValue} ${styles.toneDanger}`}>
                   {barUsd
                     ? `−$${totalExpenseUsd.toFixed(2)}`
                     : `−${Math.round(totalExpenseKhr).toLocaleString()} ៛`}
                 </span>
-                <span style={{ fontSize: '11px', color: 'var(--text-3)', fontWeight: 600 }}>
+                <span className={styles.batchTotalAlt}>
                   ({barUsd ? `≈ ${Math.round(totalExpenseKhr).toLocaleString()} ៛` : `≈ $${totalExpenseUsd.toFixed(2)}`})
                 </span>
               </div>
@@ -1195,17 +986,17 @@ function ScanContent() {
 
             {/* Income (if any) */}
             {totalIncomeUsd > 0 && (
-              <div style={{ borderLeft: '1px solid var(--border)', paddingLeft: '20px' }}>
-                <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--teal)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              <div className={styles.batchTotalIncome}>
+                <div className={`${styles.batchTotalLabel} ${styles.toneTeal}`}>
                   Total Income ({stagedCards.filter((c) => c.type === 'INCOME').length})
                 </div>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginTop: '2px' }}>
-                  <span style={{ fontSize: '20px', fontWeight: 800, color: 'var(--teal)', letterSpacing: '-0.02em' }}>
+                <div className={styles.batchTotalRow}>
+                  <span className={`${styles.batchTotalValue} ${styles.toneTeal}`}>
                     {barUsd
                       ? `+$${totalIncomeUsd.toFixed(2)}`
                       : `+${Math.round(totalIncomeKhr).toLocaleString()} ៛`}
                   </span>
-                  <span style={{ fontSize: '11px', color: 'var(--text-3)', fontWeight: 600 }}>
+                  <span className={styles.batchTotalAlt}>
                     ({barUsd ? `≈ ${Math.round(totalIncomeKhr).toLocaleString()} ៛` : `≈ $${totalIncomeUsd.toFixed(2)}`})
                   </span>
                 </div>
@@ -1261,7 +1052,7 @@ function ScanContent() {
 
 export default function ScanPage() {
   return (
-    <Suspense fallback={<div style={{ padding: '32px', textAlign: 'center' }}>Loading scanner...</div>}>
+    <Suspense fallback={<div className={styles.scanLoading}>Loading scanner...</div>}>
       <ScanContent />
     </Suspense>
   );

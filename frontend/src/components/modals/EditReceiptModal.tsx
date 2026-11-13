@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import {
-  Receipt,
   X,
   Camera,
   Trash2,
@@ -10,10 +9,8 @@ import {
   XCircle,
   ExternalLink,
   ShieldCheck,
-  TrendingUp,
   Loader2,
   Maximize2,
-  Plus,
 } from 'lucide-react';
 import { useUI } from '@/context/UIContext';
 import { useCurrentUser } from '@/hooks/useSession';
@@ -23,6 +20,7 @@ import { toIsoDate, formatDisplayDate } from '@/lib/dateUtils';
 import { ReceiptLineItem } from '@/types';
 import styles from '@/styles/dashboard.module.css';
 import { ItemsTotalCheck } from '@/components/ItemsTotalCheck';
+import { LineItemsEditor } from '@/components/LineItemsEditor';
 import { ReceiptPhotoViewer } from '@/components/ReceiptPhotoViewer';
 
 export function EditReceiptModal() {
@@ -253,24 +251,9 @@ export function EditReceiptModal() {
                 }
               />
             ) : (
-              <div
-                style={{
-                  width: '100%',
-                  flex: 1,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  background: 'var(--surface)',
-                  borderRadius: '8px',
-                  padding: '32px 16px',
-                  border: '1px dashed var(--border-input)',
-                  color: 'var(--text-3)',
-                  textAlign: 'center',
-                }}
-              >
+              <div className={styles.noPhoto}>
                 <Camera size={32} color="#8C8075" />
-                <div style={{ fontSize: '13px', marginTop: '6px' }}>No image preview</div>
+                <div>No image preview</div>
               </div>
             )}
           </div>
@@ -359,20 +342,7 @@ export function EditReceiptModal() {
             </div>
 
             {/* Live Dual Currency Equivalent */}
-            <div
-              style={{
-                fontSize: '11px',
-                fontWeight: 600,
-                color: 'var(--text-3)',
-                marginTop: '-6px',
-                padding: '4px 8px',
-                background: 'var(--surface-muted)',
-                borderRadius: '6px',
-                border: '1px solid var(--border)',
-              }}
-            >
-              {formattedConverted}
-            </div>
+            <div className={styles.convertHint}>{formattedConverted}</div>
 
             {/* VAT amount & Vendor TIN */}
             <div className={styles.formRow}>
@@ -388,7 +358,7 @@ export function EditReceiptModal() {
               </div>
               <div>
                 <label className={styles.formLabel}>
-                  <ShieldCheck size={12} color="#0F766E" style={{ display: 'inline', marginRight: '4px' }} />
+                  <ShieldCheck size={12} color="#0F766E" className={styles.labelIcon} />
                   Vendor TIN (GDT)
                 </label>
                 <input
@@ -433,188 +403,23 @@ export function EditReceiptModal() {
               </div>
             </div>
 
-            {/* Line Items Breakdown: Items, Qty, Unit Price, Amount */}
-            <div style={{ marginTop: '10px' }}>
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  marginBottom: '6px',
-                }}
-              >
-                <label className={styles.formLabel} style={{ marginBottom: 0 }}>
-                  Line Items & Quantities
-                </label>
-                <button
-                  className={`${styles.btnSecondary} ${styles.btnSmall}`}
-                  type="button"
-                  onClick={handleAddItem}
-                >
-                  <Plus size={11} /> Add Item
-                </button>
-              </div>
-
-              <div
-                style={{
-                  border: '1.5px solid var(--border)',
-                  borderRadius: '8px',
-                  overflow: 'hidden',
-                  background: 'var(--surface)',
-                }}
-              >
-                <div style={{ overflowX: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
-                    <thead>
-                      <tr style={{ background: 'var(--surface-muted)', color: 'var(--text-2)', borderBottom: '1px solid var(--border)' }}>
-                        <th style={{ padding: '6px 10px', textAlign: 'left', fontWeight: 600 }}>Item Description</th>
-                        <th style={{ padding: '6px 8px', textAlign: 'center', fontWeight: 600, width: '64px' }}>Qty</th>
-                        <th style={{ padding: '6px 8px', textAlign: 'right', fontWeight: 600, width: '85px' }}>Price</th>
-                        <th style={{ padding: '6px 8px', textAlign: 'right', fontWeight: 600, width: '90px' }}>Amount</th>
-                        <th style={{ padding: '6px 6px', textAlign: 'center', width: '30px' }}></th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {items.map((it, idx) => (
-                        <tr key={idx} style={{ borderBottom: '1px solid var(--surface-muted)' }}>
-                          <td style={{ padding: '4px 8px' }}>
-                            <input
-                              type="text"
-                              value={it.name || ''}
-                              onChange={(e) => handleItemChange(idx, 'name', e.target.value)}
-                              placeholder="e.g. ICE-LATTE"
-                              style={{
-                                width: '100%',
-                                padding: '5px 8px',
-                                border: '1px solid var(--border-strong)',
-                                borderRadius: '5px',
-                                fontSize: '12px',
-                                color: 'var(--ink)',
-                                background: 'var(--surface-subtle)',
-                                outline: 'none',
-                                boxSizing: 'border-box',
-                              }}
-                            />
-                          </td>
-                          <td style={{ padding: '4px 6px', textAlign: 'center' }}>
-                            <input
-                              type="number"
-                              min="1"
-                              step="any"
-                              value={it.qty ?? ''}
-                              onChange={(e) => handleItemChange(idx, 'qty', e.target.value)}
-                              placeholder="1"
-                              style={{
-                                width: '100%',
-                                padding: '5px 4px',
-                                textAlign: 'center',
-                                border: '1px solid var(--border-strong)',
-                                borderRadius: '5px',
-                                fontSize: '12px',
-                                color: 'var(--ink)',
-                                background: 'var(--surface-subtle)',
-                                outline: 'none',
-                                boxSizing: 'border-box',
-                              }}
-                            />
-                          </td>
-                          <td style={{ padding: '4px 6px', textAlign: 'right' }}>
-                            <input
-                              type="number"
-                              step="any"
-                              min="0"
-                              value={it.unitPrice ?? ''}
-                              onChange={(e) => handleItemChange(idx, 'unitPrice', e.target.value)}
-                              placeholder="0.00"
-                              style={{
-                                width: '100%',
-                                padding: '5px 6px',
-                                textAlign: 'right',
-                                border: '1px solid var(--border-strong)',
-                                borderRadius: '5px',
-                                fontSize: '12px',
-                                color: 'var(--ink)',
-                                background: 'var(--surface-subtle)',
-                                outline: 'none',
-                                boxSizing: 'border-box',
-                              }}
-                            />
-                          </td>
-                          <td style={{ padding: '4px 6px', textAlign: 'right' }}>
-                            <input
-                              type="number"
-                              step="any"
-                              min="0"
-                              value={it.total ?? ''}
-                              onChange={(e) => handleItemChange(idx, 'total', e.target.value)}
-                              placeholder="0.00"
-                              style={{
-                                width: '100%',
-                                padding: '5px 6px',
-                                textAlign: 'right',
-                                border: '1px solid var(--border-strong)',
-                                borderRadius: '5px',
-                                fontSize: '12px',
-                                fontWeight: 700,
-                                color: 'var(--ink)',
-                                background: 'var(--surface-subtle)',
-                                outline: 'none',
-                                boxSizing: 'border-box',
-                              }}
-                            />
-                          </td>
-                          <td style={{ padding: '4px 4px', textAlign: 'center' }}>
-                            <button
-                              className={`${styles.btnGhost} ${styles.btnIcon}`}
-                              type="button"
-                              onClick={() => handleRemoveItem(idx)}
-                              title="Remove line item"
-                              onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--danger)')}
-                              onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-4)')}
-                            >
-                              <Trash2 size={13} />
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                {/* Subtotal & Action Footer */}
-                <div
-                  style={{
-                    background: 'var(--surface-muted)',
-                    padding: '8px 12px',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    flexWrap: 'wrap',
-                    gap: '8px',
-                    fontSize: '11px',
-                    color: 'var(--text-2)',
-                    borderTop: '1px solid var(--border)',
-                  }}
-                >
-                  <button
-                    className={`${styles.btnLink}`}
-                    type="button"
-                    onClick={handleAddItem}
-                  >
-                    <Plus size={12} /> Add another line item
-                  </button>
-                  <ItemsTotalCheck
-                    itemsSum={itemsSum}
-                    total={editFormData.total}
-                    currency={editFormData.currency}
-                    onApplyItemsSum={(sum) => setEditFormData((prev) => ({ ...prev, total: String(sum) }))}
-                  />
-                </div>
-              </div>
-            </div>
+            <LineItemsEditor
+              items={items}
+              onItemChange={handleItemChange}
+              onAdd={handleAddItem}
+              onRemove={handleRemoveItem}
+              footer={
+                <ItemsTotalCheck
+                  itemsSum={itemsSum}
+                  total={editFormData.total}
+                  currency={editFormData.currency}
+                  onApplyItemsSum={(sum) => setEditFormData((prev) => ({ ...prev, total: String(sum) }))}
+                />
+              }
+            />
 
             {/* Description: what the receipt was for. Used in the GDT report when there are no items. */}
-            <div style={{ marginTop: '8px' }}>
+            <div className={styles.descriptionField}>
               <label className={styles.formLabel}>Description (Optional)</label>
               <input
                 type="text"
@@ -629,16 +434,13 @@ export function EditReceiptModal() {
         </div>
 
         {actionError && (
-          <div
-            role="alert"
-            style={{ margin: '0 20px 12px', padding: '10px 12px', borderRadius: '10px', background: 'var(--danger-bg)', border: '1px solid var(--danger-border)', color: 'var(--brand-hover)', fontSize: '13px' }}
-          >
+          <div role="alert" className={styles.formError}>
             {actionError}
           </div>
         )}
 
         {/* Modal Footer */}
-        <div className={styles.modalFooter} style={{ justifyContent: 'space-between' }}>
+        <div className={styles.modalFooter}>
           <button
             className={`${styles.btnDanger}`}
             type="button"
@@ -648,7 +450,7 @@ export function EditReceiptModal() {
             <Trash2 size={14} /> {isDeletingReceipt ? 'Deleting...' : 'Delete Receipt'}
           </button>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div className={styles.modalFooterGroup}>
             <button
               className={`${styles.btnSecondary}`}
               type="button"
