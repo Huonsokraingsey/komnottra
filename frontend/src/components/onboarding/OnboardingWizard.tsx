@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, ChevronLeft, Plus, X, Mail, Check, AlertCircle } from 'lucide-react';
@@ -123,37 +123,32 @@ export function OnboardingWizard({ mode = 'first' }: { mode?: WizardMode }) {
     if (isAnother) router.push('/home');
   };
 
-  const [step, setStep] = useState<number>(0);
-  const [name, setName] = useState<string>('');
-  const [currency, setCurrency] = useState<'KHR' | 'USD'>('KHR');
-  const [rate, setRate] = useState<string>(String(DEFAULT_RATE));
-  const [inviteEmails, setInviteEmails] = useState<string[]>([]);
+  const userId = currentUser?.userId || '';
+
+  // Bring back a setup in progress after a refresh. Read once, as the starting values:
+  // the wizard only shows once the signed-in user has loaded, so userId is known here.
+  const [draft] = useState<Partial<Draft> | null>(() => (userId ? readDraft(userId, mode) : null));
+  const draftName = typeof draft?.name === 'string' ? draft.name : '';
+
+  const [step, setStep] = useState<number>(draft?.step === 1 && draftName.trim() ? 1 : 0);
+  const [name, setName] = useState<string>(draftName);
+  const [currency, setCurrency] = useState<'KHR' | 'USD'>(
+    draft?.currency === 'KHR' || draft?.currency === 'USD' ? draft.currency : 'KHR'
+  );
+  const [rate, setRate] = useState<string>(typeof draft?.rate === 'string' ? draft.rate : String(DEFAULT_RATE));
+  const [inviteEmails, setInviteEmails] = useState<string[]>(
+    Array.isArray(draft?.inviteEmails) ? draft.inviteEmails.filter((e) => typeof e === 'string') : []
+  );
   const [inviteInput, setInviteInput] = useState<string>('');
 
   const [error, setError] = useState<string>('');
   const [isCreating, setIsCreating] = useState<boolean>(false);
   const [inviteResults, setInviteResults] = useState<InviteResult[]>([]);
   const [myInvites, setMyInvites] = useState<MyInvite[]>([]);
-  const draftLoaded = useRef(false);
-
-  const userId = currentUser?.userId || '';
-
-  // Bring back a setup in progress after a refresh.
-  useEffect(() => {
-    if (!userId || draftLoaded.current) return;
-    draftLoaded.current = true;
-    const d = readDraft(userId, mode);
-    if (!d) return;
-    if (typeof d.name === 'string') setName(d.name);
-    if (d.currency === 'KHR' || d.currency === 'USD') setCurrency(d.currency);
-    if (typeof d.rate === 'string') setRate(d.rate);
-    if (Array.isArray(d.inviteEmails)) setInviteEmails(d.inviteEmails.filter((e) => typeof e === 'string'));
-    if (d.step === 1 && typeof d.name === 'string' && d.name.trim()) setStep(1);
-  }, [userId, mode]);
 
   // Save the setup as it changes (not once the workspace exists).
   useEffect(() => {
-    if (!userId || !draftLoaded.current || step >= 2) return;
+    if (!userId || step >= 2) return;
     const draft: Draft = { step, name, currency, rate, inviteEmails };
     try {
       window.sessionStorage.setItem(draftKey(userId, mode), JSON.stringify(draft));

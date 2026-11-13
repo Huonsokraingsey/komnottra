@@ -87,3 +87,14 @@ export function useDeleteWorkspace() {
     },
   });
 }
+
+/** Leaves the current workspace. The app then moves to the user's next workspace, or setup. */
+export function useLeaveWorkspace() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => postJson('/api/workspace/leave', 'POST', {}),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries();
+    },
+  });
+}

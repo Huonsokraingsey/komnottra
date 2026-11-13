@@ -336,6 +336,29 @@ def set_active_workspaces(
     return {"success": True, "message": "Active workspaces updated."}
 
 
+@router.post("/leave")
+def leave_workspace(
+    ctx: WorkspaceContext = Depends(get_workspace_context),
+    db: Session = Depends(get_db),
+):
+    """
+    Leaves the current workspace. Works in locked workspaces too. The plan owner can't
+    leave (the workspace runs on their plan): they delete it instead. The user moves to
+    their next workspace, or to setup if this was their only one.
+    """
+    ws = ctx.workspace
+    if ctx.is_plan_owner:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"{ws.name} runs on your plan, so you can't leave it. Delete it from Settings instead.",
+        )
+    name = ws.name
+    db.delete(ctx.member)
+    ctx.user.current_workspace_id = None
+    db.commit()
+    return {"success": True, "message": f"You left {name}."}
+
+
 @router.delete("")
 def delete_workspace(
     payload: WorkspaceDeleteRequest,
