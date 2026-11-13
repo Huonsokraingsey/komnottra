@@ -324,3 +324,42 @@ def test_only_the_plan_owner_can_delete_a_workspace(client, db, make_user, make_
     co_owner = make_user("co@co.test", role="OWNER", workspace=ws)
     res = client.request("DELETE", "/api/workspace", headers=auth_headers(co_owner), json={"confirmName": "A"})
     assert res.status_code == 403
+
+
+# ---------------------------------------------------------------------------
+# Leaving a workspace
+# ---------------------------------------------------------------------------
+
+def test_members_can_leave_and_move_to_their_next_workspace(client, db, make_user, make_workspace):
+    owner = make_user("owner@co.test")
+    ws = make_workspace("Their Co", owner)
+    _set_plan(db, owner, "SMART")
+    dara = make_user("dara@a.test")
+    make_workspace("Dara Co", dara)
+    from app.models.entities import WorkspaceMember
+    db.add(WorkspaceMember(workspace_id=ws.id, user_id=dara.id, role="OWNER"))  # a co-owner can leave too
+    db.commit()
+    _switch(client, dara, ws.id)
+
+    res = client.post("/api/workspace/leave", headers=auth_headers(dara))
+    assert res.status_code == 200
+    me = _me(client, dara)
+    assert me["workspaceName"] == "Dara Co"
+    assert [w["name"] for w in me["workspaces"]] == ["Dara Co"]
+    assert _switch(client, dara, ws.id).status_code == 404  # no way back in without a new invite
+
+
+def test_leaving_your_only_workspace_sends_you_to_setup(client, db, make_user, make_workspace):
+    owner = make_user("owner@co.test")
+    ws = make_workspace("Their Co", owner)
+    _set_plan(db, owner, "SMART")
+    member = make_user("m@co.test", workspace=ws)
+    assert client.post("/api/workspace/leave", headers=auth_headers(member)).status_code == 200
+    assert _me(client, member)["workspaceId"] is None
+
+
+def test_the_plan_owner_cannot_leave(client, make_user, make_workspace):
+    owner = make_user("owner@co.test")
+    make_workspace("Mine", owner)
+    res = client.post("/api/workspace/leave", headers=auth_headers(owner))
+    assert res.status_code == 400 and "Delete it from Settings" in res.json()["detail"]

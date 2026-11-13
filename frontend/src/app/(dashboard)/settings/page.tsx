@@ -19,6 +19,7 @@ import type { WorkspaceSettings } from '@/types';
 import { useUpdateWorkspace } from '@/hooks/useWorkspaceSettings';
 import { PlanUsageCard } from '@/components/PlanUsageCard';
 import { DeleteWorkspaceCard } from '@/components/settings/DeleteWorkspaceCard';
+import { LeaveWorkspaceCard } from '@/components/settings/LeaveWorkspaceCard';
 import { usePlanUsage } from '@/lib/usePlanUsage';
 import styles from '@/styles/dashboard.module.css';
 
@@ -392,9 +393,12 @@ export default function SettingsPage() {
         </div>
       )}
 
-      {currentUser?.isPlanOwner && currentUser.workspaceName && (
-        <DeleteWorkspaceCard workspaceName={currentUser.workspaceName} />
-      )}
+      {currentUser?.workspaceName &&
+        (currentUser.isPlanOwner ? (
+          <DeleteWorkspaceCard workspaceName={currentUser.workspaceName} />
+        ) : (
+          <LeaveWorkspaceCard workspaceName={currentUser.workspaceName} />
+        ))}
     </div>
   );
 }
