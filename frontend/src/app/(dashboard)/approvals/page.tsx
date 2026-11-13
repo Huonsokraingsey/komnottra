@@ -2,20 +2,8 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import {
-  CheckSquare,
-  CheckCircle,
-  XCircle,
-  ShieldCheck,
-  Check,
-  X,
-  Eye,
-  Camera,
-  Loader2,
-  CheckCheck,
-  Receipt,
-  AlertTriangle,
-} from 'lucide-react';
+import { CheckSquare, CheckCircle, Check, X, Eye, Camera, Loader2, CheckCheck } from 'lucide-react';
+import { formatDisplayDate } from '@/lib/dateUtils';
 import { useUI } from '@/context/UIContext';
 import { useReceiptList } from '@/hooks/useReceipts';
 import { useCurrentUser } from '@/hooks/useSession';
@@ -76,145 +64,73 @@ export default function ApprovalsPage() {
     return true;
   });
 
+  const statusLabel = (status: string) => status.charAt(0) + status.slice(1).toLowerCase();
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* Title & Filter Tabs Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '14px' }}>
+    <div className={styles.queuePage}>
+      <div className={styles.pageHeader}>
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <h1 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 6px 0', color: '#1F1916' }}>
-              Finance Approvals Queue
-            </h1>
-            {isOwner ? (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#FEF3C7', color: '#92400E', padding: '4px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 800 }}>
-                <ShieldCheck size={13} /> OWNER APPROVAL AUTHORITY
-              </span>
-            ) : (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#F1F5F9', color: '#475569', padding: '4px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: 700 }}>
-                Staff View
-              </span>
-            )}
-          </div>
-          <p style={{ margin: 0, color: '#6B5E55', fontSize: '14px' }}>
-            Review and approve team receipts before they enter the official tax ledger.
+          <h1 className={styles.pageTitle}>Approvals</h1>
+          <p className={styles.pageSubtitle}>
+            {isOwner
+              ? 'Approve team receipts before they go into the tax books.'
+              : 'Receipts waiting for the workspace owner to approve.'}
           </p>
         </div>
 
-        {/* Action Controls & Filter Pills */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+        <div className={styles.headerControls}>
           {isOwner && pendingReceipts.length > 1 && (
-            <button
-              type="button"
-              onClick={handleApproveAllQueue}
-              disabled={isBatchApproving}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                background: '#15803D',
-                color: '#FFFFFF',
-                border: 'none',
-                padding: '8px 16px',
-                borderRadius: '8px',
-                fontSize: '12px',
-                fontWeight: 700,
-                cursor: isBatchApproving ? 'not-allowed' : 'pointer',
-                boxShadow: '0 2px 6px rgba(21, 128, 61, 0.25)',
-              }}
-            >
+            <button type="button" className={styles.btnSuccess} onClick={handleApproveAllQueue} disabled={isBatchApproving}>
               {isBatchApproving ? <Loader2 size={14} className={styles.spinning} /> : <CheckCheck size={14} />}
-              Approve All ({pendingReceipts.length})
+              Approve all ({pendingReceipts.length})
             </button>
           )}
-
-          <div style={{ background: '#FFFFFF', padding: '4px', borderRadius: '10px', border: '1px solid #EFE8DE', display: 'flex', gap: '4px' }}>
-            {(
-              [
-                { id: 'PENDING', label: `Pending (${pendingReceipts.length})` },
-                { id: 'APPROVED', label: `Approved (${approvedReceipts.length})` },
-                { id: 'REJECTED', label: `Rejected (${rejectedReceipts.length})` },
-                { id: 'ALL', label: `All (${receipts.length})` },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setFilter(tab.id)}
-                style={{
-                  border: 'none',
-                  background: filter === tab.id ? '#7A222B' : 'transparent',
-                  color: filter === tab.id ? '#FFFFFF' : '#6B5E55',
-                  padding: '6px 14px',
-                  borderRadius: '8px',
-                  fontSize: '12px',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease',
-                }}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
         </div>
       </div>
 
-      {/* Receipts List */}
+      <div className={`${styles.segmented} ${styles.queueTabs}`} role="tablist">
+        {(
+          [
+            { id: 'PENDING', label: 'Pending', count: pendingReceipts.length },
+            { id: 'APPROVED', label: 'Approved', count: approvedReceipts.length },
+            { id: 'REJECTED', label: 'Rejected', count: rejectedReceipts.length },
+            { id: 'ALL', label: 'All', count: receipts.length },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={filter === tab.id}
+            className={`${styles.segmentBtn} ${filter === tab.id ? styles.segmentOn : ''}`}
+            onClick={() => setFilter(tab.id)}
+          >
+            {tab.label} ({tab.count})
+          </button>
+        ))}
+      </div>
+
       {receipts.length === 0 ? (
-        <div style={{ background: '#FFFFFF', padding: '56px 24px', textAlign: 'center', borderRadius: '14px', border: '1px solid #EFE8DE' }}>
-          <div
-            style={{
-              width: '52px',
-              height: '52px',
-              borderRadius: '50%',
-              background: '#F8F5EE',
-              border: '1px solid #EFE8DE',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#7A222B',
-              margin: '0 auto 14px auto',
-            }}
-          >
-            <CheckSquare size={26} />
+        <div className={`${styles.sectionCard} ${styles.emptyState}`}>
+          <div className={styles.emptyStateIcon}>
+            <CheckSquare size={24} />
           </div>
-          <div style={{ fontSize: '16px', fontWeight: 800, color: '#1F1916' }}>
-            Approval Queue Empty
-          </div>
-          <div style={{ fontSize: '13px', color: '#6B5E55', marginTop: '6px', maxWidth: '340px', margin: '6px auto 16px auto', lineHeight: 1.5 }}>
-            No receipts submitted yet. Scan or upload receipts to begin tracking and approvals.
-          </div>
-          <Link
-            href="/scan"
-            style={{
-              background: '#7A222B',
-              color: '#FFFFFF',
-              padding: '9px 18px',
-              borderRadius: '8px',
-              fontSize: '13px',
-              fontWeight: 700,
-              textDecoration: 'none',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              boxShadow: '0 2px 8px rgba(122, 34, 43, 0.2)',
-            }}
-          >
-            <Camera size={15} /> Scan a Receipt
+          <div className={styles.emptyStateTitle}>Nothing to approve yet</div>
+          <div className={styles.emptyStateText}>Scan or upload receipts and they will show up here.</div>
+          <Link href="/scan" className={styles.btnPrimary} style={{ marginTop: '16px' }}>
+            <Camera size={15} /> Scan a receipt
           </Link>
         </div>
       ) : filteredReceipts.length === 0 ? (
-        <div style={{ background: '#FFFFFF', padding: '48px 24px', textAlign: 'center', borderRadius: '14px', border: '1px solid #EFE8DE' }}>
-          <CheckCircle size={40} color="#10B981" style={{ margin: '0 auto 12px auto' }} />
-          <div style={{ fontSize: '16px', fontWeight: 800, color: '#1F1916' }}>
-            No receipts found in this tab
+        <div className={`${styles.sectionCard} ${styles.emptyState}`}>
+          <div className={styles.emptyStateIcon}>
+            <CheckCircle size={24} />
           </div>
-          <div style={{ fontSize: '13px', color: '#8C8075', marginTop: '4px' }}>
-            All items in this category have been processed.
-          </div>
+          <div className={styles.emptyStateTitle}>No receipts in this tab</div>
+          <div className={styles.emptyStateText}>Everything here has been handled.</div>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div className={styles.queueList}>
           {filteredReceipts.map((r) => {
             const isPending = r.status === 'PENDING';
             const isApproved = r.status === 'APPROVED' || r.status === 'REIMBURSED';
@@ -224,173 +140,61 @@ export default function ApprovalsPage() {
             const formattedTotal = isUsd
               ? `${isIncome ? '+' : '−'}$${totalNum.toFixed(2)}`
               : `${isIncome ? '+' : '−'}${Math.round(totalNum).toLocaleString()} ៛`;
-
             const converted = isUsd
               ? `≈ ${Math.round(totalNum * exchangeRate).toLocaleString()} ៛`
               : `≈ $${(totalNum / exchangeRate).toFixed(2)}`;
+            const statusClass = isPending ? styles.tagPending : isApproved ? styles.tagApproved : styles.tagRejected;
 
             return (
-              <div
-                key={r.id}
-                style={{
-                  background: '#FFFFFF',
-                  borderRadius: '12px',
-                  border: '1px solid #EFE8DE',
-                  padding: '16px 20px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: '16px',
-                  boxShadow: '0 2px 6px rgba(0,0,0,0.02)',
-                }}
-              >
-                {/* Left: Icon & Meta */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: '240px' }}>
-                  <div
-                    style={{
-                      width: '42px',
-                      height: '42px',
-                      borderRadius: '10px',
-                      background: '#F8F5EE',
-                      border: '1px solid #E2D9CD',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      color: isIncome ? '#0D9488' : '#7A222B',
-                      flexShrink: 0,
-                    }}
-                  >
-                    <Receipt size={20} />
-                  </div>
-                  <div>
-                    <div style={{ fontSize: '15px', fontWeight: 800, color: '#1F1916', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <span>{r.payee || 'Unknown Vendor'}</span>
-                      <span
-                        style={{
-                          fontSize: '10px',
-                          fontWeight: 800,
-                          padding: '2px 6px',
-                          borderRadius: '4px',
-                          background: isIncome ? '#CCFBF1' : '#FCE8E6',
-                          color: isIncome ? '#0F766E' : '#991B1B',
-                        }}
-                      >
-                        {isIncome ? 'INCOME' : 'EXPENSE'}
-                      </span>
-                    </div>
-                    <div style={{ fontSize: '12px', color: '#6B5E55', marginTop: '2px' }}>
-                      {r.date} · #{r.receiptNo || '—'} · {r.expenseCode || 'General'}
-                      {r.claimant?.email && ` · ${r.claimant.email}`}
-                    </div>
+              <div key={r.id} className={styles.queueRow}>
+                <div className={styles.queueMain}>
+                  <div className={styles.queueName}>{r.payee || 'Unknown vendor'}</div>
+                  <div className={styles.queueMeta}>
+                    <span className={isIncome ? styles.metaIncome : styles.metaExpense}>
+                      {isIncome ? 'Income' : 'Expense'}
+                    </span>
+                    {' · '}
+                    {formatDisplayDate(r.date)} · #{r.receiptNo || '—'} · {r.expenseCode || 'General'}
+                    {r.claimant?.email && <span className={styles.queueClaimant}>{r.claimant.email}</span>}
                   </div>
                 </div>
 
-                {/* Right: Amount & Actions */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '20px', marginLeft: 'auto' }}>
-                  {/* Amount Block */}
-                  <div style={{ textAlign: 'right' }}>
-                    <div
-                      style={{
-                        fontSize: '17px',
-                        fontWeight: 800,
-                        color: isIncome ? '#0F766E' : '#991B1B',
-                        letterSpacing: '-0.02em',
-                      }}
-                    >
+                <div className={styles.queueAmountBlock}>
+                  <div className={styles.queueAmount}>
+                    <div className={isIncome ? styles.batchCardAmountIncome : styles.batchCardAmountExpense}>
                       {formattedTotal}
                     </div>
-                    <div style={{ fontSize: '11px', color: '#8C8075', fontWeight: 600 }}>
-                      {converted}
-                    </div>
+                    <div className={styles.queueConverted}>{converted}</div>
                   </div>
+                  <span className={`${styles.tag} ${statusClass}`}>{statusLabel(r.status)}</span>
+                </div>
 
-                  {/* Status Pill */}
-                  <span
-                    style={{
-                      fontSize: '11px',
-                      fontWeight: 800,
-                      padding: '4px 10px',
-                      borderRadius: '12px',
-                      background: isPending ? '#FEF3C7' : isApproved ? '#DCFCE7' : '#FEE2E2',
-                      color: isPending ? '#92400E' : isApproved ? '#166534' : '#B91C1C',
-                    }}
+                <div className={styles.queueActions}>
+                  <button
+                    type="button"
+                    className={`${styles.btnSecondary} ${styles.btnSmall}`}
+                    onClick={() => handleOpenEditReceipt(r)}
                   >
-                    {r.status}
-                  </span>
-
-                  {/* Action Buttons */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    {/* Eye button: Opens the 2-block modal with big photo & editable fields */}
-                    <button
-                      type="button"
-                      onClick={() => handleOpenEditReceipt(r)}
-                      title="Inspect & Edit Receipt"
-                      style={{
-                        background: '#F8F5EE',
-                        border: '1px solid #E2D9CD',
-                        color: '#6B5E55',
-                        padding: '8px 12px',
-                        borderRadius: '8px',
-                        cursor: 'pointer',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '5px',
-                        fontSize: '12px',
-                        fontWeight: 700,
-                        transition: 'all 0.15s ease',
-                      }}
-                    >
-                      <Eye size={15} /> Inspect
-                    </button>
-
-                    {/* Quick Approve & Reject for Owners on Pending items */}
-                    {isPending && isOwner && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => handleQueueDecision(r.id, 'reject')}
-                          title="Reject Claim"
-                          style={{
-                            background: '#FEE2E2',
-                            border: '1px solid #FECACA',
-                            color: '#B91C1C',
-                            padding: '8px 12px',
-                            borderRadius: '8px',
-                            fontSize: '12px',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                          }}
-                        >
-                          <X size={14} /> Reject
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleQueueDecision(r.id, 'approve')}
-                          title="Approve Claim"
-                          style={{
-                            background: '#15803D',
-                            border: 'none',
-                            color: '#FFFFFF',
-                            padding: '8px 16px',
-                            borderRadius: '8px',
-                            fontSize: '12px',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '5px',
-                            boxShadow: '0 2px 6px rgba(21, 128, 61, 0.25)',
-                          }}
-                        >
-                          <Check size={14} /> Approve
-                        </button>
-                      </>
-                    )}
-                  </div>
+                    <Eye size={14} /> Inspect
+                  </button>
+                  {isPending && isOwner && (
+                    <>
+                      <button
+                        type="button"
+                        className={`${styles.btnDanger} ${styles.btnSmall}`}
+                        onClick={() => handleQueueDecision(r.id, 'reject')}
+                      >
+                        <X size={14} /> Reject
+                      </button>
+                      <button
+                        type="button"
+                        className={`${styles.btnSuccess} ${styles.btnSmall}`}
+                        onClick={() => handleQueueDecision(r.id, 'approve')}
+                      >
+                        <Check size={14} /> Approve
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             );

@@ -5,7 +5,6 @@ import {
   Building2,
   Tag,
   FolderTree,
-  FileSpreadsheet,
   Save,
   Plus,
   X,
@@ -365,42 +364,6 @@ export default function SettingsPage() {
         ) : (
           <div className={styles.mutedNote}>Only the workspace owner can add or remove departments.</div>
         )}
-      </section>
-
-      {/* 4. Excel export columns */}
-      <section className={styles.sectionCard}>
-        <div className={styles.sectionHead}>
-          <div className={styles.sectionHeadMain}>
-            <div className={styles.sectionIcon}>
-              <FileSpreadsheet size={18} />
-            </div>
-            <div>
-              <h2 className={styles.sectionTitle}>Excel Export Columns</h2>
-              <div className={styles.sectionDesc}>Choose which columns appear in the exported Excel (.xlsx) ledger</div>
-            </div>
-          </div>
-        </div>
-
-        <div className={styles.toggleGrid}>
-          {draft.columns.map((col, idx) => (
-            <button
-              key={col.id || idx}
-              type="button"
-              role="switch"
-              aria-checked={col.isVisible}
-              disabled={!isOwner}
-              className={`${styles.toggleRow} ${col.isVisible ? styles.toggleRowOn : ''}`}
-              onClick={() => {
-                const newCols = [...draft.columns];
-                newCols[idx] = { ...col, isVisible: !col.isVisible };
-                edit({ columns: newCols });
-              }}
-            >
-              <span className={styles.toggleLabel}>{col.label}</span>
-              <span className={styles.switchTrack} aria-hidden="true" />
-            </button>
-          ))}
-        </div>
       </section>
 
       {isOwner && (

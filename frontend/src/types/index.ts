@@ -97,13 +97,13 @@ export interface EditFormData {
 }
 
 export const CATEGORY_COLORS = [
-  '#7A222B', // Burgundy
-  '#E8BA5A', // Gold
-  '#0D9488', // Teal
+  'var(--brand)', // Burgundy
+  'var(--gold)', // Gold
+  'var(--teal)', // Teal
   '#2563EB', // Blue
   '#8B5CF6', // Purple
   '#EC4899', // Pink
-  '#10B981', // Emerald
+  'var(--success)', // Emerald
   '#F97316', // Orange
   '#6366F1', // Indigo
   '#64748B', // Slate

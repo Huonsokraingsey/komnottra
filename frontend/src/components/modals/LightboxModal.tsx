@@ -35,7 +35,7 @@ export function LightboxModal() {
       </div>
       <div
         style={{
-          color: '#F6F1EA',
+          color: 'var(--surface-muted)',
           fontSize: '12px',
           marginTop: '12px',
           textAlign: 'center',

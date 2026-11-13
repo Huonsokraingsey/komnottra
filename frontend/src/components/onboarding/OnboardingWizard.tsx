@@ -534,7 +534,7 @@ export function OnboardingWizard() {
           <button
             type="button"
             onClick={handleLogout}
-            style={{ background: 'none', border: 'none', color: '#8C8075', fontSize: '13px', cursor: 'pointer', textDecoration: 'underline' }}
+            style={{ background: 'none', border: 'none', color: 'var(--text-3)', fontSize: '13px', cursor: 'pointer', textDecoration: 'underline' }}
           >
             Sign out ({currentUser.email})
           </button>

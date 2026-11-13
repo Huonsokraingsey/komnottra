@@ -226,20 +226,9 @@ function StagedCardEditModal({
           </div>
 
           <button
+            className={`${styles.btnGhost} ${styles.btnIcon}`}
             type="button"
             onClick={onClose}
-            style={{
-              background: '#F8F5EE',
-              border: '1px solid #E2D9CD',
-              borderRadius: '50%',
-              width: '32px',
-              height: '32px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-              color: '#6B5E55',
-            }}
           >
             <X size={16} />
           </button>
@@ -274,11 +263,11 @@ function StagedCardEditModal({
                   flexDirection: 'column',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  background: '#FFFFFF',
+                  background: 'var(--surface)',
                   borderRadius: '8px',
                   padding: '32px 16px',
-                  border: '1px dashed #D1C7BD',
-                  color: '#8C8075',
+                  border: '1px dashed var(--border-input)',
+                  color: 'var(--text-3)',
                   textAlign: 'center',
                 }}
               >
@@ -293,49 +282,18 @@ function StagedCardEditModal({
             {/* Transaction Type */}
             <div>
               <label className={styles.formLabel}>Transaction Type</label>
-              <div
-                style={{
-                  display: 'flex',
-                  borderRadius: '8px',
-                  border: '1px solid #D1C7BD',
-                  padding: '3px',
-                  background: '#F8F5EE',
-                  gap: '4px',
-                }}
-              >
+              <div className={styles.segmented}>
                 <button
+                  className={`${styles.segmentBtn} ${!isIncome ? styles.segmentExpenseOn : ''}`}
                   type="button"
                   onClick={() => handleFieldChange('type', 'EXPENSE')}
-                  style={{
-                    flex: 1,
-                    padding: '8px 12px',
-                    borderRadius: '6px',
-                    border: 'none',
-                    fontWeight: 700,
-                    fontSize: '12px',
-                    cursor: 'pointer',
-                    background: !isIncome ? '#7A222B' : 'transparent',
-                    color: !isIncome ? '#FFFFFF' : '#6B5E55',
-                    transition: 'all 0.15s ease',
-                  }}
                 >
                   Expense (−)
                 </button>
                 <button
+                  className={`${styles.segmentBtn} ${isIncome ? styles.segmentIncomeOn : ''}`}
                   type="button"
                   onClick={() => handleFieldChange('type', 'INCOME')}
-                  style={{
-                    flex: 1,
-                    padding: '8px 12px',
-                    borderRadius: '6px',
-                    border: 'none',
-                    fontWeight: 700,
-                    fontSize: '12px',
-                    cursor: 'pointer',
-                    background: isIncome ? '#0D9488' : 'transparent',
-                    color: isIncome ? '#FFFFFF' : '#6B5E55',
-                    transition: 'all 0.15s ease',
-                  }}
                 >
                   Income (+)
                 </button>
@@ -407,12 +365,12 @@ function StagedCardEditModal({
               style={{
                 fontSize: '11px',
                 fontWeight: 600,
-                color: '#8C8075',
+                color: 'var(--text-3)',
                 marginTop: '-6px',
                 padding: '4px 8px',
-                background: '#F8F5EE',
+                background: 'var(--surface-muted)',
                 borderRadius: '6px',
-                border: '1px solid #EFE8DE',
+                border: '1px solid var(--border)',
               }}
             >
               {formattedConverted}
@@ -432,7 +390,7 @@ function StagedCardEditModal({
               </div>
               <div>
                 <label className={styles.formLabel}>
-                  <ShieldCheck size={12} color="#0D9488" style={{ display: 'inline', marginRight: '4px' }} />
+                  <ShieldCheck size={12} color="#0F766E" style={{ display: 'inline', marginRight: '4px' }} />
                   Vendor TIN (GDT)
                 </label>
                 <input
@@ -492,21 +450,9 @@ function StagedCardEditModal({
                 </label>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <button
+                    className={`${styles.btnSecondary} ${styles.btnSmall}`}
                     type="button"
                     onClick={handleAddItem}
-                    style={{
-                      background: '#F0ECE4',
-                      border: '1px solid #D1C7BD',
-                      color: '#4B3F38',
-                      borderRadius: '6px',
-                      padding: '3px 8px',
-                      fontSize: '11px',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                    }}
                   >
                     <Plus size={11} /> Add Item
                   </button>
@@ -515,16 +461,16 @@ function StagedCardEditModal({
 
               <div
                 style={{
-                  border: '1.5px solid #EFE8DE',
+                  border: '1.5px solid var(--border)',
                   borderRadius: '8px',
                   overflow: 'hidden',
-                  background: '#FFFFFF',
+                  background: 'var(--surface)',
                 }}
               >
                 <div style={{ overflowX: 'auto' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
                     <thead>
-                      <tr style={{ background: '#F8F5EE', color: '#6B5E55', borderBottom: '1px solid #EFE8DE' }}>
+                      <tr style={{ background: 'var(--surface-muted)', color: 'var(--text-2)', borderBottom: '1px solid var(--border)' }}>
                         <th style={{ padding: '6px 10px', textAlign: 'left', fontWeight: 600 }}>Item Description</th>
                         <th style={{ padding: '6px 8px', textAlign: 'center', fontWeight: 600, width: '64px' }}>Qty</th>
                         <th style={{ padding: '6px 8px', textAlign: 'right', fontWeight: 600, width: '85px' }}>Price</th>
@@ -534,7 +480,7 @@ function StagedCardEditModal({
                     </thead>
                     <tbody>
                       {(form.items || []).map((it, idx) => (
-                        <tr key={idx} style={{ borderBottom: '1px solid #F4EFE6' }}>
+                        <tr key={idx} style={{ borderBottom: '1px solid var(--surface-muted)' }}>
                           <td style={{ padding: '4px 8px' }}>
                             <input
                               type="text"
@@ -544,11 +490,11 @@ function StagedCardEditModal({
                               style={{
                                 width: '100%',
                                 padding: '5px 8px',
-                                border: '1px solid #E5DFD7',
+                                border: '1px solid var(--border-strong)',
                                 borderRadius: '5px',
                                 fontSize: '12px',
-                                color: '#1F1916',
-                                background: '#FCFAF7',
+                                color: 'var(--ink)',
+                                background: 'var(--surface-subtle)',
                                 outline: 'none',
                                 boxSizing: 'border-box',
                               }}
@@ -566,11 +512,11 @@ function StagedCardEditModal({
                                 width: '100%',
                                 padding: '5px 4px',
                                 textAlign: 'center',
-                                border: '1px solid #E5DFD7',
+                                border: '1px solid var(--border-strong)',
                                 borderRadius: '5px',
                                 fontSize: '12px',
-                                color: '#1F1916',
-                                background: '#FCFAF7',
+                                color: 'var(--ink)',
+                                background: 'var(--surface-subtle)',
                                 outline: 'none',
                                 boxSizing: 'border-box',
                               }}
@@ -588,11 +534,11 @@ function StagedCardEditModal({
                                 width: '100%',
                                 padding: '5px 6px',
                                 textAlign: 'right',
-                                border: '1px solid #E5DFD7',
+                                border: '1px solid var(--border-strong)',
                                 borderRadius: '5px',
                                 fontSize: '12px',
-                                color: '#1F1916',
-                                background: '#FCFAF7',
+                                color: 'var(--ink)',
+                                background: 'var(--surface-subtle)',
                                 outline: 'none',
                                 boxSizing: 'border-box',
                               }}
@@ -610,12 +556,12 @@ function StagedCardEditModal({
                                 width: '100%',
                                 padding: '5px 6px',
                                 textAlign: 'right',
-                                border: '1px solid #E5DFD7',
+                                border: '1px solid var(--border-strong)',
                                 borderRadius: '5px',
                                 fontSize: '12px',
                                 fontWeight: 700,
-                                color: '#1F1916',
-                                background: '#FCFAF7',
+                                color: 'var(--ink)',
+                                background: 'var(--surface-subtle)',
                                 outline: 'none',
                                 boxSizing: 'border-box',
                               }}
@@ -623,22 +569,12 @@ function StagedCardEditModal({
                           </td>
                           <td style={{ padding: '4px 4px', textAlign: 'center' }}>
                             <button
+                              className={`${styles.btnGhost} ${styles.btnIcon}`}
                               type="button"
                               onClick={() => handleRemoveItem(idx)}
                               title="Remove line item"
-                              style={{
-                                background: 'transparent',
-                                border: 'none',
-                                color: '#A89F91',
-                                cursor: 'pointer',
-                                padding: '3px',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                borderRadius: '4px',
-                              }}
-                              onMouseEnter={(e) => (e.currentTarget.style.color = '#C5221F')}
-                              onMouseLeave={(e) => (e.currentTarget.style.color = '#A89F91')}
+                              onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--danger)')}
+                              onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-4)')}
                             >
                               <Trash2 size={13} />
                             </button>
@@ -652,7 +588,7 @@ function StagedCardEditModal({
                 {/* Subtotal & Action Footer */}
                 <div
                   style={{
-                    background: '#F8F5EE',
+                    background: 'var(--surface-muted)',
                     padding: '8px 12px',
                     display: 'flex',
                     justifyContent: 'space-between',
@@ -660,25 +596,14 @@ function StagedCardEditModal({
                     flexWrap: 'wrap',
                     gap: '8px',
                     fontSize: '11px',
-                    color: '#6B5E55',
-                    borderTop: '1px solid #EFE8DE',
+                    color: 'var(--text-2)',
+                    borderTop: '1px solid var(--border)',
                   }}
                 >
                   <button
+                    className={`${styles.btnLink}`}
                     type="button"
                     onClick={handleAddItem}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: '#7A222B',
-                      fontSize: '11px',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      padding: 0,
-                    }}
                   >
                     <Plus size={12} /> Add another line item
                   </button>
@@ -710,59 +635,25 @@ function StagedCardEditModal({
         {/* Modal Footer */}
         <div className={styles.modalFooter} style={{ justifyContent: 'space-between' }}>
           <button
+            className={`${styles.btnDanger}`}
             type="button"
             onClick={() => onDelete(form.id)}
-            style={{
-              background: '#FCE8E6',
-              border: '1px solid #F7C5C0',
-              color: '#C5221F',
-              padding: '9px 14px',
-              borderRadius: '8px',
-              fontSize: '12px',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-            }}
           >
             <Trash2 size={14} /> Remove Receipt
           </button>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <button
+              className={`${styles.btnSecondary}`}
               type="button"
               onClick={onClose}
-              style={{
-                background: '#FFFFFF',
-                border: '1px solid #D1C7BD',
-                color: '#6B5E55',
-                padding: '9px 16px',
-                borderRadius: '8px',
-                fontSize: '12px',
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
             >
               Cancel
             </button>
             <button
+              className={`${styles.btnPrimary}`}
               type="button"
               onClick={handleSave}
-              style={{
-                background: '#137333',
-                border: 'none',
-                color: '#FFFFFF',
-                padding: '9px 18px',
-                borderRadius: '8px',
-                fontSize: '12px',
-                fontWeight: 700,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '5px',
-                boxShadow: '0 2px 6px rgba(19, 115, 51, 0.25)',
-              }}
             >
               <Check size={14} /> Done Reviewing
             </button>
@@ -1081,12 +972,12 @@ function ScanContent() {
       {/* Top Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
         <div>
-          <h1 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 6px 0', color: '#1F1916' }}>
+          <h1 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 6px 0', color: 'var(--ink)' }}>
             {stagedCards.length > 0
               ? `Review receipts (${stagedCards.length})`
               : 'Scan & Upload Receipts'}
           </h1>
-          <p style={{ margin: 0, color: '#6B5E55', fontSize: '14px' }}>
+          <p style={{ margin: 0, color: 'var(--text-2)', fontSize: '14px' }}>
             {stagedCards.length > 0
               ? 'Check each receipt, then submit them for approval.'
               : 'Upload batches of receipt photos, KHQR payment screenshots, or invoices for instant OCR extraction.'}
@@ -1116,42 +1007,16 @@ function ScanContent() {
       {stagedCards.length > 0 && (
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '12px', margin: '4px 0 8px 0' }}>
           <button
+            className={`${styles.btnSecondary}`}
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            style={{
-              background: '#FFFFFF',
-              border: '1px solid #D1C7BD',
-              color: '#1F1916',
-              padding: '9px 18px',
-              borderRadius: '8px',
-              fontSize: '13px',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-            }}
           >
             <Upload size={15} /> Upload More
           </button>
           <button
+            className={`${styles.btnSecondary}`}
             type="button"
             onClick={handleTriggerCamera}
-            style={{
-              background: '#FFFFFF',
-              border: '1px solid #D1C7BD',
-              color: '#1F1916',
-              padding: '9px 18px',
-              borderRadius: '8px',
-              fontSize: '13px',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-            }}
           >
             <Camera size={15} /> Capture Photo
           </button>
@@ -1162,14 +1027,14 @@ function ScanContent() {
       {isScanning && (
         <div
           style={{
-            background: '#FEF3C7',
+            background: 'var(--warning-bg)',
             border: '1px solid #FCD34D',
             padding: '16px 20px',
             borderRadius: '12px',
             display: 'flex',
             alignItems: 'center',
             gap: '12px',
-            color: '#92400E',
+            color: 'var(--warning)',
             fontWeight: 700,
             fontSize: '14px',
           }}
@@ -1308,37 +1173,21 @@ function ScanContent() {
 
       {/* Batch Summary Bar at Bottom */}
       {stagedCards.length > 0 && (
-        <div
-          style={{
-            position: 'sticky',
-            bottom: '16px',
-            background: '#FFFFFF',
-            borderRadius: '14px',
-            border: '1px solid #EFE8DE',
-            padding: '16px 20px',
-            boxShadow: '0 8px 24px rgba(0,0,0,0.08)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '16px',
-            zIndex: 10,
-          }}
-        >
+        <div className={styles.batchBar}>
           {/* Summary Breakdown (Total Expenses vs Total Income) */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '24px', flexWrap: 'wrap' }}>
             {/* Expenses */}
             <div>
-              <div style={{ fontSize: '11px', fontWeight: 800, color: '#991B1B', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--danger)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                 Total Expenses ({stagedCards.filter((c) => c.type !== 'INCOME').length})
               </div>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginTop: '2px' }}>
-                <span style={{ fontSize: '20px', fontWeight: 800, color: '#991B1B', letterSpacing: '-0.02em' }}>
+                <span style={{ fontSize: '20px', fontWeight: 800, color: 'var(--danger)', letterSpacing: '-0.02em' }}>
                   {barUsd
                     ? `−$${totalExpenseUsd.toFixed(2)}`
                     : `−${Math.round(totalExpenseKhr).toLocaleString()} ៛`}
                 </span>
-                <span style={{ fontSize: '11px', color: '#8C8075', fontWeight: 600 }}>
+                <span style={{ fontSize: '11px', color: 'var(--text-3)', fontWeight: 600 }}>
                   ({barUsd ? `≈ ${Math.round(totalExpenseKhr).toLocaleString()} ៛` : `≈ $${totalExpenseUsd.toFixed(2)}`})
                 </span>
               </div>
@@ -1346,17 +1195,17 @@ function ScanContent() {
 
             {/* Income (if any) */}
             {totalIncomeUsd > 0 && (
-              <div style={{ borderLeft: '1px solid #EFE8DE', paddingLeft: '20px' }}>
-                <div style={{ fontSize: '11px', fontWeight: 800, color: '#0F766E', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              <div style={{ borderLeft: '1px solid var(--border)', paddingLeft: '20px' }}>
+                <div style={{ fontSize: '11px', fontWeight: 800, color: 'var(--teal)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                   Total Income ({stagedCards.filter((c) => c.type === 'INCOME').length})
                 </div>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginTop: '2px' }}>
-                  <span style={{ fontSize: '20px', fontWeight: 800, color: '#0F766E', letterSpacing: '-0.02em' }}>
+                  <span style={{ fontSize: '20px', fontWeight: 800, color: 'var(--teal)', letterSpacing: '-0.02em' }}>
                     {barUsd
                       ? `+$${totalIncomeUsd.toFixed(2)}`
                       : `+${Math.round(totalIncomeKhr).toLocaleString()} ៛`}
                   </span>
-                  <span style={{ fontSize: '11px', color: '#8C8075', fontWeight: 600 }}>
+                  <span style={{ fontSize: '11px', color: 'var(--text-3)', fontWeight: 600 }}>
                     ({barUsd ? `≈ ${Math.round(totalIncomeKhr).toLocaleString()} ៛` : `≈ $${totalIncomeUsd.toFixed(2)}`})
                   </span>
                 </div>
@@ -1365,42 +1214,20 @@ function ScanContent() {
           </div>
 
           {/* Submit Actions */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div className={styles.batchBarActions}>
             <button
+              className={`${styles.btnSecondary}`}
               type="button"
               onClick={() => setStagedCards([])}
               disabled={isSubmitting}
-              style={{
-                background: '#F8F5EE',
-                border: '1px solid #E2D9CD',
-                color: '#6B5E55',
-                padding: '10px 16px',
-                borderRadius: '8px',
-                fontSize: '13px',
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
             >
               Clear All
             </button>
             <button
+              className={`${styles.btnPrimary}`}
               type="button"
               onClick={handleSubmitAll}
               disabled={isSubmitting}
-              style={{
-                background: '#15803D',
-                border: 'none',
-                color: '#FFFFFF',
-                padding: '10px 22px',
-                borderRadius: '8px',
-                fontSize: '13px',
-                fontWeight: 700,
-                cursor: isSubmitting ? 'not-allowed' : 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '8px',
-                boxShadow: '0 2px 8px rgba(21, 128, 61, 0.3)',
-              }}
             >
               {isSubmitting ? (
                 <>

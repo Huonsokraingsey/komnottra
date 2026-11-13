@@ -157,14 +157,14 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
   if (isAuthLoading) {
     return (
       <div className={pageStyles.authContainer}>
-        <div style={{ textAlign: 'center', color: '#7A222B', fontWeight: 700 }}>
+        <div style={{ textAlign: 'center', color: 'var(--brand)', fontWeight: 700 }}>
           <div className={pageStyles.logoBox} style={{ margin: '0 auto 16px auto', width: '56px', height: '56px' }}>
             <ReceiptIcon size={40} />
           </div>
-          <div style={{ fontFamily: 'var(--font-sans), sans-serif', fontSize: '22px', fontWeight: 800, letterSpacing: '-0.02em', color: '#1F1916' }}>
+          <div style={{ fontFamily: 'var(--font-sans), sans-serif', fontSize: '22px', fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--ink)' }}>
             Komnottra
           </div>
-          <div style={{ fontSize: '12px', color: '#8C8075', marginTop: '4px' }}>
+          <div style={{ fontSize: '12px', color: 'var(--text-3)', marginTop: '4px' }}>
             Checking secure session...
           </div>
         </div>

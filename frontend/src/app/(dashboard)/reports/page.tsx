@@ -197,8 +197,7 @@ export default function ReportsPage() {
               </div>
               <button
                 type="button"
-                className={styles.btnPrimary}
-                style={{ width: '100%', padding: '11px 16px' }}
+                className={`${styles.btnPrimary} ${styles.btnBlock}`}
                 onClick={() => handleDownload(c.kind)}
                 disabled={!!downloading}
               >
@@ -297,10 +296,10 @@ export default function ReportsPage() {
 
                   return (
                     <tr key={r.id} className={styles.clickableRow} onClick={() => handleOpenEditReceipt(r)} title="Click to inspect photo and edit details">
-                      <td style={{ whiteSpace: 'nowrap', color: '#6B5E55' }}>{r.date}</td>
+                      <td style={{ whiteSpace: 'nowrap', color: 'var(--text-2)' }}>{r.date}</td>
                       <td>
                         <div style={{ fontWeight: 700 }}>{r.payee}</div>
-                        <div style={{ fontSize: '11px', color: '#8C8075' }}>
+                        <div style={{ fontSize: '11px', color: 'var(--text-3)' }}>
                           #{r.receiptNo && r.receiptNo !== '—' ? r.receiptNo : '—'}
                         </div>
                       </td>
@@ -309,17 +308,17 @@ export default function ReportsPage() {
                           {income ? 'Income' : 'Expense'}
                         </span>
                       </td>
-                      <td style={{ color: '#5A514B', maxWidth: '280px' }}>{r.description || '—'}</td>
+                      <td style={{ color: 'var(--text-2)', maxWidth: '280px' }}>{r.description || '—'}</td>
                       <td>
                         <span className={`${styles.tag} ${styles.tagNeutral}`}>{r.expenseCode || 'General'}</span>
                       </td>
                       <td>
                         <span className={`${styles.tag} ${statusTag(r.status)}`}>{r.status}</span>
                       </td>
-                      <td className={styles.alignRight} style={{ fontWeight: 800, whiteSpace: 'nowrap', color: income ? '#0D9488' : '#1F1916' }}>
+                      <td className={styles.alignRight} style={{ fontWeight: 800, whiteSpace: 'nowrap', color: income ? 'var(--teal)' : 'var(--ink)' }}>
                         {r.currency === 'USD' ? `$${Number(r.total).toFixed(2)}` : `${Number(r.total).toLocaleString()} ៛`}
                       </td>
-                      <td className={styles.alignRight} style={{ fontWeight: 700, whiteSpace: 'nowrap', color: '#6B5E55' }}>
+                      <td className={styles.alignRight} style={{ fontWeight: 700, whiteSpace: 'nowrap', color: 'var(--text-2)' }}>
                         {isBaseUsd
                           ? `$${equiv.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                           : `${Math.round(equiv).toLocaleString()} ៛`}

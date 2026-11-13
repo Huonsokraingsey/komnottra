@@ -108,7 +108,7 @@ export default function DashboardHomePage() {
 
           {/* Live Rate Box */}
           <div className={styles.liveRateBox}>
-            <span style={{ color: '#8C8075', fontWeight: 600 }}>1$ =</span>
+            <span style={{ color: 'var(--text-3)', fontWeight: 600 }}>1$ =</span>
             <input
               type="number"
               aria-label="Exchange rate in riel per US dollar"
@@ -126,12 +126,12 @@ export default function DashboardHomePage() {
                 border: 'none',
                 background: 'transparent',
                 fontWeight: 800,
-                color: '#7A222B',
+                color: 'var(--brand)',
                 textAlign: 'right',
                 outline: 'none',
               }}
             />
-            <span style={{ color: '#8C8075', fontWeight: 700 }}>៛</span>
+            <span style={{ color: 'var(--text-3)', fontWeight: 700 }}>៛</span>
           </div>
         </div>
       </div>
@@ -140,44 +140,44 @@ export default function DashboardHomePage() {
       <div className={styles.kpiGrid}>
         {/* Total Income */}
         <div className={styles.kpiCard}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#8C8075', marginBottom: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-3)', marginBottom: '8px' }}>
             <span style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase' }}>Total Income</span>
-            <ArrowDownLeft size={16} color="#0D9488" />
+            <ArrowDownLeft size={16} color="#0F766E" />
           </div>
-          <div style={{ fontSize: '24px', fontWeight: 800, color: '#0D9488' }}>{displayIncome}</div>
-          <div style={{ fontSize: '12px', color: '#8C8075', marginTop: '4px' }}>{subIncome}</div>
+          <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--teal)' }}>{displayIncome}</div>
+          <div style={{ fontSize: '12px', color: 'var(--text-3)', marginTop: '4px' }}>{subIncome}</div>
         </div>
 
         {/* Total Expenses */}
         <div className={styles.kpiCard}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#8C8075', marginBottom: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-3)', marginBottom: '8px' }}>
             <span style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase' }}>Total Expenses</span>
             <ArrowUpRight size={16} color="#7A222B" />
           </div>
-          <div style={{ fontSize: '24px', fontWeight: 800, color: '#7A222B' }}>{displayExpense}</div>
-          <div style={{ fontSize: '12px', color: '#8C8075', marginTop: '4px' }}>{subExpense}</div>
+          <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--brand)' }}>{displayExpense}</div>
+          <div style={{ fontSize: '12px', color: 'var(--text-3)', marginTop: '4px' }}>{subExpense}</div>
         </div>
 
         {/* Approved Receipts */}
         <div className={styles.kpiCard}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#8C8075', marginBottom: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-3)', marginBottom: '8px' }}>
             <span style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase' }}>Approved Receipts</span>
-            <CheckCircle2 size={16} color="#10B981" />
+            <CheckCircle2 size={16} color="#137333" />
           </div>
-          <div style={{ fontSize: '24px', fontWeight: 800, color: '#1F1916' }}>{approvedCount} Receipts</div>
+          <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--ink)' }}>{approvedCount} Receipts</div>
         </div>
 
         {/* Pending Approvals */}
         <div className={styles.kpiCard}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', color: '#8C8075', marginBottom: '8px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-3)', marginBottom: '8px' }}>
             <span style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase' }}>Pending Approvals</span>
             <AlertCircle size={16} color="#F59E0B" />
           </div>
-          <div style={{ fontSize: '24px', fontWeight: 800, color: pendingCount > 0 ? '#B45309' : '#1F1916' }}>
+          <div style={{ fontSize: '24px', fontWeight: 800, color: pendingCount > 0 ? 'var(--warning)' : 'var(--ink)' }}>
             {pendingCount} Pending
           </div>
-          <div style={{ fontSize: '12px', color: '#8C8075', marginTop: '4px' }}>
-            <Link href="/approvals" style={{ color: '#7A222B', fontWeight: 700, textDecoration: 'none' }}>
+          <div style={{ fontSize: '12px', color: 'var(--text-3)', marginTop: '4px' }}>
+            <Link href="/approvals" style={{ color: 'var(--brand)', fontWeight: 700, textDecoration: 'none' }}>
               Review queue →
             </Link>
           </div>
@@ -185,11 +185,11 @@ export default function DashboardHomePage() {
       </div>
 
       {/* Receipts Table */}
-      <div style={{ background: '#FFFFFF', borderRadius: '14px', border: '1px solid #EFE8DE', overflow: 'hidden' }}>
-        <div style={{ padding: '18px 20px', borderBottom: '1px solid #EFE8DE', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+      <div style={{ background: 'var(--surface)', borderRadius: '14px', border: '1px solid var(--border)', overflow: 'hidden' }}>
+        <div style={{ padding: '18px 20px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
           <div>
-            <h2 style={{ fontSize: '16px', fontWeight: 800, margin: 0, color: '#1F1916' }}>Transactions</h2>
-            <div style={{ fontSize: '12px', color: '#8C8075', marginTop: '2px' }}>
+            <h2 style={{ fontSize: '16px', fontWeight: 800, margin: 0, color: 'var(--ink)' }}>Transactions</h2>
+            <div style={{ fontSize: '12px', color: 'var(--text-3)', marginTop: '2px' }}>
               Tap any receipt to inspect the line items, VAT, and breakdown
             </div>
           </div>
@@ -198,7 +198,7 @@ export default function DashboardHomePage() {
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
             <thead>
-              <tr style={{ background: '#F8F5EE', borderBottom: '1px solid #EFE8DE', color: '#6B5E55', fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              <tr style={{ background: 'var(--surface-muted)', borderBottom: '1px solid var(--border)', color: 'var(--text-2)', fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                 <th style={{ padding: '12px 16px' }}>Date</th>
                 <th style={{ padding: '12px 16px' }}>Vendor / Payee</th>
                 <th style={{ padding: '12px 16px' }}>Type</th>
@@ -212,18 +212,18 @@ export default function DashboardHomePage() {
             <tbody>
               {receipts.length === 0 ? (
                 <tr>
-                  <td colSpan={8} style={{ textAlign: 'center', padding: '56px 20px', color: '#8C8075', background: '#FFFFFF' }}>
+                  <td colSpan={8} style={{ textAlign: 'center', padding: '56px 20px', color: 'var(--text-3)', background: 'var(--surface)' }}>
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', maxWidth: '360px', margin: '0 auto' }}>
-                      <div style={{ width: '52px', height: '52px', borderRadius: '50%', background: '#F8F5EE', border: '1px solid #EFE8DE', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#7A222B' }}>
+                      <div style={{ width: '52px', height: '52px', borderRadius: '50%', background: 'var(--surface-muted)', border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--brand)' }}>
                         <Receipt size={24} />
                       </div>
-                      <div style={{ fontSize: '16px', fontWeight: 800, color: '#1F1916' }}>No Transactions Yet</div>
-                      <div style={{ fontSize: '13px', color: '#6B5E55', lineHeight: 1.5 }}>
+                      <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--ink)' }}>No Transactions Yet</div>
+                      <div style={{ fontSize: '13px', color: 'var(--text-2)', lineHeight: 1.5 }}>
                         Your ledger is clean. Scan or upload a receipt to begin tracking your expenses.
                       </div>
                       <Link
                         href="/scan"
-                        style={{ marginTop: '6px', background: '#7A222B', color: '#FFFFFF', padding: '9px 18px', borderRadius: '8px', fontSize: '13px', fontWeight: 700, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px', boxShadow: '0 2px 8px rgba(122, 34, 43, 0.2)' }}
+                        style={{ marginTop: '6px', background: 'var(--brand)', color: 'var(--surface)', padding: '9px 18px', borderRadius: '8px', fontSize: '13px', fontWeight: 700, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px', boxShadow: '0 2px 8px rgba(122, 34, 43, 0.2)' }}
                       >
                         <Camera size={15} /> Scan Receipt
                       </Link>
@@ -239,15 +239,15 @@ export default function DashboardHomePage() {
                     <tr
                       key={r.id || idx}
                       onClick={() => handleOpenEditReceipt(r)}
-                      style={{ borderBottom: '1px solid #EFE8DE', cursor: 'pointer', transition: 'background 0.15s ease', backgroundColor: idx % 2 === 0 ? '#FFFFFF' : '#FCFAF7' }}
+                      style={{ borderBottom: '1px solid var(--border)', cursor: 'pointer', transition: 'background 0.15s ease', backgroundColor: idx % 2 === 0 ? 'var(--surface)' : 'var(--surface-subtle)' }}
                     >
-                      <td style={{ padding: '14px 16px', whiteSpace: 'nowrap', color: '#6B5E55' }}>{r.date}</td>
+                      <td style={{ padding: '14px 16px', whiteSpace: 'nowrap', color: 'var(--text-2)' }}>{r.date}</td>
                       <td style={{ padding: '14px 16px' }}>
-                        <div style={{ fontWeight: 700, color: '#1F1916' }}>{r.payee}</div>
-                        <div style={{ fontSize: '11px', color: '#8C8075' }}>#{r.receiptNo || '—'}</div>
+                        <div style={{ fontWeight: 700, color: 'var(--ink)' }}>{r.payee}</div>
+                        <div style={{ fontSize: '11px', color: 'var(--text-3)' }}>#{r.receiptNo || '—'}</div>
                       </td>
                       <td style={{ padding: '14px 16px' }}>
-                        <span style={{ fontSize: '11px', fontWeight: 800, padding: '3px 8px', borderRadius: '6px', background: isIncome ? '#E6F4EA' : '#FCE8E6', color: isIncome ? '#0F766E' : '#7A222B', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <span style={{ fontSize: '11px', fontWeight: 800, padding: '3px 8px', borderRadius: '6px', background: isIncome ? 'var(--success-bg)' : 'var(--danger-bg)', color: isIncome ? 'var(--teal)' : 'var(--brand)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                           {isIncome ? (
                             <>
                               <ArrowDownLeft size={11} /> Income
@@ -261,36 +261,36 @@ export default function DashboardHomePage() {
                       </td>
                       <td style={{ padding: '14px 16px' }}>
                         {hasTin ? (
-                          <span style={{ fontSize: '11px', color: '#0D9488', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                          <span style={{ fontSize: '11px', color: 'var(--teal)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
                             <ShieldCheck size={13} /> {r.vendorTin}
                           </span>
                         ) : (
-                          <span style={{ fontSize: '11px', color: '#8C8075' }}>Unregistered</span>
+                          <span style={{ fontSize: '11px', color: 'var(--text-3)' }}>Unregistered</span>
                         )}
                       </td>
                       <td style={{ padding: '14px 16px' }}>
-                        <span style={{ background: '#F4EFE6', color: '#6B5E55', fontSize: '11px', fontWeight: 700, padding: '3px 8px', borderRadius: '6px' }}>
+                        <span style={{ background: 'var(--surface-muted)', color: 'var(--text-2)', fontSize: '11px', fontWeight: 700, padding: '3px 8px', borderRadius: '6px' }}>
                           {r.expenseCode || 'General'}
                         </span>
                       </td>
                       <td style={{ padding: '14px 16px' }}>
-                        <span style={{ fontSize: '11px', fontWeight: 800, padding: '3px 8px', borderRadius: '6px', background: isApproved ? '#E6F4EA' : r.status === 'REJECTED' ? '#FCE8E6' : '#FEF3C7', color: isApproved ? '#137333' : r.status === 'REJECTED' ? '#C5221F' : '#B45309' }}>
+                        <span style={{ fontSize: '11px', fontWeight: 800, padding: '3px 8px', borderRadius: '6px', background: isApproved ? 'var(--success-bg)' : r.status === 'REJECTED' ? 'var(--danger-bg)' : 'var(--warning-bg)', color: isApproved ? 'var(--success)' : r.status === 'REJECTED' ? 'var(--danger)' : 'var(--warning)' }}>
                           {r.status}
                         </span>
                       </td>
                       <td style={{ padding: '14px 16px', textAlign: 'right', whiteSpace: 'nowrap' }}>
-                        <div style={{ fontWeight: 800, color: isIncome ? '#0D9488' : '#1F1916' }}>
+                        <div style={{ fontWeight: 800, color: isIncome ? 'var(--teal)' : 'var(--ink)' }}>
                           {isIncome ? '+' : '-'}
                           {r.currency === 'USD' ? `$${r.total.toFixed(2)}` : `${r.total.toLocaleString()} ៛`}
                         </div>
-                        <div style={{ fontSize: '10px', color: '#8C8075' }}>
+                        <div style={{ fontSize: '10px', color: 'var(--text-3)' }}>
                           {r.currency === 'USD'
                             ? `≈ ${(r.total * exchangeRate).toLocaleString()} ៛`
                             : `≈ $${(r.total / exchangeRate).toFixed(2)}`}
                         </div>
                       </td>
                       <td style={{ padding: '14px 16px', textAlign: 'center' }}>
-                        <button type="button" style={{ background: 'none', border: 'none', color: '#7A222B', fontWeight: 700, cursor: 'pointer', fontSize: '12px' }}>
+                        <button className={`${styles.btnLink}`} type="button">
                           Inspect →
                         </button>
                       </td>
