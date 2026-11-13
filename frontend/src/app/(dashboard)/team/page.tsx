@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Users,
   RefreshCw,
@@ -25,6 +25,37 @@ function formatDate(iso?: string | null): string {
   // Backend sends UTC without a zone suffix; treat it as UTC.
   const d = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : `${iso}Z`);
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}
+
+/** Matches the backend's per-invite resend cooldown (1 per 2 minutes). */
+const RESEND_COOLDOWN_SECONDS = 120;
+
+/** A seconds countdown; `start(n)` begins counting down from n. */
+function useCountdown() {
+  const [until, setUntil] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (until === null) return;
+    const id = setInterval(() => {
+      const t = Date.now();
+      setNow(t);
+      if (t >= until) setUntil(null);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [until]);
+
+  const remaining = until === null ? 0 : Math.max(0, Math.ceil((until - now) / 1000));
+  const start = (seconds: number) => {
+    const t = Date.now();
+    setNow(t);
+    setUntil(t + seconds * 1000);
+  };
+  return { remaining, start };
+}
+
+function formatCountdown(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
 function inviteLink(id: string): string {
@@ -161,6 +192,7 @@ function PendingInviteRow({ invite, onChanged }: { invite: PendingInvite; onChan
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
+  const resendCooldown = useCountdown();
 
   const copy = async () => {
     try {
@@ -172,13 +204,17 @@ function PendingInviteRow({ invite, onChanged }: { invite: PendingInvite; onChan
     }
   };
 
-  const act = async (request: () => Promise<Response>) => {
+  const act = async (
+    request: () => Promise<Response>,
+    onResult?: (res: Response, data: { success?: boolean; retryAfter?: number }) => void
+  ) => {
     setBusy(true);
     setError('');
     setInfo('');
     try {
       const res = await request();
       const data = await res.json();
+      onResult?.(res, data);
       if (!data.success) setError(data.error || data.detail || 'Something went wrong.');
       else if (data.emailSent !== undefined) {
         if (data.emailSent) setInfo('Email sent.');
@@ -192,7 +228,15 @@ function PendingInviteRow({ invite, onChanged }: { invite: PendingInvite; onChan
     }
   };
 
-  const resend = () => act(() => fetch(`/api/workspace/invites/${invite.id}/resend`, { method: 'POST' }));
+  // After a resend (or if the server says to wait), lock the button and count down.
+  const resend = () =>
+    act(
+      () => fetch(`/api/workspace/invites/${invite.id}/resend`, { method: 'POST' }),
+      (res, data) => {
+        if (res.status === 429) resendCooldown.start(data.retryAfter ?? 60);
+        else if (data.success) resendCooldown.start(RESEND_COOLDOWN_SECONDS);
+      }
+    );
   const cancel = () => {
     if (!confirm(`Cancel the invite for ${invite.email}? The link will stop working.`)) return;
     act(() =>
@@ -234,8 +278,23 @@ function PendingInviteRow({ invite, onChanged }: { invite: PendingInvite; onChan
             {copied ? 'Copied!' : 'Copy link'}
           </button>
         )}
-        <button type="button" className={styles.btnOutlineWarm} onClick={resend} disabled={busy} title="Email the invite again and give it another 7 days">
-          <RotateCw size={13} /> {invite.isExpired ? 'Renew' : 'Resend'}
+        <button
+          type="button"
+          className={styles.btnOutlineWarm}
+          onClick={resend}
+          disabled={busy || resendCooldown.remaining > 0}
+          title={
+            resendCooldown.remaining > 0
+              ? 'You can resend this invite again when the timer ends'
+              : 'Email the invite again and give it another 7 days'
+          }
+        >
+          <RotateCw size={13} />{' '}
+          {resendCooldown.remaining > 0
+            ? `Resend in ${formatCountdown(resendCooldown.remaining)}`
+            : invite.isExpired
+              ? 'Renew'
+              : 'Resend'}
         </button>
         <button type="button" className={styles.btnDangerSm} onClick={cancel} disabled={busy}>
           Cancel

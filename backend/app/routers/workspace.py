@@ -17,6 +17,17 @@ from app.schemas.workspace import (
     InviteDetails,
 )
 from app.core.dependencies import get_current_user, require_owner
+from app.core.rate_limit import (
+    limiter,
+    ip_key,
+    invite_key,
+    WORKSPACE_CREATE_LIMIT,
+    INVITE_SEND_LIMIT,
+    INVITE_RESEND_PER_INVITE,
+    INVITE_RESEND_TOTAL,
+    INVITE_VIEW_LIMIT,
+    INVITE_ACCEPT_LIMIT,
+)
 from app.routers.auth import set_session_cookie
 from app.config import settings
 from app.services.email import email_enabled, send_invite_email
@@ -211,7 +222,9 @@ def update_workspace(
 
 
 @router.post("/create")
+@limiter.limit(WORKSPACE_CREATE_LIMIT)
 def create_workspace(
+    request: Request,
     payload: WorkspaceCreateRequest,
     response: Response,
     current_user: User = Depends(get_current_user),
@@ -308,7 +321,9 @@ def get_usage(
 # ---------------------------------------------------------------------------
 
 @router.post("/invite")
+@limiter.limit(INVITE_SEND_LIMIT)  # sends an email
 def invite_by_email(
+    request: Request,
     payload: WorkspaceInviteRequest,
     current_user: User = Depends(require_owner),
     db: Session = Depends(get_db),
@@ -398,6 +413,7 @@ def list_my_invites(
 
 
 @router.get("/invites/{invite_id}")
+@limiter.limit(INVITE_VIEW_LIMIT, key_func=ip_key)
 def get_invite(invite_id: str, request: Request, db: Session = Depends(get_db)):
     """
     Details for the /join/<id> page. Works signed out too (the id is an unguessable UUID),
@@ -426,8 +442,10 @@ def get_invite(invite_id: str, request: Request, db: Session = Depends(get_db)):
 
 
 @router.post("/invites/{invite_id}/accept")
+@limiter.limit(INVITE_ACCEPT_LIMIT)
 def accept_invite(
     invite_id: str,
+    request: Request,
     response: Response,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -465,8 +483,11 @@ def accept_invite(
 
 
 @router.post("/invites/{invite_id}/resend")
+@limiter.limit(INVITE_RESEND_PER_INVITE, key_func=invite_key)  # 2-minute cooldown per invite
+@limiter.limit(INVITE_RESEND_TOTAL)  # sends an email
 def resend_invite(
     invite_id: str,
+    request: Request,
     current_user: User = Depends(require_owner),
     db: Session = Depends(get_db),
 ):

@@ -6,9 +6,11 @@ import logging
 
 from app.config import settings
 from app.core.dependencies import get_current_user
+from app.core.rate_limit import limiter, rate_limit_exceeded_handler, global_rate_limit
 from app.core.uploads import find_receipt_image
 from app.models.entities import User
 from app.routers import auth, scan, receipts, workspace, export
+from slowapi.errors import RateLimitExceeded
 
 # Configure structured logging
 logging.basicConfig(
@@ -25,6 +27,7 @@ app = FastAPI(
     description="Enterprise dual-currency expense ledger & receipt OCR backend for Cambodia.",
     docs_url="/docs",
     redoc_url="/redoc",
+    dependencies=[Depends(global_rate_limit)],  # 120/min per user safety net
 )
 
 # 1. CORS Configuration (Explicit Whitelist with Credentials Support)
@@ -35,6 +38,11 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
+
+# Rate limiting (see app/core/rate_limit.py): per-endpoint decorators plus the
+# app-wide `global_rate_limit` dependency above.
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
 
 
 # 2. Defense-in-Depth: Security Headers Middleware (Google Tech Standard)

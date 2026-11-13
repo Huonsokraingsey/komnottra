@@ -32,6 +32,8 @@ export async function POST(req: NextRequest) {
           error: detail || data.error || 'Scan failed',
           // Lets the scan screens stop a batch and show the upgrade message.
           limitReached: backendRes.headers.get('x-komnottra-error') === 'PLAN_LIMIT',
+          // Set when scanning too fast (HTTP 429): seconds until scanning works again.
+          retryAfter: backendRes.status === 429 ? data.retry_after : undefined,
         },
         { status: backendRes.status }
       );

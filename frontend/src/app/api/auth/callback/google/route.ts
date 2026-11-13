@@ -44,6 +44,7 @@ export async function GET(req: NextRequest) {
 
     if (!backendRes.ok) {
       const data = await backendRes.json().catch(() => ({}));
+      if (backendRes.status === 429) return fail('rate_limited');
       return fail(typeof data.detail === 'string' ? data.detail : 'google_failed');
     }
 

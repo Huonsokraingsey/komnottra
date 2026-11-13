@@ -13,6 +13,7 @@ const LOGIN_ERRORS: Record<string, string> = {
   google_state_mismatch: 'Your sign-in session expired. Please try again.',
   google_email_unverified: 'Your Google account email is not verified.',
   google_failed: 'Could not sign in with Google. Please try again.',
+  rate_limited: 'Too many sign-in attempts. Please wait a minute and try again.',
 };
 
 function LoginForm() {

@@ -30,7 +30,12 @@ export async function GET(req: NextRequest) {
 
     if (!backendRes.ok) {
       const data = await backendRes.json().catch(() => ({}));
-      const code = data.detail === 'google_not_configured' ? 'google_not_configured' : 'google_failed';
+      const code =
+        backendRes.status === 429
+          ? 'rate_limited'
+          : data.detail === 'google_not_configured'
+            ? 'google_not_configured'
+            : 'google_failed';
       return NextResponse.redirect(`${origin}/login?error=${code}`);
     }
 
