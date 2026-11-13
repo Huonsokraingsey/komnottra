@@ -7,8 +7,8 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models.entities import Receipt, User, Workspace
-from app.core.dependencies import get_current_user
+from app.models.entities import Receipt
+from app.core.dependencies import WorkspaceContext, get_workspace_context
 from app.services.excel_export import (
     generate_expense_ledger_excel,
     generate_gdt_sales_record_excel,
@@ -52,7 +52,7 @@ def export_excel(
     template: Optional[str] = Query("ledger", alias="template"),
     status_filter: Optional[str] = Query(None, alias="status"),
     month: Optional[str] = Query(None, alias="month", description="YYYY-MM"),
-    current_user: User = Depends(get_current_user),
+    ctx: WorkspaceContext = Depends(get_workspace_context),
     db: Session = Depends(get_db),
 ):
     """
@@ -61,18 +61,13 @@ def export_excel(
     2. GDT Monthly Sales Record (approved income receipts)
     3. GDT Monthly Purchase Record (approved expense receipts)
     """
-    if not current_user.workspace_id:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Must belong to an active workspace to export.")
+    workspace = ctx.workspace
 
-    workspace = db.query(Workspace).filter(Workspace.id == current_user.workspace_id).first()
-    if not workspace:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found.")
-
-    # Anyone in the workspace can download; members already see every receipt.
+    # Anyone in the workspace can download, locked workspaces included: members already see every receipt.
     is_gdt = template in SALES_TEMPLATES or template in PURCHASE_TEMPLATES
     period = _parse_month(month, required=is_gdt)
 
-    query = db.query(Receipt).filter(Receipt.workspace_id == current_user.workspace_id)
+    query = db.query(Receipt).filter(Receipt.workspace_id == workspace.id)
     if is_gdt:
         # Tax records only ever contain approved receipts.
         query = query.filter(Receipt.status.in_(["APPROVED", "REIMBURSED"]))

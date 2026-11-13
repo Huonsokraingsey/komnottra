@@ -7,6 +7,7 @@ the folder is chosen from the signed-in user's workspace when the photo is serve
 """
 import os
 import re
+import shutil
 from typing import Optional
 
 from app.config import settings
@@ -50,3 +51,11 @@ def find_receipt_image(workspace_id: Optional[str], filename: str) -> Optional[s
     if os.path.splitext(path)[1].lower() not in SERVABLE_EXTENSIONS or not os.path.isfile(path):
         return None
     return path
+
+
+def delete_workspace_images(workspace_id: str) -> None:
+    """Removes a deleted workspace's photo folder. A missing folder is fine."""
+    try:
+        shutil.rmtree(_workspace_dir(workspace_id), ignore_errors=True)
+    except ValueError:
+        pass

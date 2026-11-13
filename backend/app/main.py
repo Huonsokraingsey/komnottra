@@ -5,10 +5,9 @@ import os
 import logging
 
 from app.config import settings
-from app.core.dependencies import get_current_user
+from app.core.dependencies import WorkspaceContext, get_workspace_context
 from app.core.rate_limit import limiter, rate_limit_exceeded_handler, global_rate_limit
 from app.core.uploads import find_receipt_image
-from app.models.entities import User
 from app.routers import auth, scan, receipts, workspace, export, plans
 from slowapi.errors import RateLimitExceeded
 
@@ -71,13 +70,13 @@ os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
 
 
 @app.get("/uploads/{filename}")
-def serve_upload(filename: str, current_user: User = Depends(get_current_user)):
+def serve_upload(filename: str, ctx: WorkspaceContext = Depends(get_workspace_context)):
     """
-    Receipt photos, only for people signed in to the workspace that owns them.
-    The file is looked up in the signed-in user's own workspace folder, so a link
-    to another company's photo simply isn't found.
+    Receipt photos, only for members of the workspace that owns them.
+    The file is looked up in the folder of the workspace the user is working in,
+    so a link to another company's photo simply isn't found.
     """
-    path = find_receipt_image(current_user.workspace_id, filename)
+    path = find_receipt_image(ctx.workspace.id, filename)
     if not path:
         return JSONResponse(status_code=404, content={"error": "File not found"})
     return FileResponse(

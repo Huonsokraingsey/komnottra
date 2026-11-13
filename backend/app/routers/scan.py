@@ -5,9 +5,8 @@ import json
 import base64
 from datetime import datetime
 from app.database import get_db
-from app.models.entities import Workspace, User
 from app.schemas.scan import ScanResponse, ExtractedReceiptData
-from app.core.dependencies import get_current_user
+from app.core.dependencies import WorkspaceContext, require_unlocked
 from app.core.rate_limit import limiter, SCAN_LIMIT
 from app.core.sanitize import validate_and_sanitize_image
 from app.core.uploads import save_receipt_image
@@ -24,19 +23,15 @@ async def scan_receipt(
     file: Optional[UploadFile] = File(None),
     categories: Optional[str] = Form(None),
     departments: Optional[str] = Form(None),
-    current_user: User = Depends(get_current_user),
+    ctx: WorkspaceContext = Depends(require_unlocked),
     db: Session = Depends(get_db),
 ):
     """
     Scans a receipt image using Google Gemini Vision AI. Requires sign-in, and each
-    successful scan counts toward the workspace's monthly plan limit.
+    successful scan counts toward the workspace owner's monthly receipts, shared by all their workspaces.
     Hardened with Magic Byte verification, EXIF stripping, and path traversal defenses.
     """
-    if not current_user.workspace_id:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Create or join a workspace before scanning.")
-    workspace = db.query(Workspace).filter(Workspace.id == current_user.workspace_id).first()
-    if not workspace:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found.")
+    workspace = ctx.workspace
 
     image_bytes = b""
     content_type = "image/jpeg"
@@ -119,7 +114,7 @@ async def scan_receipt(
         )
     except Exception:
         # Failed scans don't count toward the limit.
-        refund_scan(db, workspace.id, usage_month)
+        refund_scan(db, workspace, usage_month)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="We couldn't read this receipt right now. Please try again.",
@@ -131,7 +126,7 @@ async def scan_receipt(
         return ScanResponse(success=True, extracted=ExtractedReceiptData(**ocr_result))
 
     # Gemini couldn't read it: give the scan back and let the user fill it in by hand.
-    refund_scan(db, workspace.id, usage_month)
+    refund_scan(db, workspace, usage_month)
     fallback = ExtractedReceiptData(
         vendor="",
         receiptNo="",

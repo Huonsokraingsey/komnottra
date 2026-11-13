@@ -1,9 +1,11 @@
+from dataclasses import dataclass
 from fastapi import Depends, HTTPException, status, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from typing import Optional
 from app.database import get_db
-from app.models.entities import User
+from app.models.entities import User, Workspace, WorkspaceMember
+from app.services.subscriptions import ensure_unlocked, get_subscription
 from app.core.security import decode_access_token
 from app.config import settings
 
@@ -61,14 +63,95 @@ def get_current_user(
     return user
 
 
-def require_owner(current_user: User = Depends(get_current_user)) -> User:
+def find_membership(db: Session, user_id: str, workspace_id: Optional[str]) -> Optional[WorkspaceMember]:
+    if not workspace_id:
+        return None
+    return db.query(WorkspaceMember).filter(
+        WorkspaceMember.user_id == user_id,
+        WorkspaceMember.workspace_id == workspace_id,
+    ).first()
+
+
+def resolve_current_membership(db: Session, user: User) -> Optional[WorkspaceMember]:
     """
-    Role-Based Access Control (RBAC):
-    Ensures that only WORKSPACE OWNERS can perform sensitive admin operations.
+    The workspace the user is working in: the one they last switched to if they're
+    still a member, otherwise their oldest membership (which then becomes current).
+    None when they aren't in any workspace yet.
     """
-    if current_user.role != "OWNER":
+    member = find_membership(db, user.id, user.current_workspace_id)
+    if member:
+        return member
+    member = (
+        db.query(WorkspaceMember)
+        .filter(WorkspaceMember.user_id == user.id)
+        .order_by(WorkspaceMember.created_at.asc(), WorkspaceMember.id.asc())
+        .first()
+    )
+    new_current = member.workspace_id if member else None
+    if user.current_workspace_id != new_current:
+        user.current_workspace_id = new_current
+        db.commit()
+    return member
+
+
+@dataclass
+class WorkspaceContext:
+    """Who is asking, which workspace they're working in, and their role there."""
+    user: User
+    workspace: Workspace
+    member: WorkspaceMember
+
+    @property
+    def role(self) -> str:
+        return self.member.role or "MEMBER"
+
+    @property
+    def is_owner(self) -> bool:
+        """OWNER role in this workspace (approve receipts, manage the team and settings)."""
+        return self.role == "OWNER"
+
+    @property
+    def is_plan_owner(self) -> bool:
+        """The account whose plan this workspace uses (choose active workspaces, delete it)."""
+        return self.workspace.owner_id == self.user.id
+
+
+def get_workspace_context(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> WorkspaceContext:
+    """
+    Every workspace endpoint goes through here. Access comes only from a membership row,
+    never from anything the browser sends. A downgrade that has come due is applied
+    first, so a workspace that should be locked already is.
+    """
+    member = resolve_current_membership(db, current_user)
+    if not member:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Create or join a workspace first.",
+        )
+    get_subscription(db, member.workspace.owner_id)
+    db.refresh(member.workspace)
+    return WorkspaceContext(user=current_user, workspace=member.workspace, member=member)
+
+
+def require_owner(ctx: WorkspaceContext = Depends(get_workspace_context)) -> WorkspaceContext:
+    """Only people with the OWNER role in the current workspace."""
+    if not ctx.is_owner:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Operation requires Workspace Owner privileges.",
+            detail="Only workspace owners can do this.",
         )
-    return current_user
+    return ctx
+
+
+def require_unlocked(ctx: WorkspaceContext = Depends(get_workspace_context)) -> WorkspaceContext:
+    """For anything that adds or changes data. Locked workspaces stay viewable and exportable."""
+    ensure_unlocked(ctx.workspace)
+    return ctx
+
+
+def require_unlocked_owner(ctx: WorkspaceContext = Depends(require_owner)) -> WorkspaceContext:
+    ensure_unlocked(ctx.workspace)
+    return ctx
