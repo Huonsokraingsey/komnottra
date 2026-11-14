@@ -3,17 +3,16 @@ Pricing plans and their limits. Change numbers here only; everything else reads 
 None means unlimited.
 
 A plan belongs to an account (the person who owns workspaces), not to a workspace:
-receipts are one monthly allowance shared by all of the owner's workspaces, and the
-plan caps how many workspaces they can own. The users limit applies per workspace.
+receipts are one allowance per billing period, shared by all of the owner's workspaces,
+and the plan caps how many workspaces they can own. The users limit applies per workspace.
 """
-from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional, TypedDict
 
 
 class PlanLimits(TypedDict):
     name: str
     price: Optional[int]  # USD per month; None means "Custom" (talk to us)
-    receipts: Optional[int]  # scans per calendar month (Cambodia time), shared by all the owner's workspaces
+    receipts: Optional[int]  # scans per billing period (one month), shared by all the owner's workspaces
     workspaces: Optional[int]  # workspaces the owner can have, locked ones included
     users: Optional[int]  # per workspace: members plus pending invites
     features: List[str]  # extra lines on the pricing page; receipts and users are listed from the limits
@@ -61,7 +60,10 @@ PLANS: Dict[str, PlanLimits] = {
 }
 DEFAULT_PLAN = "FREE"
 
-CAMBODIA_TZ = timezone(timedelta(hours=7))
+# Billing (see app/services/billing.py). There is no grace period: a paid plan that
+# isn't renewed by its billing date goes to Free that day.
+REMIND_DAYS = 7  # the renewal banner and email start this many days before the billing date
+MIN_CHARGE_CENTS = 100  # an upgrade costs at least $1.00, so nobody is asked to pay a few cents
 
 
 def plan_key(subscription) -> str:
@@ -87,7 +89,7 @@ def _with_override(override, plan_value: Optional[int]) -> Optional[int]:
 
 
 def receipt_limit(subscription) -> Optional[int]:
-    """Monthly scans shared by all the owner's workspaces."""
+    """Scans per billing period, shared by all the owner's workspaces."""
     return _with_override(getattr(subscription, "receipt_limit_override", None),
                           PLANS[plan_key(subscription)]["receipts"])
 
@@ -107,19 +109,7 @@ def public_plans() -> List[dict]:
     return [{"key": key, **plan, "features": list(plan["features"])} for key, plan in PLANS.items()]
 
 
-def current_month(now: Optional[datetime] = None) -> str:
-    """This month as YYYY-MM in Cambodia time, so usage resets at midnight on the 1st in Phnom Penh."""
-    now = now or datetime.now(CAMBODIA_TZ)
-    return now.astimezone(CAMBODIA_TZ).strftime("%Y-%m")
-
-
-def today(now: Optional[datetime] = None) -> str:
-    """Today as YYYY-MM-DD in Cambodia time."""
-    return (now or datetime.now(CAMBODIA_TZ)).astimezone(CAMBODIA_TZ).strftime("%Y-%m-%d")
-
-
-def next_reset_date(now: Optional[datetime] = None) -> str:
-    """The 1st of next month (Cambodia time) as YYYY-MM-DD."""
-    now = (now or datetime.now(CAMBODIA_TZ)).astimezone(CAMBODIA_TZ)
-    year, month = (now.year + 1, 1) if now.month == 12 else (now.year, now.month + 1)
-    return f"{year}-{month:02d}-01"
+def price_cents(key: str) -> Optional[int]:
+    """Monthly price in US cents; None for plans priced per customer (Enterprise)."""
+    price = PLANS[key]["price"]
+    return None if price is None else int(price) * 100

@@ -17,7 +17,7 @@ async function fetchPlanUsage(): Promise<PlanUsage> {
 }
 
 /**
- * The workspace owner's plan and this month's usage, shared by every page that shows it (one cached copy).
+ * The workspace owner's plan and this billing period's usage, shared by every page that shows it (one cached copy).
  * Call refresh() after a scan or an invite. If it fails to load, usage is simply
  * not shown; the backend still enforces the limits.
  */
@@ -46,7 +46,12 @@ export function formatResetDate(isoDate: string): string {
   return `${d} ${month}`;
 }
 
-/** Receipts left this month, or null when the plan is unlimited. */
+/** "$30.00" from 3000 cents. */
+export function formatPrice(cents: number): string {
+  return `$${(cents / 100).toFixed(2)}`;
+}
+
+/** Receipts left in this billing period, or null when the plan is unlimited. */
 export function receiptsLeft(usage: PlanUsage | null): number | null {
   if (!usage || usage.receiptsLimit === null) return null;
   return Math.max(0, usage.receiptsLimit - usage.receiptsUsed);

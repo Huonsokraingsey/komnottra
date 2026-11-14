@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     RESEND_API_KEY: Optional[str] = None
     EMAIL_FROM: Optional[str] = None  # e.g. "Komnottra <invites@komnottra.org>"
     APP_URL: Optional[str] = None  # public site URL, used for links in emails
+    # Where customers reply to pay or ask about billing (until online payment exists).
+    BILLING_CONTACT_EMAIL: Optional[str] = None
 
     # Rate limiting. REDIS_URL is shared by all API workers; without it, counts are kept
     # in memory per worker (fine for local dev and tests, not for production).

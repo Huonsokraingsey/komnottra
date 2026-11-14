@@ -513,7 +513,7 @@ function ScanContent() {
     }
     if (usage && left === 0) {
       setLimitMessage(
-        `All ${usage.receiptsLimit} receipts on the ${usage.planName} plan have been used this month. ` +
+        `All ${usage.receiptsLimit} receipts on the ${usage.planName} plan have been used this billing period. ` +
           `Scanning resumes on ${formatResetDate(usage.resetsOn)}.`
       );
       clearFileInputs();
@@ -814,7 +814,7 @@ function ScanContent() {
         <div className={pageStyles.reportsWarning} role="status" style={{ marginBottom: 0 }}>
           <AlertTriangle size={18} />
           <span>
-            <b>{left} receipt{left === 1 ? '' : 's'} left this month</b> on the {usage.planName} plan
+            <b>{left} receipt{left === 1 ? '' : 's'} left this period</b> on the {usage.planName} plan
             {usage.workspacesUsed > 1 ? ', shared with the owner’s other workspaces' : ''}. It resets on{' '}
             {formatResetDate(usage.resetsOn)}.
           </span>

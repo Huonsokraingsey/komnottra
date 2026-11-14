@@ -1,19 +1,23 @@
 """
 Plans belong to the account that owns the workspaces: one shared receipt allowance,
-a cap on how many workspaces, scheduled downgrades, and locked workspaces.
+a cap on how many workspaces, downgrades at the next billing date, and locked workspaces.
 People can belong to several workspaces, with a role in each.
+(The billing rules themselves are tested in test_billing.py.)
 """
 import io
+from datetime import timedelta
 from unittest.mock import AsyncMock, patch
 
 import pytest
 from PIL import Image
 
 from app.config import settings
-from app.core.plans import next_reset_date
+from app.core.billing_dates import add_months, period_from, today_kh
 from app.core.rate_limit import limiter
 from app.models.entities import Receipt, Workspace
-from app.services.subscriptions import change_plan, get_subscription
+from app.services.billing import next_period_paid
+from app.services.payments import record_payment
+from app.services.subscriptions import get_subscription, set_plan_now
 from tests.conftest import auth_headers
 
 
@@ -55,14 +59,25 @@ def _me(client, user):
         client.cookies.clear()
 
 
-def _set_plan(db, user, plan, now=False):
-    change_plan(db, get_subscription(db, user.id), plan, now=now)
+def _set_plan(db, user, plan):
+    """Put the account on a plan straight away (admin set-plan, no payment)."""
+    set_plan_now(db, get_subscription(db, user.id), plan)
 
 
-def _make_due(db, user):
-    """Pretend the 1st of next month has arrived for a scheduled change."""
+def _reach_billing_date(db, user):
+    """
+    Pretend today is the account's billing date: the period ended yesterday. Whatever
+    was paid for the next period stays paid; otherwise nothing is.
+    """
     sub = get_subscription(db, user.id)
-    sub.scheduled_for = "2000-01-01"
+    t = today_kh()
+    paid_next = next_period_paid(sub)
+    sub.billing_day = t.day
+    sub.period_start, sub.period_end = add_months(t, -1, t.day), t - timedelta(days=1)
+    if paid_next:
+        sub.paid_until = period_from(t, t.day)[1]
+    elif sub.paid_until:
+        sub.paid_until = sub.period_end
     db.commit()
 
 
@@ -226,33 +241,35 @@ def test_members_do_not_see_the_owners_other_workspaces(client, db, make_user, m
     member = make_user("m@co.test", workspace=ws)
     usage = client.get("/api/workspace/usage", headers=auth_headers(member)).json()["usage"]
     assert usage["workspaces"] is None and not usage["isPlanOwner"]
+    assert usage["billing"] is None  # the bill is the owner's business
 
 
 # ---------------------------------------------------------------------------
-# Upgrades now, downgrades on the 1st, locked workspaces
+# Upgrades now, downgrades at the next billing date, locked workspaces
 # ---------------------------------------------------------------------------
 
 def _owner_with_three(client, db, make_user):
     owner = make_user("owner@co.test")
-    _set_plan(db, owner, "GROWTH")
+    record_payment(db, get_subscription(db, owner.id), "GROWTH")
     ids = [_create(client, owner, n).json()["workspace"]["id"] for n in ("A", "B", "C")]
     return owner, ids
 
 
-def test_downgrade_waits_for_the_first_of_next_month(client, db, make_user):
+def test_paying_for_a_cheaper_plan_switches_at_the_next_billing_date(client, db, make_user):
     owner, ids = _owner_with_three(client, db, make_user)
-    _set_plan(db, owner, "SMART")
+    record_payment(db, get_subscription(db, owner.id), "SMART")
 
     usage = client.get("/api/workspace/usage", headers=auth_headers(owner)).json()["usage"]
     assert usage["plan"] == "GROWTH"
-    assert usage["scheduledChange"] == {"plan": "SMART", "planName": "Smart", "on": next_reset_date()}
+    assert usage["billing"]["nextPlan"] == {"plan": "SMART", "planName": "Smart"}
+    assert usage["billing"]["status"] == "active"  # the next period is paid
     assert not any(w.locked for w in db.query(Workspace).all())
 
 
 def test_when_the_downgrade_arrives_the_newest_workspaces_lock(client, db, make_user, gemini):
     owner, (a, b, c) = _owner_with_three(client, db, make_user)
-    _set_plan(db, owner, "SMART")
-    _make_due(db, owner)
+    record_payment(db, get_subscription(db, owner.id), "SMART")
+    _reach_billing_date(db, owner)
 
     me = _me(client, owner)
     assert {w["name"]: w["locked"] for w in me["workspaces"]} == {"A": False, "B": True, "C": True}
@@ -270,18 +287,35 @@ def test_when_the_downgrade_arrives_the_newest_workspaces_lock(client, db, make_
     assert _scan(client, owner).status_code == 200
 
 
+def test_an_unpaid_plan_goes_to_free_on_the_billing_date_and_paying_again_unlocks(client, db, make_user):
+    owner, (a, b, c) = _owner_with_three(client, db, make_user)
+    _reach_billing_date(db, owner)  # Growth's next period was never paid
+
+    usage = client.get("/api/workspace/usage", headers=auth_headers(owner)).json()["usage"]
+    assert usage["plan"] == "FREE" and usage["receiptsLimit"] == 30
+    assert usage["billing"]["ended"]["plan"] == "GROWTH"
+    assert {w["name"]: w["locked"] for w in usage["workspaces"]} == {"A": False, "B": True, "C": True}
+
+    record_payment(db, get_subscription(db, owner.id), "GROWTH")
+    db.expire_all()
+    assert not any(w.locked for w in db.query(Workspace).all())
+    usage = client.get("/api/workspace/usage", headers=auth_headers(owner)).json()["usage"]
+    assert usage["plan"] == "GROWTH" and usage["billing"]["ended"] is None
+    assert usage["resetsOn"] == usage["billing"]["renewsOn"]
+
+
 def test_upgrading_unlocks_straight_away(client, db, make_user):
     owner, _ = _owner_with_three(client, db, make_user)
-    _set_plan(db, owner, "SMART", now=True)
+    _set_plan(db, owner, "SMART")
     assert sum(w.locked for w in db.query(Workspace).all()) == 2
     _set_plan(db, owner, "GROWTH")
     db.expire_all()
     assert not any(w.locked for w in db.query(Workspace).all())
 
 
-def test_owner_chooses_which_workspace_stays_active_once_a_month(client, db, make_user):
+def test_owner_chooses_which_workspace_stays_active_once_per_billing_period(client, db, make_user):
     owner, (a, b, c) = _owner_with_three(client, db, make_user)
-    _set_plan(db, owner, "SMART", now=True)
+    _set_plan(db, owner, "SMART")
     h = auth_headers(owner)
 
     assert client.post("/api/workspace/active", headers=h, json={"workspaceIds": [a, c]}).status_code == 400  # must be 1
@@ -295,13 +329,13 @@ def test_owner_chooses_which_workspace_stays_active_once_a_month(client, db, mak
 
 def test_cannot_get_around_the_limit_by_creating_more_while_locked(client, db, make_user):
     owner, _ = _owner_with_three(client, db, make_user)
-    _set_plan(db, owner, "SMART", now=True)
+    _set_plan(db, owner, "SMART")
     assert _create(client, owner, "D").status_code == 403
 
 
 def test_deleting_a_workspace_frees_a_slot(client, db, make_user):
     owner, (a, b, c) = _owner_with_three(client, db, make_user)
-    _set_plan(db, owner, "SMART", now=True)  # A active, B and C locked
+    _set_plan(db, owner, "SMART")  # A active, B and C locked
     _set_plan(db, owner, "GROWTH")
     sub = get_subscription(db, owner.id)
     sub.workspace_limit_override = 2  # A and B active, C locked

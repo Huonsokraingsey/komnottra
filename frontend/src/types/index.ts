@@ -170,7 +170,7 @@ export interface Plan {
   popular: boolean;
 }
 
-/** One of the plan owner's workspaces, with this month's receipts (only the owner sees these). */
+/** One of the plan owner's workspaces, with this billing period's receipts (only the owner sees these). */
 export interface PlanWorkspace {
   id: string;
   name: string;
@@ -179,13 +179,29 @@ export interface PlanWorkspace {
 }
 
 /**
- * The workspace owner's plan and this month's usage (null limit = unlimited).
+ * Where the plan owner stands with paying (dates are YYYY-MM-DD, Cambodia time).
+ * free: nothing to pay. active: paid. due_soon: the next period isn't paid and starts within 7 days.
+ */
+export interface PlanBilling {
+  status: 'free' | 'active' | 'due_soon';
+  paidUntil: string | null;
+  renewsOn: string;
+  renewalPlan: PlanKey;
+  renewalPlanName: string;
+  renewalPriceCents: number | null; // null: priced per customer (Enterprise)
+  nextPlan: { plan: PlanKey; planName: string } | null; // a cheaper plan already paid for the next period
+  ended: { plan: PlanKey; planName: string; on: string } | null; // a paid plan that ran out unpaid
+}
+
+/**
+ * The workspace owner's plan and usage in their current billing period (null limit = unlimited).
  * Receipts are shared by all the owner's workspaces; users are per workspace.
  */
 export interface PlanUsage {
   plan: PlanKey;
   planName: string;
-  month: string;
+  periodStart: string;
+  periodEnd: string;
   receiptsUsed: number;
   receiptsLimit: number | null;
   workspaceReceiptsUsed: number;
@@ -193,12 +209,12 @@ export interface PlanUsage {
   usersLimit: number | null;
   workspacesUsed: number;
   workspacesLimit: number | null;
-  resetsOn: string;
-  scheduledChange: { plan: PlanKey; planName: string; on: string } | null;
+  resetsOn: string; // the next billing date
   locked: boolean;
   isPlanOwner: boolean;
   canChooseActive: boolean;
   workspaces: PlanWorkspace[] | null;
+  billing: PlanBilling | null; // only for the plan owner
 }
 
 /** A person in the workspace, as listed on the Team page. */
