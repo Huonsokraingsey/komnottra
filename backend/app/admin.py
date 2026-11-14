@@ -1,32 +1,47 @@
 """
-Admin commands for plans, run on the server until payments exist. A plan belongs to
-the account that owns the workspaces, so commands take that owner's email (or the
-name or id of one of their workspaces).
+Admin commands for plans and payments, run on the server. A plan belongs to the
+account that owns the workspaces, so commands take that owner's email (or the name or
+id of one of their workspaces).
 
   docker compose exec backend python -m app.admin list
-  docker compose exec backend python -m app.admin set-plan owner@company.com GROWTH
-  docker compose exec backend python -m app.admin set-plan owner@company.com SMART --now
+  docker compose exec backend python -m app.admin quote owner@company.com GROWTH
+  docker compose exec backend python -m app.admin pay owner@company.com GROWTH
+  docker compose exec backend python -m app.admin pay owner@company.com ENTERPRISE --amount 250
+  docker compose exec backend python -m app.admin payments owner@company.com
+  docker compose exec backend python -m app.admin set-plan owner@company.com SMART
   docker compose exec backend python -m app.admin set-receipts owner@company.com 5000
-  docker compose exec backend python -m app.admin set-receipts owner@company.com none
   docker compose exec backend python -m app.admin set-workspaces owner@company.com 10
 
-set-plan: upgrades start now; downgrades start on the 1st of next month (add --now to
-apply at once). Setting the plan they're already on cancels a scheduled change.
+pay: records a payment, exactly as the payment provider will. On Free, the plan starts
+  today (today becomes the billing day). A bigger plan upgrades now for the difference
+  by the day. The same or a cheaper plan pays for the next period. --amount (in USD)
+  overrides the price: required for Enterprise, 0 for a gift. --ref sets a reference.
+quote: shows what `pay` would do and cost, without doing it.
+set-plan: puts the account on a plan now for the rest of this period, with no payment
+  (corrections). It still has to be paid for after that, or it goes to Free.
 set-receipts / set-workspaces: a custom number for this customer (deals, Enterprise);
-`none` goes back to the plan's own number.
+  `none` goes back to the plan's own number.
 """
 import sys
-from typing import Optional
+from decimal import Decimal, InvalidOperation
+from typing import List, Optional
 
-from app.core.plans import plan_key, plan_name, receipt_limit, user_limit, workspace_limit
+from app.core.billing_dates import today_kh
+from app.core.plans import plan_name, receipt_limit, user_limit, workspace_limit
 from app.database import SessionLocal
 from app.models.entities import Subscription, User, Workspace
-from app.services.subscriptions import change_plan, get_subscription, owned_workspaces, sync_workspace_locks
+from app.services.billing import PaymentError, billing_status, quote, renewal_plan, renews_on
+from app.services.payments import payment_history, record_payment
+from app.services.subscriptions import get_subscription, owned_workspaces, set_plan_now, sync_workspace_locks
 from app.services.usage import scans_used, seats_used, workspace_scans
 
 
 def _fmt(limit) -> str:
     return "unlimited" if limit is None else str(limit)
+
+
+def _money(cents: Optional[int]) -> str:
+    return "custom" if cents is None else f"${cents / 100:,.2f}"
 
 
 def _find_owner(db, ref: str) -> User:
@@ -46,15 +61,28 @@ def _find_owner(db, ref: str) -> User:
 def _summary(db, user: User, sub: Subscription) -> str:
     owned = owned_workspaces(db, user.id)
     return (
-        f"{plan_name(sub)}: receipts {scans_used(db, user.id)}/{_fmt(receipt_limit(sub))} this month, "
+        f"{plan_name(sub)}: receipts {scans_used(db, user.id, sub.period_start)}/{_fmt(receipt_limit(sub))} this period, "
         f"workspaces {len(owned)}/{_fmt(workspace_limit(sub))}"
     )
 
 
+def _billing_line(sub: Subscription) -> str:
+    status = billing_status(sub, today_kh())
+    line = f"{status}, period {sub.period_start} to {sub.period_end}"
+    if sub.paid_until:
+        line += f", paid until {sub.paid_until}"
+    if sub.next_plan:
+        line += f", {sub.next_plan} from {renews_on(sub)}"
+    if status == "due_soon":
+        line += f", renews {renews_on(sub)} as {renewal_plan(sub)}"
+    return line
+
+
 def cmd_list(db) -> None:
-    owner_ids = [row[0] for row in db.query(Workspace.owner_id).distinct().all()]
+    owner_ids = {row[0] for row in db.query(Workspace.owner_id).distinct().all()}
+    owner_ids |= {row[0] for row in db.query(Subscription.user_id).all()}
     if not owner_ids:
-        print("No workspaces yet.")
+        print("No accounts with workspaces or plans yet.")
         return
     owners = db.query(User).filter(User.id.in_(owner_ids)).order_by(User.email).all()
     for user in owners:
@@ -64,23 +92,72 @@ def cmd_list(db) -> None:
             custom.append("custom receipts")
         if sub.workspace_limit_override is not None:
             custom.append("custom workspaces")
-        line = f"{user.email}  [{plan_key(sub)}]  {_summary(db, user, sub)}"
+        line = f"{user.email}  [{sub.plan}]  {_summary(db, user, sub)}"
         if custom:
             line += f"  ({', '.join(custom)})"
-        if sub.scheduled_plan:
-            line += f"  -> {sub.scheduled_plan} on {sub.scheduled_for}"
         print(line)
+        print(f"    billing: {_billing_line(sub)}")
         for w in owned_workspaces(db, user.id):
             state = "LOCKED" if w.locked else "active"
             users = f"{seats_used(db, w.id)}/{_fmt(user_limit(sub))}"
-            print(f"    {w.id}  {w.name[:30]:30}  {state:6}  receipts {workspace_scans(db, w.id):>5}  users {users}")
+            print(f"    {w.id}  {w.name[:30]:30}  {state:6}  receipts {workspace_scans(db, w.id, sub.period_start):>5}  users {users}")
 
 
-def cmd_set_plan(db, ref: str, plan: str, now: bool) -> None:
+def _parse_amount(value: str) -> int:
+    try:
+        cents = Decimal(value.lstrip("$")) * 100
+    except InvalidOperation:
+        sys.exit("Give the amount in USD, e.g. --amount 30 or --amount 12.50")
+    if cents < 0 or cents != cents.to_integral_value():
+        sys.exit("The amount must be zero or more, with at most 2 decimals.")
+    return int(cents)
+
+
+def cmd_quote(db, ref: str, plan: str) -> None:
     user = _find_owner(db, ref)
     sub = get_subscription(db, user.id)
     try:
-        message = change_plan(db, sub, plan, now=now)
+        q = quote(sub, plan, today_kh())
+    except PaymentError as exc:
+        sys.exit(str(exc))
+    print(f"{user.email}: {q.kind} {q.plan}, {_money(q.amount_cents)}, covers {q.covers_from} to {q.covers_to}")
+    print(f"  {q.note}")
+
+
+def cmd_pay(db, ref: str, plan: str, amount: Optional[str], provider_ref: Optional[str]) -> None:
+    user = _find_owner(db, ref)
+    sub = get_subscription(db, user.id)
+    try:
+        payment = record_payment(
+            db, sub, plan,
+            amount_cents=_parse_amount(amount) if amount is not None else None,
+            provider_ref=provider_ref,
+        )
+    except PaymentError as exc:
+        sys.exit(str(exc))
+    print(f"{user.email}: recorded {payment.kind} {payment.plan} {_money(payment.amount_cents)}, "
+          f"covers {payment.covers_from} to {payment.covers_to}")
+    print(f"  now {_summary(db, user, sub)}")
+    print(f"  billing: {_billing_line(sub)}")
+
+
+def cmd_payments(db, ref: str) -> None:
+    user = _find_owner(db, ref)
+    rows = payment_history(db, user.id)
+    if not rows:
+        print(f"{user.email}: no payments yet.")
+        return
+    for p in rows:
+        when = p.paid_at.strftime("%Y-%m-%d %H:%M") if p.paid_at else "-"
+        print(f"{when} UTC  {p.kind:8} {p.plan:10} {_money(p.amount_cents):>10}  {p.covers_from} to {p.covers_to}"
+              f"  {p.provider}{' ' + p.provider_ref if p.provider_ref else ''}")
+
+
+def cmd_set_plan(db, ref: str, plan: str) -> None:
+    user = _find_owner(db, ref)
+    sub = get_subscription(db, user.id)
+    try:
+        message = set_plan_now(db, sub, plan)
     except ValueError as exc:
         sys.exit(str(exc))
     print(f"{user.email}: {message}")
@@ -104,7 +181,7 @@ def cmd_set_receipts(db, ref: str, value: str) -> None:
     sub = get_subscription(db, user.id)
     sub.receipt_limit_override = _parse_override(value)
     db.commit()
-    print(f"{user.email}: receipts are now {_fmt(receipt_limit(sub))}/month, shared by their workspaces")
+    print(f"{user.email}: receipts are now {_fmt(receipt_limit(sub))} per billing period, shared by their workspaces")
 
 
 def cmd_set_workspaces(db, ref: str, value: str) -> None:
@@ -116,19 +193,38 @@ def cmd_set_workspaces(db, ref: str, value: str) -> None:
     print(f"{user.email}: {_summary(db, user, sub)}")
 
 
+def _take_option(args: List[str], name: str) -> Optional[str]:
+    """Removes `--name value` from args and returns value (None when absent)."""
+    if name not in args:
+        return None
+    i = args.index(name)
+    if i + 1 >= len(args):
+        sys.exit(f"{name} needs a value.")
+    value = args[i + 1]
+    del args[i:i + 2]
+    return value
+
+
 def main(argv) -> None:
-    args = [a for a in argv[1:] if a != "--now"]
-    now = "--now" in argv[1:]
+    args = list(argv[1:])
     if not args or args[0] in ("-h", "--help", "help"):
         print(__doc__)
         return
+    amount = _take_option(args, "--amount")
+    provider_ref = _take_option(args, "--ref")
     db = SessionLocal()
     try:
         cmd = args[0]
         if cmd == "list" and len(args) == 1:
             cmd_list(db)
+        elif cmd == "quote" and len(args) == 3:
+            cmd_quote(db, args[1], args[2])
+        elif cmd == "pay" and len(args) == 3:
+            cmd_pay(db, args[1], args[2], amount, provider_ref)
+        elif cmd == "payments" and len(args) == 2:
+            cmd_payments(db, args[1])
         elif cmd == "set-plan" and len(args) == 3:
-            cmd_set_plan(db, args[1], args[2], now)
+            cmd_set_plan(db, args[1], args[2])
         elif cmd == "set-receipts" and len(args) == 3:
             cmd_set_receipts(db, args[1], args[2])
         elif cmd == "set-workspaces" and len(args) == 3:

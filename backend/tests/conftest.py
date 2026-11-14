@@ -94,8 +94,8 @@ def owner_with_invites(db, make_user, make_workspace):
     owner = make_user("owner@acme.test")
     ws = make_workspace("Acme", owner)
     # The Free plan has one seat; these tests are about rate limits, not seats.
-    from app.services.subscriptions import change_plan, get_subscription
-    change_plan(db, get_subscription(db, owner.id), "SMART")
+    from app.services.subscriptions import get_subscription, set_plan_now
+    set_plan_now(db, get_subscription(db, owner.id), "SMART")
     invites = []
     for email in ("dara@acme.test", "sokha@acme.test"):
         inv = WorkspaceInvite(workspace_id=ws.id, email=email, role="MEMBER", invited_by_id=owner.id)

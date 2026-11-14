@@ -38,12 +38,39 @@ services:
       - APP_URL               # used for links in invite emails
       - RESEND_API_KEY        # optional: invite emails are skipped without it
       - EMAIL_FROM
+      - BILLING_CONTACT_EMAIL # optional: where customers reply to pay
     volumes:
       - ./backend/uploads:/app/uploads
     depends_on:
       db:
         condition: service_healthy
       redis:
+        condition: service_healthy
+
+  # The daily billing run (app/jobs/billing_daily.py): moves unpaid plans to Free on their
+  # billing date and sends renewal / plan-ended emails. Same image as the API; it starts
+  # after the API is healthy, so migrations have already run.
+  billing:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: komnottra-billing
+    restart: unless-stopped
+    command: ["python", "-m", "app.jobs.billing_daily"]
+    healthcheck:
+      disable: true
+    environment:
+      - ENVIRONMENT
+      - DATABASE_URL=postgresql://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required in .env}@db:5432/komnottra
+      - SECRET_KEY=${JWT_SECRET:?JWT_SECRET is required in .env}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:?GEMINI_API_KEY is required in .env}
+      - GEMINI_MODEL=${GEMINI_MODEL:?GEMINI_MODEL is required in .env}
+      - APP_URL
+      - RESEND_API_KEY
+      - EMAIL_FROM
+      - BILLING_CONTACT_EMAIL
+    depends_on:
+      backend:
         condition: service_healthy
 
   # Shared rate-limit counters for all API workers. Temporary data only: nothing is

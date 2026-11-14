@@ -29,6 +29,7 @@ import { EditReceiptModal } from '@/components/modals/EditReceiptModal';
 import { LightboxModal } from '@/components/modals/LightboxModal';
 import { WebcamModal } from '@/components/modals/WebcamModal';
 import { OnboardingWizard } from '@/components/onboarding/OnboardingWizard';
+import { BillingBanner } from '@/components/BillingBanner';
 import { ReceiptIcon } from '@/components/ReceiptIcon';
 import pageStyles from '@/app/page.module.css';
 import styles from '@/styles/dashboard.module.css';
@@ -297,6 +298,9 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
           </span>
         </div>
       )}
+
+      {/* Plan owner: renewal due soon, or the plan ended unpaid */}
+      <BillingBanner />
 
       {/* Real-time feedback banner */}
       {settingsNotice && <div className={pageStyles.settingsAlertNotice}>{settingsNotice}</div>}

@@ -1,9 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { CalendarClock, Gauge, Lock } from 'lucide-react';
-import type { PlanUsage, PlanWorkspace } from '@/types';
-import { formatResetDate, useChooseActiveWorkspaces } from '@/lib/usePlanUsage';
+import type { PlanBilling, PlanUsage, PlanWorkspace } from '@/types';
+import { formatPrice, formatResetDate, useChooseActiveWorkspaces } from '@/lib/usePlanUsage';
 import styles from '@/app/page.module.css';
 import ds from '@/styles/dashboard.module.css';
 
@@ -35,7 +35,7 @@ function Meter({ label, used, limit, warn = true }: { label: string; used: numbe
   );
 }
 
-/** The plan owner's workspaces: receipts each used this month, and which are locked. */
+/** The plan owner's workspaces: receipts each used this billing period, and which are locked. */
 function WorkspaceBreakdown({ workspaces }: { workspaces: PlanWorkspace[] }) {
   return (
     <ul className={styles.usageWorkspaceList}>
@@ -56,7 +56,7 @@ function WorkspaceBreakdown({ workspaces }: { workspaces: PlanWorkspace[] }) {
 
 /**
  * Shown when the plan covers fewer workspaces than the owner has: pick which stay active.
- * The others stay viewable and exportable. Allowed once a month.
+ * The others stay viewable and exportable. Allowed once per billing period.
  */
 function ChooseActive({ usage, workspaces, limit }: { usage: PlanUsage; workspaces: PlanWorkspace[]; limit: number }) {
   const choose = useChooseActiveWorkspaces();
@@ -86,8 +86,8 @@ function ChooseActive({ usage, workspaces, limit }: { usage: PlanUsage; workspac
       <p className={styles.usageNote}>
         The others are locked: everyone can still view and export their receipts, but nothing new can be added.
         {usage.canChooseActive
-          ? ' You can change this once a month.'
-          : ` You've already changed this month. You can change again on ${formatResetDate(usage.resetsOn)}.`}
+          ? ' You can change this once per billing period.'
+          : ` You've already changed this billing period. You can change again on ${formatResetDate(usage.resetsOn)}.`}
       </p>
       <div className={styles.usageChooseList} role="group" aria-label="Active workspaces">
         {workspaces.map((w) => (
@@ -130,6 +130,45 @@ function ChooseActive({ usage, workspaces, limit }: { usage: PlanUsage; workspac
   );
 }
 
+/** The plan owner's billing: paid until when, and what happens on the next billing date. */
+function BillingStatus({ billing }: { billing: PlanBilling }) {
+  const renews = formatResetDate(billing.renewsOn);
+  let text: ReactNode;
+  if (billing.status === 'free') {
+    text = billing.ended ? (
+      <>
+        Your <b>{billing.ended.planName}</b> plan ended on {formatResetDate(billing.ended.on)} because it wasn&apos;t
+        renewed. Pay for a plan again and your workspaces unlock straight away.
+      </>
+    ) : (
+      <>Free plan: nothing to pay. Receipts reset on {renews}.</>
+    );
+  } else if (billing.nextPlan) {
+    text = (
+      <>
+        Paid until {formatResetDate(billing.paidUntil ?? billing.renewsOn)}. Your plan changes to{' '}
+        <b>{billing.nextPlan.planName}</b> on {renews} (already paid).
+      </>
+    );
+  } else if (billing.paidUntil && billing.paidUntil >= billing.renewsOn) {
+    text = <>Paid until {formatResetDate(billing.paidUntil)}. The next period, from {renews}, is already paid.</>;
+  } else {
+    const price = billing.renewalPriceCents !== null ? ` for ${formatPrice(billing.renewalPriceCents)}` : '';
+    text = (
+      <>
+        Paid until {formatResetDate(billing.paidUntil ?? billing.renewsOn)}. Renew <b>{billing.renewalPlanName}</b>
+        {price} before {renews}, or your account moves to Free that day.
+      </>
+    );
+  }
+  return (
+    <div className={styles.usageSchedule} role="status">
+      <CalendarClock size={16} aria-hidden />
+      <span>{text}</span>
+    </div>
+  );
+}
+
 /** The workspace owner's plan: receipts shared by their workspaces, workspaces, and this workspace's team. */
 export function PlanUsageCard({ usage }: { usage: PlanUsage | null }) {
   const shared = !!usage && usage.workspacesUsed > 1;
@@ -160,23 +199,15 @@ export function PlanUsageCard({ usage }: { usage: PlanUsage | null }) {
 
       {usage && (
         <div className={styles.usageMeters}>
-          {usage.scheduledChange && (
-            <div className={styles.usageSchedule} role="status">
-              <CalendarClock size={16} aria-hidden />
-              <span>
-                {usage.isPlanOwner ? 'Your' : 'The'} plan changes to <b>{usage.scheduledChange.planName}</b> on{' '}
-                {formatResetDate(usage.scheduledChange.on)}. Until then nothing changes.
-              </span>
-            </div>
-          )}
+          {usage.isPlanOwner && usage.billing && <BillingStatus billing={usage.billing} />}
 
           <Meter
             label={
               !shared
-                ? 'Receipts this month'
+                ? 'Receipts this period'
                 : usage.isPlanOwner
-                  ? 'Receipts this month (all workspaces)'
-                  : 'Receipts this month (shared with the owner’s other workspaces)'
+                  ? 'Receipts this period (all workspaces)'
+                  : 'Receipts this period (shared with the owner’s other workspaces)'
             }
             used={usage.receiptsUsed}
             limit={usage.receiptsLimit}
@@ -196,8 +227,9 @@ export function PlanUsageCard({ usage }: { usage: PlanUsage | null }) {
           <p className={styles.usageNote}>
             {usage.isPlanOwner ? (
               <>
-                Need more? Contact <a href="mailto:support@komnottra.org">support@komnottra.org</a> to upgrade.
-                Receipts are shared by all your workspaces. Team members include pending invites.
+                To pay, renew or upgrade, contact <a href="mailto:support@komnottra.org">support@komnottra.org</a>.
+                Upgrading mid-period costs only the difference for the days left. Receipts are shared by all your
+                workspaces. Team members include pending invites.
               </>
             ) : (
               'This workspace uses its owner’s plan. Ask them if you need more.'

@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Float, Boolean, Integer, DateTime, ForeignKey, Text, UniqueConstraint
+from sqlalchemy import Column, String, Float, Boolean, Integer, Date, DateTime, ForeignKey, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 from datetime import datetime
 import uuid
@@ -85,39 +85,78 @@ class WorkspaceMember(Base):
 
 class Subscription(Base):
     """
-    An account's plan (see app/core/plans.py). One row per person who owns workspaces,
-    created on first use. A downgrade waits in scheduled_plan until scheduled_for.
+    An account's plan and billing period (see app/services/billing.py). One row per
+    person who owns workspaces, created on first use. Dates are Cambodia time.
     """
     __tablename__ = "subscriptions"
 
     user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     plan = Column(String, nullable=False, default="FREE", server_default="FREE")
-    scheduled_plan = Column(String, nullable=True)
-    scheduled_for = Column(String(10), nullable=True)  # YYYY-MM-DD, Cambodia time
+
+    # Every period starts on this day of the month (the month's last day when shorter).
+    billing_day = Column(Integer, nullable=False)
+    period_start = Column(Date, nullable=False)
+    period_end = Column(Date, nullable=False)  # last day of the period, inclusive
+    # Last day paid for. Equal to period_end until the next period is paid; None on Free.
+    paid_until = Column(Date, nullable=True)
+    # The plan already paid for the next period, when it differs (a downgrade).
+    next_plan = Column(String, nullable=True)
+
     # Custom numbers for one customer (deals, Enterprise); None means the plan's own.
     receipt_limit_override = Column(Integer, nullable=True)
     workspace_limit_override = Column(Integer, nullable=True)
-    # The month (YYYY-MM) the owner last chose which workspaces stay active: once a month.
-    active_choice_month = Column(String(7), nullable=True)
+    # The period (its start) in which the owner last chose which workspaces stay active.
+    active_choice_period = Column(Date, nullable=True)
+
+    # A paid plan that ran out unpaid: which one and when, for the "plan ended" email.
+    lapsed_plan = Column(String, nullable=True)
+    lapsed_on = Column(Date, nullable=True)
+    # Emails already sent, so the daily job never sends one twice.
+    reminder_sent_for = Column(Date, nullable=True)  # period_end the renewal reminder was for
+    ended_email_sent_for = Column(Date, nullable=True)  # lapsed_on the "plan ended" email was for
+
     updated_at = Column(DateTime, default=datetime.utcnow)
 
 
+class Payment(Base):
+    """
+    One payment for a plan: what it bought and which days it covers. Recorded by
+    `python -m app.admin pay` for now, by the payment provider's webhook later.
+    """
+    __tablename__ = "payments"
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    plan = Column(String, nullable=False)
+    kind = Column(String, nullable=False)  # NEW (from Free), RENEWAL (next period), UPGRADE (rest of this period)
+    amount_cents = Column(Integer, nullable=False)
+    currency = Column(String(3), nullable=False, default="USD", server_default="USD")
+    status = Column(String, nullable=False, default="PAID", server_default="PAID")
+    provider = Column(String, nullable=False)  # ADMIN for now; CUTLUY, ABA later
+    provider_ref = Column(String, nullable=True, unique=True)  # the provider's id: the same payment never counts twice
+    covers_from = Column(Date, nullable=False)
+    covers_to = Column(Date, nullable=False)
+    note = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    paid_at = Column(DateTime, nullable=True)
+
+
 class AccountUsage(Base):
-    """Receipts scanned in one month across all of an owner's workspaces. The limit is checked here."""
+    """Receipts scanned in one billing period across all of an owner's workspaces. The limit is checked here."""
     __tablename__ = "account_usage"
 
     user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
-    month = Column(String(7), primary_key=True)
+    period_start = Column(Date, primary_key=True)
     scans = Column(Integer, nullable=False, default=0, server_default="0")
     updated_at = Column(DateTime, nullable=True)
 
 
 class WorkspaceUsage(Base):
-    """Receipts scanned by one workspace in one month (YYYY-MM, Cambodia time), for the breakdown."""
+    """Receipts scanned by one workspace in its owner's billing period, for the breakdown."""
     __tablename__ = "workspace_usage"
 
     workspace_id = Column(String, ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True)
-    month = Column(String(7), primary_key=True)
+    period_start = Column(Date, primary_key=True)
     scans = Column(Integer, nullable=False, default=0, server_default="0")
     updated_at = Column(DateTime, nullable=True)
 
