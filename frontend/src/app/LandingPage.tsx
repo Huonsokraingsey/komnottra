@@ -5,8 +5,7 @@ import Link from 'next/link';
 import { ReceiptIcon } from '@/components/ReceiptIcon';
 import type { Plan } from '@/types';
 import styles from './landing.module.css';
-
-const SUPPORT_EMAIL = 'support@komnottra.org';
+import { CONTACT_EMAIL } from '@/lib/contact';
 
 function receiptsLine(plan: Plan) {
   return plan.receipts === null ? (
@@ -60,7 +59,7 @@ function PriceCard({ plan }: { plan: Plan }) {
         </Link>
       ) : (
         <a
-          href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`${plan.name} plan`)}`}
+          href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`${plan.name} plan`)}`}
           className={styles.priceActionBtn}
         >
           Contact Us
@@ -752,7 +751,7 @@ export default function LandingPage({ plans }: { plans: Plan[] | null }) {
           ) : (
             <div className={styles.sectionHeadingCenter}>
               <p className={styles.sectionDesc}>
-                Plans start free. Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> for pricing.
+                Plans start free. Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> for pricing.
               </p>
             </div>
           )}
@@ -821,7 +820,7 @@ export default function LandingPage({ plans }: { plans: Plan[] | null }) {
               Frequently Asked Questions
             </h2>
             <p className={styles.sectionDesc}>
-              Have more questions? Email us at support@komnottra.org.
+              Have more questions? Email us at {CONTACT_EMAIL}.
             </p>
           </div>
 
@@ -841,7 +840,7 @@ export default function LandingPage({ plans }: { plans: Plan[] | null }) {
               },
               {
                 q: 'How do I upgrade my plan?',
-                a: 'Email support@komnottra.org with your business name and the plan you want, and we will set it up for you. Your receipt count resets on the 1st of every month.',
+                a: `Email ${CONTACT_EMAIL} with your business name and the plan you want, and we will set it up for you. Plans are paid monthly from the day they start, and your receipts reset on that day each month. Upgrading mid-month costs only the difference for the days left.`,
               },
               {
                 q: 'What can I export?',
@@ -876,7 +875,7 @@ export default function LandingPage({ plans }: { plans: Plan[] | null }) {
             >
               {isLoggedIn ? 'Go to Dashboard →' : 'Start free →'}
             </Link>
-            <a href="mailto:support@komnottra.org" className={styles.bottomOutlineBtn}>
+            <a href={`mailto:${CONTACT_EMAIL}`} className={styles.bottomOutlineBtn}>
               Talk to our team
             </a>
           </div>
@@ -926,7 +925,7 @@ export default function LandingPage({ plans }: { plans: Plan[] | null }) {
           <div>
             <div className={styles.footerColTitle}>Contact & Security</div>
             <ul className={styles.footerList}>
-              <li><a href="mailto:support@komnottra.org">support@komnottra.org</a></li>
+              <li><a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></li>
               <li><a href="#security">Data & privacy</a></li>
               <li><a href="#faq">FAQ</a></li>
               <li><span>Phnom Penh, Cambodia</span></li>

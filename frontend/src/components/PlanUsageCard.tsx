@@ -6,6 +6,7 @@ import type { PlanBilling, PlanUsage, PlanWorkspace } from '@/types';
 import { formatPrice, formatResetDate, useChooseActiveWorkspaces } from '@/lib/usePlanUsage';
 import styles from '@/app/page.module.css';
 import ds from '@/styles/dashboard.module.css';
+import { CONTACT_EMAIL } from '@/lib/contact';
 
 /** `warn`: turn amber, then red, as it fills up (receipts). Off for counts where full is normal (workspaces). */
 function Meter({ label, used, limit, warn = true }: { label: string; used: number; limit: number | null; warn?: boolean }) {
@@ -227,7 +228,7 @@ export function PlanUsageCard({ usage }: { usage: PlanUsage | null }) {
           <p className={styles.usageNote}>
             {usage.isPlanOwner ? (
               <>
-                To pay, renew or upgrade, contact <a href="mailto:support@komnottra.org">support@komnottra.org</a>.
+                To pay, renew or upgrade, contact <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
                 Upgrading mid-period costs only the difference for the days left. Receipts are shared by all your
                 workspaces. Team members include pending invites.
               </>

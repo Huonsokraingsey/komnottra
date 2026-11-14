@@ -17,6 +17,7 @@ import { usePlanUsage } from '@/lib/usePlanUsage';
 import { useMembers, useRefreshTeam, useRemoveMember } from '@/hooks/useMembers';
 import type { PendingInvite, PlanUsage } from '@/types';
 import styles from '@/styles/dashboard.module.css';
+import { CONTACT_EMAIL } from '@/lib/contact';
 
 type Notice = { kind: 'success' | 'error'; text: string } | null;
 
@@ -145,7 +146,7 @@ function InviteForm({ onDone, usage }: { onDone: () => Promise<void>; usage: Pla
             <span>
               The {usage?.planName} plan includes {usage?.usersLimit} user{usage?.usersLimit === 1 ? '' : 's'} per workspace, and
               this one is full. Cancel a pending invite, or
-              {usage?.isPlanOwner ? ' contact support@komnottra.org to upgrade.' : ' ask the workspace owner to upgrade.'}
+              {usage?.isPlanOwner ? ` contact ${CONTACT_EMAIL} to upgrade.` : ' ask the workspace owner to upgrade.'}
             </span>
           </div>
         )}
