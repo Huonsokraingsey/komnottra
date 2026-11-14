@@ -28,6 +28,7 @@ import { ItemsTotalCheck } from '@/components/ItemsTotalCheck';
 import { LineItemsEditor } from '@/components/LineItemsEditor';
 import { ReceiptPhotoViewer } from '@/components/ReceiptPhotoViewer';
 import pageStyles from '@/app/page.module.css';
+import { CONTACT_EMAIL } from '@/lib/contact';
 
 export interface StagedScanCard {
   id: string;
@@ -802,7 +803,7 @@ function ScanContent() {
             {limitMessage}{' '}
             {usage?.isPlanOwner ? (
               <>
-                Contact <a href="mailto:support@komnottra.org">support@komnottra.org</a> to upgrade.
+                Contact <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> to upgrade.
               </>
             ) : (
               'Ask the workspace owner to upgrade.'
