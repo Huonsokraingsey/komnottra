@@ -31,7 +31,7 @@ from app.core.plans import plan_name, receipt_limit, user_limit, workspace_limit
 from app.database import SessionLocal
 from app.models.entities import Subscription, User, Workspace
 from app.services.billing import PaymentError, billing_status, quote, renewal_plan, renews_on
-from app.services.payments import payment_history, record_payment
+from app.services.payments import payment_history, payment_reference, record_payment
 from app.services.subscriptions import get_subscription, owned_workspaces, set_plan_now, sync_workspace_locks
 from app.services.usage import scans_used, seats_used, workspace_scans
 
@@ -136,7 +136,10 @@ def cmd_pay(db, ref: str, plan: str, amount: Optional[str], provider_ref: Option
     except PaymentError as exc:
         sys.exit(str(exc))
     print(f"{user.email}: recorded {payment.kind} {payment.plan} {_money(payment.amount_cents)}, "
-          f"covers {payment.covers_from} to {payment.covers_to}")
+          f"covers {payment.covers_from} to {payment.covers_to}  ({payment_reference(payment)})")
+    if payment.amount_cents > 0:
+        print("  payment email: " + ("sent" if payment.emailed_at else
+                                     "not sent (email off or failed); the daily job tries again"))
     print(f"  now {_summary(db, user, sub)}")
     print(f"  billing: {_billing_line(sub)}")
 
@@ -149,8 +152,9 @@ def cmd_payments(db, ref: str) -> None:
         return
     for p in rows:
         when = p.paid_at.strftime("%Y-%m-%d %H:%M") if p.paid_at else "-"
-        print(f"{when} UTC  {p.kind:8} {p.plan:10} {_money(p.amount_cents):>10}  {p.covers_from} to {p.covers_to}"
-              f"  {p.provider}{' ' + p.provider_ref if p.provider_ref else ''}")
+        emailed = "emailed" if p.emailed_at else ("-" if p.amount_cents <= 0 else "not emailed")
+        print(f"{when} UTC  {payment_reference(p)}  {p.kind:8} {p.plan:10} {_money(p.amount_cents):>10}  "
+              f"{p.covers_from} to {p.covers_to}  {emailed}  {p.provider}{' ' + p.provider_ref if p.provider_ref else ''}")
 
 
 def cmd_set_plan(db, ref: str, plan: str) -> None:

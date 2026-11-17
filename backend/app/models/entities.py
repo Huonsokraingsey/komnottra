@@ -139,6 +139,7 @@ class Payment(Base):
     note = Column(String, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     paid_at = Column(DateTime, nullable=True)
+    emailed_at = Column(DateTime, nullable=True)  # the "payment received" email; None = not sent (yet)
 
 
 class AccountUsage(Base):
