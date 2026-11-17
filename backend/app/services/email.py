@@ -7,6 +7,7 @@ from typing import Optional
 import httpx
 
 from app.config import settings
+from app.core.billing_dates import format_day
 
 logger = logging.getLogger(__name__)
 
@@ -112,11 +113,10 @@ def send_invite_email(
 
 
 # ---------------------------------------------------------------------------
-# Billing emails (sent by app/jobs/billing_daily.py)
+# Billing emails (sent by app/jobs/billing_daily.py and app/services/payments.py)
 # ---------------------------------------------------------------------------
 
-def _day(d: date) -> str:
-    return f"{d.day} {d.strftime('%B %Y')}"
+_day = format_day
 
 
 def _how_to_pay() -> str:
@@ -155,6 +155,57 @@ def send_renewal_reminder(
         + (f"\nSee your plan: {link}\n" if link else "")
     )
     return _send(to, subject, html, text, reply_to=settings.BILLING_CONTACT_EMAIL)
+
+
+def _money(cents: int) -> str:
+    return f"${cents / 100:,.2f}"
+
+
+def send_payment_received(
+    *,
+    to: str,
+    name: Optional[str],
+    amount_cents: int,
+    headline: str,
+    details: str,
+    next_payment: str,
+    reference: str,
+    paid_on: date,
+) -> bool:
+    """
+    After every payment. `headline`, `details` and `next_payment` are plain sentences
+    (built by app/services/payments.py, which knows what the payment did).
+    """
+    link = f"{settings.APP_URL.rstrip('/')}/settings" if settings.APP_URL else ""
+    hello = f"Hi {name}," if name else "Hello,"
+    amount = _money(amount_cents)
+    contact = settings.BILLING_CONTACT_EMAIL
+    questions = f"reply to this email or write to {contact}" if contact else "reply to this email"
+    subject = f"Payment received: {amount} for Komnottra"
+
+    html = _layout(f"""\
+        <tr><td style="font-size:14px;color:#6F655D;padding-bottom:6px;">{escape(hello)}</td></tr>
+        <tr><td style="font-size:22px;font-weight:800;padding-bottom:16px;">Payment received: {amount}</td></tr>
+        <tr><td style="padding-bottom:20px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F5EFE6;border-radius:12px;">
+            <tr><td style="padding:16px 18px;font-size:14px;line-height:1.6;color:#1F1916;">
+              <b>{escape(headline)}</b><br>{escape(details)}
+            </td></tr>
+          </table>
+        </td></tr>
+        <tr><td style="font-size:14px;line-height:1.6;color:#3D3530;padding-bottom:24px;">{escape(next_payment)}</td></tr>
+        {_button(link, "See your plan") if link else ""}
+        <tr><td style="font-size:12px;line-height:1.6;color:#A3968A;padding-top:24px;border-top:1px solid #EFE7DC;">
+          Reference {escape(reference)} · Paid {_day(paid_on)}<br>
+          Questions? {escape(questions[0].upper() + questions[1:])}.
+        </td></tr>""")
+    text = (
+        f"{hello}\n\nPayment received: {amount}\n\n{headline}\n{details}\n\n{next_payment}\n\n"
+        f"Reference {reference} · Paid {_day(paid_on)}\n"
+        f"Questions? {questions[0].upper() + questions[1:]}.\n"
+        + (f"\nSee your plan: {link}\n" if link else "")
+    )
+    return _send(to, subject, html, text, reply_to=contact)
 
 
 def send_plan_ended(*, to: str, name: Optional[str], plan_name: str, ended_on: date, locked_count: int) -> bool:

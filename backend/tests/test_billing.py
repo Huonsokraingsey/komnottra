@@ -4,7 +4,7 @@ continue when paid, Free from the billing date when unpaid (no grace period),
 upgrades for the difference by the day, downgrades at the next billing date, and the
 daily reminder / plan-ended emails. Dates are fixed so the tests never depend on today.
 """
-from datetime import date
+from datetime import date, datetime
 from unittest.mock import patch
 
 import pytest
@@ -247,3 +247,78 @@ def test_the_plan_ended_email_goes_once_and_extra_workspaces_lock(db, owner, mak
     assert ended.call_args.kwargs["locked_count"] == 1
     db.expire_all()
     assert {w.name: w.locked for w in db.query(Workspace).all()} == {"A": False, "B": True}
+
+
+# ---------------------------------------------------------------------------
+# "Payment received" emails
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def payment_emails():
+    with patch("app.services.payments.send_payment_received", return_value=True) as sent:
+        yield sent
+
+
+def test_each_payment_is_emailed_once_saying_what_it_did(db, owner, payment_emails):
+    new = record_payment(db, _sub(db, owner, D(2026, 11, 5)), "SMART", today=D(2026, 11, 5))
+    up = record_payment(db, _sub(db, owner, D(2026, 11, 20)), "GROWTH", today=D(2026, 11, 20))
+    down = record_payment(db, _sub(db, owner, D(2026, 11, 28)), "SMART", today=D(2026, 11, 28))
+    assert payment_emails.call_count == 3
+    assert all(p.emailed_at is not None for p in (new, up, down))
+
+    first, second, third = (c.kwargs for c in payment_emails.call_args_list)
+    assert (first["to"], first["amount_cents"]) == ("owner@co.test", 2000)
+    assert first["headline"] == "Your Smart plan is active from 5 November 2026 to 4 December 2026."
+    assert "500 receipts per billing period and 1 workspace" in first["details"]
+    assert "billing date is the 5th of each month." in first["details"]
+    assert first["next_payment"].startswith("Next payment: $20.00 for Smart by 5 December 2026.")
+
+    assert (second["amount_cents"], second["headline"]) == (500, "You're on Growth now.")
+    assert "1,000 receipts per billing period and 3 workspaces" in second["details"]
+    assert second["next_payment"].startswith("Next payment: $30.00 for Growth by 5 December 2026.")
+
+    assert third["headline"] == "From 5 December 2026 you'll be on Smart."
+    assert third["details"].startswith("You keep Growth until 4 December 2026.")
+    assert third["next_payment"].startswith("Next payment: $20.00 for Smart by 5 January 2027.")
+    assert third["reference"].startswith("KMN-") and len(third["reference"]) == 12
+
+
+def test_a_renewal_of_the_same_plan_says_paid_until(db, owner, payment_emails):
+    record_payment(db, _sub(db, owner, D(2026, 11, 20)), "GROWTH", today=D(2026, 11, 20))
+    record_payment(db, _sub(db, owner, D(2026, 12, 13)), "GROWTH", today=D(2026, 12, 13))
+    email = payment_emails.call_args.kwargs
+    assert email["headline"] == "Your Growth plan is paid until 19 January 2027."
+    assert email["next_payment"].startswith("Next payment: $30.00 for Growth by 20 January 2027.")
+
+
+def test_the_same_provider_payment_is_emailed_once(db, owner, payment_emails):
+    record_payment(db, _sub(db, owner, D(2026, 11, 20)), "GROWTH", provider_ref="cutluy_9", today=D(2026, 11, 20))
+    record_payment(db, _sub(db, owner, D(2026, 11, 20)), "GROWTH", provider_ref="cutluy_9", today=D(2026, 11, 20))
+    assert payment_emails.call_count == 1
+
+
+def test_a_payment_email_that_failed_is_sent_by_the_daily_job_once(db, owner):
+    with patch("app.services.payments.send_payment_received", return_value=False):
+        p = record_payment(db, _sub(db, owner, D(2026, 11, 20)), "GROWTH", today=D(2026, 11, 20))
+    assert p.emailed_at is None
+    p.paid_at = datetime(2026, 11, 20, 3, 0)  # recorded on 20 Nov (UTC), whatever the real date is
+    db.commit()
+
+    with patch("app.services.payments.send_payment_received", return_value=True) as sent:
+        counts = run_once(D(2026, 11, 21), db=db)
+        run_once(D(2026, 11, 22), db=db)
+    assert counts["payment_emails"] == 1 and sent.call_count == 1
+    db.refresh(p)
+    assert p.emailed_at is not None
+
+
+def test_old_unsent_and_free_payments_are_not_emailed(db, owner):
+    with patch("app.services.payments.send_payment_received", return_value=False):
+        old = record_payment(db, _sub(db, owner, D(2026, 11, 20)), "GROWTH", today=D(2026, 11, 20))
+    old.paid_at = datetime(2026, 11, 20, 3, 0)
+    db.commit()
+    with patch("app.services.payments.send_payment_received", return_value=True) as sent:
+        run_once(D(2026, 11, 25), db=db)  # more than 3 days later: too old to send
+        gift = record_payment(db, _sub(db, owner, D(2026, 12, 13)), "GROWTH", amount_cents=0, today=D(2026, 12, 13))
+        run_once(D(2026, 12, 14), db=db)
+    assert sent.call_count == 0 and gift.emailed_at is None

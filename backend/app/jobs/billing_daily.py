@@ -5,9 +5,10 @@ The daily billing run, at 08:00 Phnom Penh time (and once at start-up):
    date even if nobody signs in (requests do the same thing; this just doesn't wait).
 2. Emails a renewal reminder 7 days before the billing date, when the next period isn't paid.
 3. Emails "your plan ended" when a paid plan went to Free unpaid.
+4. Sends "payment received" emails that failed when the payment was recorded.
 
-Every step is safe to run more than once: emails sent are recorded on the subscription,
-and an email that fails to send is tried again on the next run.
+Every step is safe to run more than once: emails sent are recorded (on the subscription,
+or on the payment), and an email that fails to send is tried again on the next run.
 
   python -m app.jobs.billing_daily          # keeps running (the komnottra-billing container)
   python -m app.jobs.billing_daily --once   # one run, then exit
@@ -15,7 +16,7 @@ and an email that fails to send is tried again on the next run.
 import logging
 import sys
 import time
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time as dtime, timedelta
 from typing import Dict, Optional
 
 from sqlalchemy.orm import Session
@@ -26,6 +27,7 @@ from app.database import SessionLocal
 from app.models.entities import Subscription, User
 from app.services.billing import FREE, billing_status, renewal_plan, renews_on, roll_forward
 from app.services.email import send_plan_ended, send_renewal_reminder
+from app.services.payments import send_payment_email, unsent_payment_emails
 from app.services.subscriptions import owned_workspaces, sync_workspace_locks
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
@@ -33,6 +35,7 @@ logger = logging.getLogger("komnottra.billing")
 
 RUN_AT_HOUR = 8  # Phnom Penh time
 ENDED_EMAIL_WITHIN_DAYS = 3  # after a longer outage, don't send news that old
+PAYMENT_EMAIL_WITHIN_DAYS = 3
 
 
 def _process(db: Session, sub: Subscription, today: date, counts: Dict[str, int]) -> None:
@@ -77,7 +80,7 @@ def run_once(today: Optional[date] = None, db: Optional[Session] = None) -> Dict
     today = today or today_kh()
     own_session = db is None
     db = db or SessionLocal()
-    counts = {"accounts": 0, "rolled": 0, "reminders": 0, "ended": 0, "errors": 0}
+    counts = {"accounts": 0, "rolled": 0, "reminders": 0, "ended": 0, "payment_emails": 0, "errors": 0}
     try:
         user_ids = [row[0] for row in db.query(Subscription.user_id).all()]
         for user_id in user_ids:
@@ -90,6 +93,11 @@ def run_once(today: Optional[date] = None, db: Optional[Session] = None) -> Dict
                 db.rollback()
                 counts["errors"] += 1
                 logger.exception("Billing run failed for account %s", user_id)
+
+        since = datetime.combine(today - timedelta(days=PAYMENT_EMAIL_WITHIN_DAYS), dtime.min)
+        for payment in unsent_payment_emails(db, since):
+            if send_payment_email(db, payment):
+                counts["payment_emails"] += 1
     finally:
         if own_session:
             db.close()

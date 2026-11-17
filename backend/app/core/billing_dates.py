@@ -27,6 +27,11 @@ def to_kh_date(moment: Optional[datetime]) -> Optional[date]:
     return moment.astimezone(CAMBODIA_TZ).date()
 
 
+def format_day(d: date) -> str:
+    """"9 December 2026", as written in emails."""
+    return f"{d.day} {d.strftime('%B %Y')}"
+
+
 def on_billing_day(year: int, month: int, billing_day: int) -> date:
     """The billing day in that month, or the month's last day if the month is shorter."""
     last = calendar.monthrange(year, month)[1]
