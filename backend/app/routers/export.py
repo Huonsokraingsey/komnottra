@@ -67,7 +67,7 @@ def export_excel(
     is_gdt = template in SALES_TEMPLATES or template in PURCHASE_TEMPLATES
     period = _parse_month(month, required=is_gdt)
 
-    query = db.query(Receipt).filter(Receipt.workspace_id == workspace.id)
+    query = db.query(Receipt).filter(Receipt.workspace_id == workspace.id, Receipt.status != "DRAFT")
     if is_gdt:
         # Tax records only ever contain approved receipts.
         query = query.filter(Receipt.status.in_(["APPROVED", "REIMBURSED"]))

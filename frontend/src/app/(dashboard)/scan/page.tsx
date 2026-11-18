@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, Suspense } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Camera,
@@ -17,12 +18,12 @@ import {
 } from 'lucide-react';
 import { useCamera } from '@/context/CameraContext';
 import { useUI } from '@/context/UIContext';
-import { useRefreshReceipts } from '@/hooks/useReceipts';
-import { useCurrentUser, useWorkspaceLocked } from '@/hooks/useSession';
+import { useDraftActions, useDrafts } from '@/hooks/useDrafts';
+import { useWorkspaceLocked } from '@/hooks/useSession';
 import { useWorkspaceInfo } from '@/hooks/useWorkspaceSettings';
 import { toIsoDate, formatDisplayDate } from '@/lib/dateUtils';
 import { usePlanUsage, receiptsLeft, formatResetDate } from '@/lib/usePlanUsage';
-import { ReceiptLineItem } from '@/types';
+import type { DraftReceipt, ReceiptLineItem } from '@/types';
 import styles from '@/styles/dashboard.module.css';
 import { ItemsTotalCheck } from '@/components/ItemsTotalCheck';
 import { LineItemsEditor } from '@/components/LineItemsEditor';
@@ -30,26 +31,8 @@ import { ReceiptPhotoViewer } from '@/components/ReceiptPhotoViewer';
 import pageStyles from '@/app/page.module.css';
 import { CONTACT_EMAIL } from '@/lib/contact';
 
-export interface StagedScanCard {
-  id: string;
-  imageUrl: string;
-  payee: string;
-  receiptNo: string;
-  date: string;
-  total: number;
-  currency: 'KHR' | 'USD';
-  vat: number;
-  vendorTin: string;
-  category: string;
-  department: string;
-  description: string;
-  type: 'EXPENSE' | 'INCOME';
-  isReviewed?: boolean;
-  qty?: number | string;
-  items?: ReceiptLineItem[];
-  rotation?: number;
-  warning?: string; // from the scan, e.g. items don't add up to the total
-}
+/** A scanned receipt waiting to be submitted: saved on the server as a draft (see useDrafts). */
+type StagedScanCard = DraftReceipt;
 
 function StagedCardEditModal({
   item,
@@ -471,9 +454,7 @@ function StagedCardEditModal({
 
 function ScanContent() {
   const router = useRouter();
-  const { currentUser } = useCurrentUser();
   const { workspaceSettings } = useWorkspaceInfo();
-  const fetchLiveReceipts = useRefreshReceipts();
   const { setSettingsNotice } = useUI();
   const { handleTriggerCamera, fileInputRef, mobileCameraInputRef, webcamHandoff, clearWebcamHandoff } = useCamera();
 
@@ -483,10 +464,13 @@ function ScanContent() {
   const [isScanning, setIsScanning] = useState<boolean>(false);
   const [scanStepText, setScanStepText] = useState<string>('');
   const [isDragOver, setIsDragOver] = useState<boolean>(false);
-  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [scanError, setScanError] = useState<string>('');
 
-  // Staged Cards
-  const [stagedCards, setStagedCards] = useState<StagedScanCard[]>([]);
+  // Scanned receipts not submitted yet: saved on the server as drafts, so they're still
+  // here after leaving the page, refreshing, or on another device.
+  const { drafts: stagedCards } = useDrafts();
+  const { added: draftAdded, update: updateDraft, discard: discardDrafts, submit: submitDrafts } = useDraftActions();
+  const isSubmitting = submitDrafts.isPending;
   const [activeCardForModal, setActiveCardForModal] = useState<StagedScanCard | null>(null);
 
   // Monthly receipts from the workspace owner's plan (shared by all their workspaces)
@@ -522,10 +506,11 @@ function ScanContent() {
     }
 
     setLimitMessage('');
+    setScanError('');
     setIsScanning(true);
 
     const total = files.length;
-    const newItems: StagedScanCard[] = [];
+    const failed: string[] = [];
     let stoppedAt = -1;
     let stopMessage = '';
 
@@ -559,76 +544,17 @@ function ScanContent() {
           stopMessage = `You're scanning too fast. Please wait ${waitText}, then scan the rest.`;
           break;
         }
-        const ext = apiRes.ok && data.success ? data.extracted || data.data || {} : {};
-
-        const itemsList: ReceiptLineItem[] = Array.isArray(ext.items)
-          ? ext.items
-              .map((it: any) => {
-                const q = parseFloat(String(it.qty || 1)) || 1;
-                const up = it.unitPrice != null ? parseFloat(String(it.unitPrice)) : null;
-                const tot =
-                  it.total != null
-                    ? parseFloat(String(it.total))
-                    : up != null
-                    ? parseFloat((up * q).toFixed(2))
-                    : null;
-                const cleanUp = up != null ? up : tot != null && q > 0 ? parseFloat((tot / q).toFixed(2)) : null;
-                return {
-                  name: String(it.name || '').trim(),
-                  qty: q,
-                  unitPrice: cleanUp,
-                  total: tot,
-                };
-              })
-              .filter((it: ReceiptLineItem) => it.name)
-          : [];
-        // The printed grand total wins; the items only fill in when no total was read.
-        const itemsSum = itemsList.reduce((acc, it) => acc + (it.total || 0), 0);
-        const printedTotal = Number(ext.total || ext.total_amount || 0);
-        const finalReceiptTotal = printedTotal > 0 ? printedTotal : itemsSum;
-
-        const staged: StagedScanCard = {
-          id: `staged-${Date.now()}-${i}-${Math.random().toString(36).substring(2, 7)}`,
-          imageUrl: ext.imageUrl || data.imageUrl || URL.createObjectURL(file),
-          payee: ext.vendor || ext.merchant_name || `Scanned Vendor ${stagedCards.length + i + 1}`,
-          receiptNo: ext.receiptNo || ext.invoice_number || '', // never invent a number
-          date: toIsoDate(ext.date) || new Date().toISOString().split('T')[0],
-          total: finalReceiptTotal,
-          currency: ext.currency === 'USD' ? 'USD' : 'KHR',
-          vat: Number(ext.vat || ext.vat_amount || 0),
-          vendorTin: ext.vendorTin && ext.vendorTin !== '—' ? ext.vendorTin : ext.tax_id || '',
-          category: ext.category || (workspaceSettings.expenseCodes[0] || 'Meals'),
-          department: ext.department || currentUser?.department || (workspaceSettings.departments[0] || 'General'),
-          description: '', // the user types this; items are kept separately
-          type: 'EXPENSE',
-          isReviewed: false,
-          qty: ext.totalQty || (itemsList.length > 0 ? itemsList.reduce((acc: number, it: any) => acc + (Number(it.qty) || 1), 0) : 1),
-          items: itemsList,
-          warning: ext.warning || undefined,
-        };
-        newItems.push(staged);
-      } catch (err: any) {
-        console.warn(`Extraction error on ${file.name}:`, err);
-        newItems.push({
-          id: `staged-${Date.now()}-${i}-${Math.random().toString(36).substring(2, 7)}`,
-          imageUrl: URL.createObjectURL(file),
-          payee: `Receipt ${stagedCards.length + i + 1}`,
-          receiptNo: '',
-          date: new Date().toISOString().split('T')[0],
-          total: 0,
-          currency: 'USD',
-          vat: 0,
-          vendorTin: '',
-          category: workspaceSettings.expenseCodes[0] || 'Meals',
-          department: currentUser?.department || workspaceSettings.departments[0] || 'General',
-          description: '',
-          type: 'EXPENSE',
-          isReviewed: false,
-        });
+        if (apiRes.ok && data.success && data.draft) {
+          draftAdded(data.draft as DraftReceipt); // already saved as your draft
+        } else {
+          failed.push(data.error || 'Scan failed');
+        }
+      } catch (err) {
+        console.warn(`Scan error on ${file.name}:`, err);
+        failed.push('No connection');
       }
     }
 
-    setStagedCards((prev) => [...prev, ...newItems]);
     setIsScanning(false);
     setScanStepText('');
 
@@ -636,6 +562,10 @@ function ScanContent() {
       setLimitMessage(
         total > 1 ? `Scanned ${stoppedAt} of ${total} receipts. ${stopMessage}` : stopMessage
       );
+    }
+    if (failed.length > 0) {
+      const photos = failed.length === 1 ? '1 photo' : `${failed.length} photos`;
+      setScanError(`We couldn't scan ${photos} (${failed[0]}). They weren't counted; please try them again.`);
     }
     refreshUsage();
     clearFileInputs();
@@ -669,63 +599,37 @@ function ScanContent() {
   };
 
   const handleUpdateCard = (updated: StagedScanCard) => {
-    setStagedCards((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+    updateDraft.mutate(updated, { onError: (err) => setScanError(`Your changes weren't saved: ${err.message}`) });
     setActiveCardForModal(null);
   };
 
   const handleDeleteCard = (id: string) => {
-    setStagedCards((prev) => prev.filter((c) => c.id !== id));
+    discardDrafts.mutate([id]);
     if (activeCardForModal?.id === id) {
       setActiveCardForModal(null);
     }
   };
 
-  // Submit all staged cards to real backend database as PENDING claims
-  const handleSubmitAll = async () => {
-    if (stagedCards.length === 0 || isSubmitting) return;
-    setIsSubmitting(true);
+  const handleClearAll = () => {
+    const n = stagedCards.length;
+    if (!window.confirm(`Remove ${n === 1 ? 'this scanned receipt' : `all ${n} scanned receipts`}? They've already been counted, so scanning them again counts again.`)) return;
+    discardDrafts.mutate(stagedCards.map((c) => c.id));
+  };
 
-    try {
-      const payload = stagedCards.map((c) => ({
-        date: toIsoDate(c.date) || c.date || new Date().toISOString().split('T')[0],
-        receiptNo: c.receiptNo || '—',
-        payee: c.payee || 'Unknown Vendor',
-        vendorTin: c.vendorTin || '—',
-        description: (c.description || '').trim() || null,
-        department: c.department || currentUser?.department || 'General',
-        type: c.type === 'INCOME' ? 'INCOME' : 'EXPENSE',
-        expenseCode: c.category || 'General',
-        currency: c.currency,
-        total: parseFloat(String(c.total)) || 0,
-        vat: parseFloat(String(c.vat)) || 0,
-        imageUrl: c.imageUrl,
-        status: 'PENDING',
-        qty: c.qty || 1,
-        items: c.items || [],
-        rawExtractedJson: c.items && c.items.length > 0 ? JSON.stringify({ items: c.items, qty: c.qty }) : null,
-      }));
-
-      const res = await fetch('/api/receipts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ receipts: payload }),
-      });
-
-      const data = await res.json();
-      if (data.success) {
-        await fetchLiveReceipts();
-        setStagedCards([]);
-        setSettingsNotice(`Successfully submitted ${payload.length} receipt${payload.length > 1 ? 's' : ''} to Approvals Queue!`);
-        router.push('/approvals');
-      } else {
-        alert(data.error || 'Failed to submit receipts');
+  // Sends every draft to the Approvals queue (they're already saved, with any edits).
+  const handleSubmitAll = () => {
+    if (stagedCards.length === 0 || isSubmitting || updateDraft.isPending) return;
+    setScanError('');
+    submitDrafts.mutate(
+      stagedCards.map((c) => c.id),
+      {
+        onSuccess: (count) => {
+          setSettingsNotice(`Submitted ${count} receipt${count === 1 ? '' : 's'} for approval.`);
+          router.push('/approvals');
+        },
+        onError: (err) => setScanError(err.message),
       }
-    } catch (err: any) {
-      console.error('Submit batch error:', err);
-      alert('Error submitting receipts: ' + err.message);
-    } finally {
-      setIsSubmitting(false);
-    }
+    );
   };
 
   // Calculations for Expense vs Income summary
@@ -801,7 +705,9 @@ function ScanContent() {
           <AlertTriangle size={16} />
           <span>
             {limitMessage}{' '}
-            {usage?.isPlanOwner ? (
+            {usage?.isPlanOwner && usage.billing?.onlinePayment ? (
+              <Link href="/settings#plan">Upgrade your plan</Link>
+            ) : usage?.isPlanOwner ? (
               <>
                 Contact <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> to upgrade.
               </>
@@ -809,6 +715,12 @@ function ScanContent() {
               'Ask the workspace owner to upgrade.'
             )}
           </span>
+        </div>
+      )}
+      {scanError && (
+        <div className={pageStyles.onboardingError} role="alert">
+          <AlertTriangle size={16} />
+          <span>{scanError}</span>
         </div>
       )}
       {!limitMessage && lowWarning && usage && (
@@ -910,7 +822,7 @@ function ScanContent() {
                     setActiveCardForModal(card);
                   }
                 }}
-                aria-label={`Review ${card.payee}`}
+                aria-label={`Review ${card.payee || 'untitled receipt'}`}
               >
                 {/* Photo fills the top of the card */}
                 <div className={styles.batchCardImgWrapper}>
@@ -929,7 +841,7 @@ function ScanContent() {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={card.imageUrl}
-                    alt={card.payee}
+                    alt={card.payee || 'Scanned receipt'}
                     className={styles.batchCardImg}
                     style={card.rotation ? { transform: `rotate(${card.rotation}deg)` } : undefined}
                     onError={(e) => {
@@ -944,7 +856,7 @@ function ScanContent() {
                 {/* Name + amount, then plain details */}
                 <div className={styles.batchCardBody}>
                   <div className={styles.batchCardTop}>
-                    <span className={styles.batchCardName}>{card.payee}</span>
+                    <span className={styles.batchCardName}>{card.payee || 'Untitled receipt'}</span>
                     <span className={isCardIncome ? styles.batchCardAmountIncome : styles.batchCardAmountExpense}>
                       {cardFormatted}
                     </span>
@@ -1024,8 +936,8 @@ function ScanContent() {
             <button
               className={`${styles.btnSecondary}`}
               type="button"
-              onClick={() => setStagedCards([])}
-              disabled={isSubmitting}
+              onClick={handleClearAll}
+              disabled={isSubmitting || discardDrafts.isPending}
             >
               Clear All
             </button>
@@ -1033,7 +945,7 @@ function ScanContent() {
               className={`${styles.btnPrimary}`}
               type="button"
               onClick={handleSubmitAll}
-              disabled={isSubmitting}
+              disabled={isSubmitting || updateDraft.isPending}
             >
               {isSubmitting ? (
                 <>

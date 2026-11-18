@@ -153,7 +153,8 @@ def test_scans_count_against_the_workspace_owners_plan_not_the_scanners(client, 
     from app.services.usage import scans_used
     assert scans_used(db, sokha.id) == 1
     assert scans_used(db, dara.id) == 0
-    assert db.query(Receipt).count() == 0  # scanning alone saves nothing
+    draft = db.query(Receipt).one()  # saved as Dara's draft, in the workspace that was scanned into
+    assert (draft.status, draft.workspace_id, draft.claimant_id) == ("DRAFT", ws_b.id, dara.id)
     assert get_subscription(db, sokha.id) and ws_b.owner_id == sokha.id
 
 

@@ -32,4 +32,5 @@ class ExtractedReceiptData(BaseModel):
 class ScanResponse(BaseModel):
     success: bool
     extracted: Optional[ExtractedReceiptData] = None
+    draft: Optional[Dict[str, Any]] = None  # the scan saved as a draft (see app/services/drafts.py)
     error: Optional[str] = None

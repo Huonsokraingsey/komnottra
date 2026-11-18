@@ -11,6 +11,7 @@ from app.core.rate_limit import limiter, SCAN_LIMIT
 from app.core.sanitize import validate_and_sanitize_image
 from app.core.uploads import save_receipt_image
 from app.services.gemini_ocr import extract_receipt_with_gemini
+from app.services.drafts import create_draft, draft_view
 from app.services.usage import reserve_scan, refund_scan
 
 router = APIRouter(prefix="/api/scan", tags=["Receipt OCR & Scanning"])
@@ -120,10 +121,12 @@ async def scan_receipt(
             detail="We couldn't read this receipt right now. Please try again.",
         )
 
-    # The scan result is returned to the page only; items are saved with the receipt on submit.
+    # Saved straight away as the scanner's draft, so nothing is lost before they submit.
     if ocr_result:
         ocr_result["imageUrl"] = saved_image_url
-        return ScanResponse(success=True, extracted=ExtractedReceiptData(**ocr_result))
+        extracted = ExtractedReceiptData(**ocr_result)
+        draft = create_draft(db, ctx, extracted.model_dump(), saved_image_url)
+        return ScanResponse(success=True, extracted=extracted, draft=draft_view(draft))
 
     # Gemini couldn't read it: give the scan back and let the user fill it in by hand.
     refund_scan(db, workspace, usage_month)
@@ -141,4 +144,5 @@ async def scan_receipt(
         warning="We couldn't read this receipt. Please fill in the details.",
         imageUrl=saved_image_url,
     )
-    return ScanResponse(success=True, extracted=fallback)
+    draft = create_draft(db, ctx, fallback.model_dump(), saved_image_url)
+    return ScanResponse(success=True, extracted=fallback, draft=draft_view(draft))

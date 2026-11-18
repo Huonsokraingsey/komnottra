@@ -2,6 +2,8 @@ from fastapi import APIRouter, Depends, HTTPException, status, Query, Request
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
 from typing import Optional, List, Dict, Any
+
+from pydantic import BaseModel
 import json
 import base64
 from datetime import datetime
@@ -21,6 +23,7 @@ from app.core.dependencies import WorkspaceContext, get_workspace_context, requi
 from app.core.sanitize import validate_and_sanitize_image
 from app.core.uploads import save_receipt_image
 from app.services.currency import calculate_receipt_amounts
+from app.services.drafts import DRAFT, draft_view, find_my_drafts, my_drafts, submit_drafts, update_draft
 
 router = APIRouter(prefix="/api/receipts", tags=["Receipts & Ledger"])
 
@@ -100,9 +103,10 @@ def get_receipts(
 ):
     """
     Retrieves all receipts scoped strictly to the workspace the user is working in.
-    Includes multi-currency calculations and live category analytics.
+    Includes multi-currency calculations and live category analytics. Drafts (scanned,
+    not submitted yet) are private to whoever scanned them: see /api/receipts/drafts.
     """
-    query = db.query(Receipt).filter(Receipt.workspace_id == ctx.workspace.id)
+    query = db.query(Receipt).filter(Receipt.workspace_id == ctx.workspace.id, Receipt.status != DRAFT)
 
     if department and department != "ALL":
         query = query.filter(Receipt.department == department)
@@ -378,6 +382,7 @@ def update_receipt(
         query = db.query(Receipt).filter(
             Receipt.id.in_(payload.ids),
             Receipt.workspace_id == workspace_id,
+            Receipt.status != DRAFT,
         )
         update_data = {}
         if new_status:
@@ -398,6 +403,7 @@ def update_receipt(
     rec = db.query(Receipt).filter(
         Receipt.id == payload.id,
         Receipt.workspace_id == workspace_id,
+        Receipt.status != DRAFT,
     ).first()
 
     if not rec:
@@ -495,6 +501,7 @@ def delete_receipt(
     rec = db.query(Receipt).filter(
         Receipt.id == id,
         Receipt.workspace_id == ctx.workspace.id,
+        Receipt.status != DRAFT,
     ).first()
 
     if not rec:
@@ -505,3 +512,64 @@ def delete_receipt(
     db.delete(rec)
     db.commit()
     return {"success": True}
+
+
+# ---------------------------------------------------------------------------
+# Drafts: scanned but not submitted yet (app/services/drafts.py). Each person
+# only ever sees and changes their own.
+# ---------------------------------------------------------------------------
+
+class DraftIdsRequest(BaseModel):
+    ids: List[str]
+
+
+@router.get("/drafts")
+def list_drafts(ctx: WorkspaceContext = Depends(get_workspace_context), db: Session = Depends(get_db)):
+    """The signed-in person's unsubmitted scans in this workspace."""
+    return {"success": True, "drafts": [draft_view(r) for r in my_drafts(db, ctx)]}
+
+
+@router.patch("/drafts/{draft_id}")
+def edit_draft(
+    draft_id: str,
+    changes: Dict[str, Any],
+    ctx: WorkspaceContext = Depends(require_unlocked),
+    db: Session = Depends(get_db),
+):
+    """Saves edits to one draft (only the fields sent)."""
+    found = find_my_drafts(db, ctx, [draft_id])
+    if not found:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Draft not found.")
+    update_draft(found[0], ctx.workspace, changes)
+    db.commit()
+    db.refresh(found[0])
+    return {"success": True, "draft": draft_view(found[0])}
+
+
+@router.post("/drafts/submit")
+def submit_my_drafts(
+    payload: DraftIdsRequest,
+    ctx: WorkspaceContext = Depends(require_unlocked),
+    db: Session = Depends(get_db),
+):
+    """Sends drafts to the Approvals queue as PENDING receipts."""
+    drafts = find_my_drafts(db, ctx, payload.ids)
+    if not drafts:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No drafts to submit.")
+    submit_drafts(drafts)
+    db.commit()
+    return {"success": True, "count": len(drafts)}
+
+
+@router.post("/drafts/discard")
+def discard_my_drafts(
+    payload: DraftIdsRequest,
+    ctx: WorkspaceContext = Depends(get_workspace_context),
+    db: Session = Depends(get_db),
+):
+    """Deletes drafts (allowed in a locked workspace too: it's only clearing your own scans)."""
+    drafts = find_my_drafts(db, ctx, payload.ids)
+    for rec in drafts:
+        db.delete(rec)
+    db.commit()
+    return {"success": True, "count": len(drafts)}
