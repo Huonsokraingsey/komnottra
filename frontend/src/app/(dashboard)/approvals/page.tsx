@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useConfirm } from '@/context/ConfirmContext';
 import Link from 'next/link';
 import { CheckSquare, CheckCircle, Check, X, Eye, Camera, Loader2, CheckCheck } from 'lucide-react';
 import { formatDisplayDate } from '@/lib/dateUtils';
@@ -21,6 +22,7 @@ export default function ApprovalsPage() {
   const decision = useReceiptDecision();
   const batch = useBatchDecision();
   const isBatchApproving = batch.isPending;
+  const confirm = useConfirm();
 
   const handleQueueDecision = (id: string, action: 'approve' | 'reject') => {
     decision.mutate(
@@ -28,23 +30,27 @@ export default function ApprovalsPage() {
       {
         onSuccess: () =>
           setSettingsNotice(action === 'approve' ? 'Receipt approved and added to reports!' : 'Receipt claim rejected.'),
-        onError: (err) => setSettingsNotice(err.message),
+        onError: (err) => setSettingsNotice(err.message, 'error'),
       }
     );
   };
 
-  const handleApproveAllQueue = () => {
+  const handleApproveAllQueue = async () => {
     const ids = receipts.filter((r) => r.status === 'PENDING').map((r) => r.id);
     if (ids.length === 0) return;
     const n = ids.length;
-    if (!window.confirm(`Approve all ${n} pending claim${n > 1 ? 's' : ''}? They will immediately be added to the monthly reports.`)) {
-      return;
-    }
+    const ok = await confirm({
+      title: `Approve all ${n} receipt${n > 1 ? 's' : ''}?`,
+      message: 'They go straight into the monthly reports and exports.',
+      confirmLabel: `Approve ${n}`,
+      tone: 'success',
+    });
+    if (!ok) return;
     batch.mutate(
       { ids, action: 'approve' },
       {
         onSuccess: () => setSettingsNotice(`Approved ${n} claim${n > 1 ? 's' : ''}. They are now in Reports.`),
-        onError: (err) => setSettingsNotice(err.message),
+        onError: (err) => setSettingsNotice(err.message, 'error'),
       }
     );
   };

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useConfirm } from '@/context/ConfirmContext';
 import {
   X,
   Camera,
@@ -27,6 +28,7 @@ export function EditReceiptModal() {
   const { currentUser } = useCurrentUser();
   const { workspaceSettings } = useWorkspaceInfo();
   const { editingReceipt, handleCloseEditModal, editFormData, setEditFormData, setFullscreenPhotoUrl, setIsLightboxZoomed, setSettingsNotice } = useUI();
+  const confirm = useConfirm();
 
   const updateReceipt = useUpdateReceipt();
   const decision = useReceiptDecision();
@@ -83,8 +85,14 @@ export function EditReceiptModal() {
     );
   };
 
-  const handleDeleteReceipt = () => {
-    if (!window.confirm('Are you sure you want to delete this receipt? This action cannot be undone.')) return;
+  const handleDeleteReceipt = async () => {
+    const ok = await confirm({
+      title: 'Delete this receipt?',
+      message: `${editingReceipt.payee || 'This receipt'} will be deleted for everyone. This can't be undone.`,
+      confirmLabel: 'Delete',
+      tone: 'danger',
+    });
+    if (!ok) return;
     deleteReceipt.mutate(editingReceipt.id, {
       onSuccess: () => done('Receipt deleted successfully.'),
       onError: failed,

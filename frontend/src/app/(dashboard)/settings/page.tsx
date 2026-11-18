@@ -34,6 +34,9 @@ export default function SettingsPage() {
   const { usage } = usePlanUsage();
   const [newCategoryInput, setNewCategoryInput] = useState<string>('');
   const [newDeptInput, setNewDeptInput] = useState<string>('');
+  // Shown under the category / department box (instead of a browser pop-up).
+  const [categoryError, setCategoryError] = useState<string>('');
+  const [deptError, setDeptError] = useState<string>('');
   const updateWorkspace = useUpdateWorkspace();
   const isSavingSettings = updateWorkspace.isPending;
 
@@ -52,7 +55,7 @@ export default function SettingsPage() {
 
   const handleToggleBaseCurrency = async (curr: 'KHR' | 'USD') => {
     if (!canManage) {
-      alert('Only Company Owners can change the base reporting currency.');
+      setSettingsNotice('Only the workspace owner can change the reporting currency.', 'error');
       return;
     }
     // Saved straight away (not part of the draft); the draft shows it too.
@@ -63,7 +66,7 @@ export default function SettingsPage() {
     } catch (err: any) {
       // Put back the saved currency (the cache has already been rolled back).
       setDraft((prev) => ({ ...prev, baseCurrency: workspaceSettings.baseCurrency }));
-      setSettingsNotice(err.message || 'Failed to update the currency.');
+      setSettingsNotice(err.message || 'Failed to update the currency.', 'error');
     }
   };
 
@@ -71,19 +74,21 @@ export default function SettingsPage() {
     const trimmed = newCategoryInput.trim();
     if (!trimmed) return;
     if (draft.expenseCodes.some((c) => c.toLowerCase() === trimmed.toLowerCase())) {
-      alert('Category already exists!');
+      setCategoryError(`"${trimmed}" is already in the list.`);
       return;
     }
     const updated = [...draft.expenseCodes, trimmed];
     edit({ expenseCodes: updated });
     setNewCategoryInput('');
+    setCategoryError('');
   };
 
   const handleRemoveCategory = (catToRemove: string) => {
     if (draft.expenseCodes.length <= 1) {
-      alert('At least one expense category must remain.');
+      setCategoryError('Keep at least one category: the AI needs one to tag receipts.');
       return;
     }
+    setCategoryError('');
     const updated = draft.expenseCodes.filter((c) => c !== catToRemove);
     edit({ expenseCodes: updated });
   };
@@ -92,26 +97,28 @@ export default function SettingsPage() {
     const trimmed = newDeptInput.trim();
     if (!trimmed) return;
     if (draft.departments.some((d) => d.toLowerCase() === trimmed.toLowerCase())) {
-      alert('Department already exists!');
+      setDeptError(`"${trimmed}" is already in the list.`);
       return;
     }
     const updated = [...draft.departments, trimmed];
     edit({ departments: updated });
     setNewDeptInput('');
+    setDeptError('');
   };
 
   const handleRemoveDepartment = (deptToRemove: string) => {
     if (draft.departments.length <= 1) {
-      alert('At least one company department must remain.');
+      setDeptError('Keep at least one department.');
       return;
     }
+    setDeptError('');
     const updated = draft.departments.filter((d) => d !== deptToRemove);
     edit({ departments: updated });
   };
 
   const handleSaveSettings = async () => {
     if (!canManage) {
-      alert('Only Workspace Owners can edit workspace policies.');
+      setSettingsNotice('Only the workspace owner can change these settings.', 'error');
       return;
     }
     try {
@@ -119,7 +126,7 @@ export default function SettingsPage() {
       setIsDirty(false);
       setSettingsNotice('Workspace policies and settings successfully updated!');
     } catch (err: any) {
-      alert(err.message || 'Failed to save settings');
+      setSettingsNotice(err.message || 'Failed to save settings.', 'error');
     }
   };
 
@@ -293,7 +300,12 @@ export default function SettingsPage() {
               placeholder="New category (e.g. Travel, Software)"
               aria-label="New category"
               value={newCategoryInput}
-              onChange={(e) => setNewCategoryInput(e.target.value)}
+              onChange={(e) => {
+                setNewCategoryInput(e.target.value);
+                setCategoryError('');
+              }}
+              aria-invalid={!!categoryError}
+              aria-describedby={categoryError ? 'category-error' : undefined}
             />
             <button type="submit" className={styles.btnPrimary}>
               <Plus size={15} /> Add
@@ -301,6 +313,11 @@ export default function SettingsPage() {
           </form>
         ) : (
           <div className={styles.mutedNote}>Only the workspace owner can add or remove expense categories.</div>
+        )}
+        {categoryError && (
+          <p id="category-error" className={styles.fieldError} role="alert">
+            {categoryError}
+          </p>
         )}
       </section>
 
@@ -352,7 +369,12 @@ export default function SettingsPage() {
               placeholder="New department (e.g. Marketing, HQ)"
               aria-label="New department"
               value={newDeptInput}
-              onChange={(e) => setNewDeptInput(e.target.value)}
+              onChange={(e) => {
+                setNewDeptInput(e.target.value);
+                setDeptError('');
+              }}
+              aria-invalid={!!deptError}
+              aria-describedby={deptError ? 'dept-error' : undefined}
             />
             <button type="submit" className={styles.btnTeal}>
               <Plus size={15} /> Add
@@ -360,6 +382,11 @@ export default function SettingsPage() {
           </form>
         ) : (
           <div className={styles.mutedNote}>Only the workspace owner can add or remove departments.</div>
+        )}
+        {deptError && (
+          <p id="dept-error" className={styles.fieldError} role="alert">
+            {deptError}
+          </p>
         )}
       </section>
 

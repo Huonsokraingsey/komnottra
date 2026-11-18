@@ -19,6 +19,7 @@ import {
 import { useCamera } from '@/context/CameraContext';
 import { useUI } from '@/context/UIContext';
 import { useDraftActions, useDrafts } from '@/hooks/useDrafts';
+import { useConfirm } from '@/context/ConfirmContext';
 import { useWorkspaceLocked } from '@/hooks/useSession';
 import { useWorkspaceInfo } from '@/hooks/useWorkspaceSettings';
 import { toIsoDate, formatDisplayDate } from '@/lib/dateUtils';
@@ -610,10 +611,16 @@ function ScanContent() {
     }
   };
 
-  const handleClearAll = () => {
+  const confirm = useConfirm();
+  const handleClearAll = async () => {
     const n = stagedCards.length;
-    if (!window.confirm(`Remove ${n === 1 ? 'this scanned receipt' : `all ${n} scanned receipts`}? They've already been counted, so scanning them again counts again.`)) return;
-    discardDrafts.mutate(stagedCards.map((c) => c.id));
+    const ok = await confirm({
+      title: n === 1 ? 'Remove this scanned receipt?' : `Remove all ${n} scanned receipts?`,
+      message: "They've already counted toward your plan's receipts, so scanning them again counts again.",
+      confirmLabel: n === 1 ? 'Remove' : `Remove ${n}`,
+      tone: 'danger',
+    });
+    if (ok) discardDrafts.mutate(stagedCards.map((c) => c.id));
   };
 
   // Sends every draft to the Approvals queue (they're already saved, with any edits).
