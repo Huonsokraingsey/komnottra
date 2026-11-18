@@ -8,6 +8,8 @@ id of one of their workspaces).
   docker compose exec backend python -m app.admin pay owner@company.com GROWTH
   docker compose exec backend python -m app.admin pay owner@company.com ENTERPRISE --amount 250
   docker compose exec backend python -m app.admin payments owner@company.com
+  docker compose exec backend python -m app.admin checkouts [owner@company.com]
+  docker compose exec backend python -m app.admin resolve-checkout CHECKOUT_ID
   docker compose exec backend python -m app.admin set-plan owner@company.com SMART
   docker compose exec backend python -m app.admin set-receipts owner@company.com 5000
   docker compose exec backend python -m app.admin set-workspaces owner@company.com 10
@@ -17,6 +19,9 @@ pay: records a payment, exactly as the payment provider will. On Free, the plan 
   by the day. The same or a cheaper plan pays for the next period. --amount (in USD)
   overrides the price: required for Enterprise, 0 for a gift. --ref sets a reference.
 quote: shows what `pay` would do and cost, without doing it.
+checkouts: online payments started in the app (QR shown), newest first; without an email,
+  everyone's. NEEDS_REVIEW = the money arrived but couldn't be applied as quoted: sort it
+  out by hand (e.g. `pay … --amount X --ref <provider id>`), then `resolve-checkout`.
 set-plan: puts the account on a plan now for the rest of this period, with no payment
   (corrections). It still has to be paid for after that, or it goes to Free.
 set-receipts / set-workspaces: a custom number for this customer (deals, Enterprise);
@@ -29,7 +34,7 @@ from typing import List, Optional
 from app.core.billing_dates import today_kh
 from app.core.plans import plan_name, receipt_limit, user_limit, workspace_limit
 from app.database import SessionLocal
-from app.models.entities import Subscription, User, Workspace
+from app.models.entities import Checkout, Subscription, User, Workspace
 from app.services.billing import PaymentError, billing_status, quote, renewal_plan, renews_on
 from app.services.payments import payment_history, payment_reference, record_payment
 from app.services.subscriptions import get_subscription, owned_workspaces, set_plan_now, sync_workspace_locks
@@ -157,6 +162,35 @@ def cmd_payments(db, ref: str) -> None:
               f"{p.covers_from} to {p.covers_to}  {emailed}  {p.provider}{' ' + p.provider_ref if p.provider_ref else ''}")
 
 
+def cmd_checkouts(db, ref: Optional[str]) -> None:
+    query = db.query(Checkout)
+    if ref:
+        query = query.filter(Checkout.user_id == _find_owner(db, ref).id)
+    rows = query.order_by(Checkout.created_at.desc()).limit(50).all()
+    review = [c for c in rows if c.status == "NEEDS_REVIEW"]
+    if review:
+        print(f"{len(review)} need review:")
+    for c in sorted(rows, key=lambda c: c.status != "NEEDS_REVIEW"):
+        user = db.get(User, c.user_id)
+        when = c.created_at.strftime("%Y-%m-%d %H:%M") if c.created_at else "-"
+        print(f"{when} UTC  {c.id}  {user.email if user else c.user_id}  {c.kind:8} {c.plan:10} "
+              f"{_money(c.amount_cents):>8}  {c.status:12} {c.provider} {c.provider_payment_id or '-'}"
+              + (f"\n    problem: {c.problem}" if c.problem else ""))
+    if not rows:
+        print("No checkouts.")
+
+
+def cmd_resolve_checkout(db, checkout_id: str) -> None:
+    c = db.get(Checkout, checkout_id)
+    if c is None:
+        sys.exit("No checkout with that id. Run `checkouts`.")
+    if c.status != "NEEDS_REVIEW":
+        sys.exit(f"That checkout is {c.status}, not NEEDS_REVIEW.")
+    c.status = "RESOLVED"
+    db.commit()
+    print(f"{checkout_id}: marked RESOLVED.")
+
+
 def cmd_set_plan(db, ref: str, plan: str) -> None:
     user = _find_owner(db, ref)
     sub = get_subscription(db, user.id)
@@ -227,6 +261,10 @@ def main(argv) -> None:
             cmd_pay(db, args[1], args[2], amount, provider_ref)
         elif cmd == "payments" and len(args) == 2:
             cmd_payments(db, args[1])
+        elif cmd == "checkouts" and len(args) in (1, 2):
+            cmd_checkouts(db, args[1] if len(args) == 2 else None)
+        elif cmd == "resolve-checkout" and len(args) == 2:
+            cmd_resolve_checkout(db, args[1])
         elif cmd == "set-plan" and len(args) == 3:
             cmd_set_plan(db, args[1], args[2])
         elif cmd == "set-receipts" and len(args) == 3:
