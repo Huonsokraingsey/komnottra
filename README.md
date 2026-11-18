@@ -199,6 +199,49 @@ Ensure environment variables in your production environment (such as Vercel, Doc
 
 ---
 
+## Backups and Photo Storage
+
+**Receipt photos** live where `PHOTO_STORAGE` says: `local` (in `backend/uploads` on the server)
+or `r2` (a Cloudflare R2 bucket, so the server itself keeps no photos). Either way they're only
+handed out by the backend, to people in the workspace that owns them. To switch from `local` to
+`r2`, fill in the `R2_PHOTOS_*` settings, set `PHOTO_STORAGE=r2`, restart, then copy the existing
+photos once:
+
+```bash
+docker compose up -d --build backend
+docker compose exec backend python -m app.photos_to_r2                 # copy (local copies kept)
+docker compose exec backend python -m app.photos_to_r2 --delete-local  # once you've checked
+```
+
+**The database is backed up every night** at `BACKUP_HOUR` (03:00 Phnom Penh time) by the
+`backup` container: a `pg_dump`, plus the photos while they're still on disk, **encrypted with
+`BACKUP_PASSPHRASE`** and uploaded to the `R2_BACKUP_BUCKET` bucket. Backups older than
+`BACKUP_KEEP_DAYS` (14) are deleted. If a backup fails, `BACKUP_ALERT_EMAIL` gets an email.
+Keep `BACKUP_PASSPHRASE` in a password manager: without it the backups can't be opened.
+
+Use two R2 buckets with **two separate API tokens** (each Object Read & Write on its own bucket
+only), so the app can never touch the backups.
+
+```bash
+docker compose logs backup                                   # when the next backup runs, and how the last went
+docker compose exec backup run.sh --once                     # back up now
+
+# Restore. Always into a test database first (komnottra_restore), and check it:
+docker compose exec backup restore.sh list
+docker compose exec backup restore.sh 2026-11-20_0300
+docker compose exec db psql -U postgres -d komnottra_restore -c "select count(*) from receipts"
+
+# Then, for real (stop the app first, so nothing writes meanwhile):
+docker compose stop backend billing frontend
+docker compose exec backup restore.sh 2026-11-20_0300 --into komnottra --replace-live
+docker compose start backend billing frontend
+```
+
+Photos in a backup (only while they were kept on disk) come back with
+`--photos-to /some/folder`; copy them into `backend/uploads`.
+
+---
+
 ## Security and Privacy Guidelines
 
 - Never commit `.env` or sensitive credential files to version control.

@@ -17,3 +17,4 @@ email-validator>=2.0.0
 psycopg[binary]>=3.2.3
 slowapi>=0.1.9
 redis>=5.0.0
+boto3>=1.35.0  # receipt photos in Cloudflare R2 (S3 API)

@@ -53,6 +53,14 @@ class Settings(BaseSettings):
 
     # Storage & Upload limits
     UPLOAD_DIR: str = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "uploads")
+
+    # Where receipt photos are kept (app/core/uploads.py): "local" (UPLOAD_DIR) or "r2"
+    # (Cloudflare R2, so the server keeps no photos). The R2 key may only reach the photos bucket.
+    PHOTO_STORAGE: str = "local"
+    R2_ENDPOINT: Optional[str] = None  # https://<account id>.r2.cloudflarestorage.com
+    R2_PHOTOS_BUCKET: Optional[str] = None
+    R2_PHOTOS_ACCESS_KEY_ID: Optional[str] = None
+    R2_PHOTOS_SECRET_ACCESS_KEY: Optional[str] = None
     MAX_UPLOAD_SIZE_BYTES: int = 15 * 1024 * 1024  # 15 MB
     ALLOWED_IMAGE_TYPES: List[str] = ["image/jpeg", "image/png", "image/webp"]
 

@@ -1,13 +1,13 @@
 from fastapi import Depends, FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, FileResponse
+from fastapi.responses import JSONResponse
 import os
 import logging
 
 from app.config import settings
 from app.core.dependencies import WorkspaceContext, get_workspace_context
 from app.core.rate_limit import limiter, rate_limit_exceeded_handler, global_rate_limit
-from app.core.uploads import find_receipt_image
+from app.core.uploads import find_receipt_image, photo_store
 from app.routers import auth, scan, receipts, workspace, export, plans, billing
 from slowapi.errors import RateLimitExceeded
 
@@ -65,8 +65,10 @@ async def global_exception_handler(request: Request, exc: Exception):
     )
 
 
-# 4. Mount Uploads with Safe Static File Serving
-os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
+# 4. Receipt photos (on disk or in R2, see app/core/uploads.py)
+if (settings.PHOTO_STORAGE or "local").lower() == "local":
+    os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
+photo_store()  # fails at start-up, not on the first scan, if R2 is chosen but not set up
 
 
 @app.get("/uploads/{filename}")
@@ -76,11 +78,12 @@ def serve_upload(filename: str, ctx: WorkspaceContext = Depends(get_workspace_co
     The file is looked up in the folder of the workspace the user is working in,
     so a link to another company's photo simply isn't found.
     """
-    path = find_receipt_image(ctx.workspace.id, filename)
-    if not path:
+    photo = find_receipt_image(ctx.workspace.id, filename)
+    if not photo:
         return JSONResponse(status_code=404, content={"error": "File not found"})
-    return FileResponse(
-        path,
+    return Response(
+        content=photo.data,
+        media_type=photo.content_type,
         headers={
             "X-Content-Type-Options": "nosniff",
             # Only the user's own browser may keep a copy; shared caches (Cloudflare) must not.

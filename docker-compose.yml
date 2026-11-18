@@ -42,6 +42,11 @@ services:
       - PAYMENT_PROVIDER      # optional: cutluy = online KHQR payment; unset = off
       - CUTLUY_API_KEY
       - CUTLUY_WEBHOOK_SECRET
+      - PHOTO_STORAGE         # local (default) or r2: receipt photos in Cloudflare R2
+      - R2_ENDPOINT
+      - R2_PHOTOS_BUCKET
+      - R2_PHOTOS_ACCESS_KEY_ID
+      - R2_PHOTOS_SECRET_ACCESS_KEY
     volumes:
       - ./backend/uploads:/app/uploads
     depends_on:
@@ -81,6 +86,33 @@ services:
 
   # Shared rate-limit counters for all API workers. Temporary data only: nothing is
   # saved to disk, no port is published (only the backend can reach it).
+  # Nightly encrypted database backup to Cloudflare R2 (backup/). Waits quietly until the
+  # R2_BACKUP_* settings and BACKUP_PASSPHRASE are in .env. Restore: see README "Backups".
+  backup:
+    build: ./backup
+    container_name: komnottra-backup
+    restart: unless-stopped
+    environment:
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required in .env}
+      - POSTGRES_DB=komnottra
+      - PGHOST=db
+      - R2_ENDPOINT
+      - R2_BACKUP_BUCKET
+      - R2_BACKUP_ACCESS_KEY_ID
+      - R2_BACKUP_SECRET_ACCESS_KEY
+      - BACKUP_PASSPHRASE
+      - BACKUP_KEEP_DAYS
+      - BACKUP_HOUR
+      - BACKUP_ALERT_EMAIL     # optional: told if a backup fails (sent with Resend)
+      - RESEND_API_KEY
+      - EMAIL_FROM
+    volumes:
+      # Photos kept on disk (PHOTO_STORAGE=local) are backed up too; read-only.
+      - ./backend/uploads:/uploads:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
   redis:
     image: redis:7.4-alpine
     container_name: komnottra-redis
