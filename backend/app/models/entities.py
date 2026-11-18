@@ -142,6 +142,34 @@ class Payment(Base):
     emailed_at = Column(DateTime, nullable=True)  # the "payment received" email; None = not sent (yet)
 
 
+class Checkout(Base):
+    """
+    One "Pay" click: what the customer agreed to pay for, and the QR the payment provider
+    gave for it. When the provider says it's paid, record_payment() applies it and the
+    resulting Payment is linked here. See app/services/checkout.py.
+    """
+    __tablename__ = "checkouts"
+
+    id = Column(String, primary_key=True, default=generate_uuid)  # our reference, sent to the provider
+    user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    plan = Column(String, nullable=False)
+    kind = Column(String, nullable=False)  # NEW / UPGRADE / RENEWAL, as quoted
+    amount_cents = Column(Integer, nullable=False)
+    provider = Column(String, nullable=False)  # CUTLUY (FAKE in tests and local dev)
+    provider_payment_id = Column(String, nullable=True, unique=True)
+    # PENDING (waiting), PAID (applied), EXPIRED, FAILED, NEEDS_REVIEW (money arrived but
+    # couldn't be applied as quoted: fixed by hand, see `python -m app.admin checkouts`).
+    status = Column(String, nullable=False, default="PENDING", server_default="PENDING")
+    provider_status = Column(String, nullable=True)  # the provider's own word: pending, scanned, paid…
+    problem = Column(String, nullable=True)  # why it needs review
+    qr_string = Column(Text, nullable=True)
+    checkout_url = Column(String, nullable=True)
+    expires_at = Column(DateTime, nullable=True)  # UTC
+    payment_id = Column(String, ForeignKey("payments.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow)
+
+
 class AccountUsage(Base):
     """Receipts scanned in one billing period across all of an owner's workspaces. The limit is checked here."""
     __tablename__ = "account_usage"

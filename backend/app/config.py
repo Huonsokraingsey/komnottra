@@ -35,6 +35,13 @@ class Settings(BaseSettings):
     # Where customers reply to pay or ask about billing (until online payment exists).
     BILLING_CONTACT_EMAIL: Optional[str] = None
 
+    # Online payment (KHQR). PAYMENT_PROVIDER: "cutluy", or "fake" for local dev (never in
+    # production). Unset = off: no pay buttons, customers pay by contacting us.
+    PAYMENT_PROVIDER: Optional[str] = None
+    CUTLUY_API_URL: str = "https://cutluy.com/v1"
+    CUTLUY_API_KEY: Optional[str] = None  # ck_live_…, server only
+    CUTLUY_WEBHOOK_SECRET: Optional[str] = None  # the webhook endpoint's signing secret
+
     # Rate limiting. REDIS_URL is shared by all API workers; without it, counts are kept
     # in memory per worker (fine for local dev and tests, not for production).
     REDIS_URL: Optional[str] = None

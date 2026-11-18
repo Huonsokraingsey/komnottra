@@ -17,6 +17,7 @@ from app.core.billing_dates import today_kh
 from app.core.plans import PLANS, plan_key, plan_name, price_cents, receipt_limit, user_limit, workspace_limit
 from app.models.entities import AccountUsage, Subscription, Workspace, WorkspaceInvite, WorkspaceMember, WorkspaceUsage
 from app.services.billing import billing_status, renewal_plan, renews_on
+from app.services.providers import online_payment_enabled
 from app.services.subscriptions import (
     PLAN_LIMIT_CODE,
     can_choose_active,
@@ -220,6 +221,7 @@ def billing_summary(sub: Subscription, today: Optional[date] = None) -> dict:
     ended = sub.lapsed_plan in PLANS and sub.lapsed_on is not None and sub.lapsed_on >= sub.period_start
     return {
         "status": billing_status(sub, today),
+        "onlinePayment": online_payment_enabled(),  # show "Pay" buttons, not "contact us"
         "paidUntil": sub.paid_until.isoformat() if sub.paid_until else None,
         "renewsOn": renews_on(sub).isoformat(),
         "renewalPlan": renewal,
