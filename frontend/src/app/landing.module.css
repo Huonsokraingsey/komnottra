@@ -121,21 +121,6 @@
   gap: 20px;
 }
 
-.pillBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background-color: rgba(122, 34, 43, 0.08);
-  color: var(--brand);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  padding: 6px 14px;
-  border-radius: 20px;
-  width: fit-content;
-  border: 1px solid rgba(122, 34, 43, 0.18);
-}
-
 .heroTitle {
   font-size: 54px;
   font-weight: 850;
@@ -1185,10 +1170,6 @@
   font-size: 11px;
   color: var(--brand);
   font-weight: 700;
-}
-
-.accentGold {
-  color: var(--gold);
 }
 
 .accentBrand {

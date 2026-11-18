@@ -8,9 +8,11 @@ import styles from './landing.module.css';
 import { CONTACT_EMAIL } from '@/lib/contact';
 
 function receiptsLine(plan: Plan) {
-  return plan.receipts === null ? (
-    <><strong>Unlimited</strong> receipts</>
-  ) : (
+  if (plan.receipts === null) {
+    // No number in plans.py: Enterprise is agreed per customer; otherwise it's truly unlimited.
+    return plan.price === null ? <><strong>Custom</strong> number of receipts</> : <><strong>Unlimited</strong> receipts</>;
+  }
+  return (
     <><strong>{plan.receipts.toLocaleString('en-US')} receipts</strong> / month</>
   );
 }
@@ -163,11 +165,6 @@ export default function LandingPage({ plans, onlinePayment }: { plans: Plan[] | 
         <div className={`${styles.container} ${styles.heroGrid}`}>
           {/* Left Column */}
           <div className={styles.heroLeft}>
-            <div className={styles.pillBadge}>
-              <span className={styles.accentGold}>✦</span>
-              AI RECEIPT CAPTURE · MADE IN CAMBODIA
-            </div>
-
             <h1 className={styles.heroTitle}>
               Snap a receipt. <br />
               <span className={styles.accentBrand}>Get clean books.</span>
