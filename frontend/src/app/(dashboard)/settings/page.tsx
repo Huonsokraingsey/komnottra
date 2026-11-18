@@ -13,7 +13,6 @@ import { useUI } from '@/context/UIContext';
 import { useCurrentUser } from '@/hooks/useSession';
 import { useWorkspaceInfo } from '@/hooks/useWorkspaceSettings';
 import { TRANSLATIONS } from '@/types';
-import { CATEGORY_COLORS } from '@/types';
 import type { WorkspaceSettings } from '@/types';
 import { useUpdateWorkspace } from '@/hooks/useWorkspaceSettings';
 import { PlanUsageCard } from '@/components/PlanUsageCard';
@@ -255,21 +254,20 @@ export default function SettingsPage() {
       <section className={styles.sectionCard}>
         <div className={styles.sectionHead}>
           <div className={styles.sectionHeadMain}>
-            <div className={`${styles.sectionIcon} ${styles.sectionIconGold}`}>
+            <div className={styles.sectionIcon}>
               <Tag size={18} />
             </div>
             <div>
-              <h2 className={styles.sectionTitle}>Company Expense Categories</h2>
-              <div className={styles.sectionDesc}>Used by the AI to tag scanned receipts, and in your reports</div>
+              <h2 className={styles.sectionTitle}>Expense Categories</h2>
+              <div className={styles.sectionDesc}>The AI tags each scanned receipt with one of these; they also group your reports</div>
             </div>
           </div>
           {!canManage && <span className={styles.softBadge}>Owner managed</span>}
         </div>
 
         <div className={styles.chipList}>
-          {draft.expenseCodes.map((cat, idx) => (
+          {draft.expenseCodes.map((cat) => (
             <div key={cat} className={styles.chip}>
-              <span className={styles.chipDot} style={{ background: CATEGORY_COLORS[idx % CATEGORY_COLORS.length] }} />
               <span>{cat}</span>
               {canManage && draft.expenseCodes.length > 1 && (
                 <button
@@ -307,7 +305,7 @@ export default function SettingsPage() {
               aria-invalid={!!categoryError}
               aria-describedby={categoryError ? 'category-error' : undefined}
             />
-            <button type="submit" className={styles.btnPrimary}>
+            <button type="submit" className={styles.btnSecondary}>
               <Plus size={15} /> Add
             </button>
           </form>
@@ -325,12 +323,12 @@ export default function SettingsPage() {
       <section className={styles.sectionCard}>
         <div className={styles.sectionHead}>
           <div className={styles.sectionHeadMain}>
-            <div className={`${styles.sectionIcon} ${styles.sectionIconTeal}`}>
+            <div className={styles.sectionIcon}>
               <FolderTree size={18} />
             </div>
             <div>
-              <h2 className={styles.sectionTitle}>Departments &amp; Cost Centers</h2>
-              <div className={styles.sectionDesc}>The AI routes each scanned receipt to the most relevant department</div>
+              <h2 className={styles.sectionTitle}>Departments</h2>
+              <div className={styles.sectionDesc}>The AI assigns each scanned receipt to the closest department</div>
             </div>
           </div>
           {!canManage && <span className={styles.softBadge}>Owner managed</span>}
@@ -338,7 +336,7 @@ export default function SettingsPage() {
 
         <div className={styles.chipList}>
           {draft.departments.map((dept) => (
-            <div key={dept} className={`${styles.chip} ${styles.chipTeal}`}>
+            <div key={dept} className={styles.chip}>
               <span>{dept}</span>
               {canManage && draft.departments.length > 1 && (
                 <button
@@ -376,7 +374,7 @@ export default function SettingsPage() {
               aria-invalid={!!deptError}
               aria-describedby={deptError ? 'dept-error' : undefined}
             />
-            <button type="submit" className={styles.btnTeal}>
+            <button type="submit" className={styles.btnSecondary}>
               <Plus size={15} /> Add
             </button>
           </form>

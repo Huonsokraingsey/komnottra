@@ -5,8 +5,9 @@ import { queryKeys } from '@/lib/queryClient';
 import { useWorkspaceId } from '@/hooks/useSession';
 import type { WorkspaceSettings } from '@/types';
 
-const DEFAULT_CATEGORIES = ['Meals', 'Transport', 'Office supplies', 'Utilities', 'Other'];
-const DEFAULT_DEPARTMENTS = ['Administration', 'Sales', 'Engineering', 'Operations'];
+// Only shown until the workspace loads; the real starting lists are in backend/app/core/workspace_defaults.py.
+const DEFAULT_CATEGORIES = ['Meals', 'Transport', 'Office supplies', 'Utilities'];
+const DEFAULT_DEPARTMENTS = ['Administration', 'Sales', 'Operations'];
 
 /** Shown until the real settings load. */
 export const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {

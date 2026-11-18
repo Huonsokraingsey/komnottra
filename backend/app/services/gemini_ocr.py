@@ -5,13 +5,14 @@ from typing import Optional, List, Dict, Any
 from google import genai
 from google.genai import types
 from app.config import settings
+from app.core.workspace_defaults import DEFAULT_CATEGORIES, DEFAULT_DEPARTMENTS
 
 logger = logging.getLogger(__name__)
 
 
 def build_ocr_prompt(categories: List[str], departments: List[str]) -> str:
-    categories_str = ", ".join(f'"{c}"' for c in categories) if categories else '"Meals", "Transport", "Office supplies", "Utilities", "Other"'
-    departments_str = ", ".join(f'"{d}"' for d in departments) if departments else '"Administration", "Sales", "Engineering", "Operations", "General"'
+    categories_str = ", ".join(f'"{c}"' for c in (categories or DEFAULT_CATEGORIES))
+    departments_str = ", ".join(f'"{d}"' for d in (departments or DEFAULT_DEPARTMENTS))
 
     return f"""You are an expert Cambodian financial auditor and OCR parser specializing in Khmer and English receipts, tax invoices, and payment slips (such as ABA KHQR, PassApp, Lucky Supermarket, EDC electric bills).
 Analyze the provided receipt image and return ONE JSON object with these fields. Copy numbers exactly as printed; never invent values.
@@ -26,8 +27,8 @@ Analyze the provided receipt image and return ONE JSON object with these fields.
 9. amountExclVat: Amount before VAT if tax is explicitly itemized; otherwise equal to total.
 10. vat: Explicit VAT amount only if clearly printed as VAT, tax, or អាករ on the receipt. Otherwise 0.
 11. vendorTin: Cambodian Tax Identification Number starting with K or L (e.g. K001-100234567). If not found, return "—".
-12. category: Choose the best matching category from this company's approved list: [{categories_str}]. If none match, pick the closest one or "Other".
-13. department: Choose the best matching department for this expense from this company's list: [{departments_str}]. If unclear, pick the closest one or "General".
+12. category: Choose the best matching category from this company's approved list: [{categories_str}]. Always answer with one of these exactly: pick the closest if none fits well.
+13. department: Choose the best matching department for this expense from this company's list: [{departments_str}]. Always answer with one of these exactly: pick the closest if unclear.
 14. warning: A short warning if text is handwritten, faded, cut off or hard to read (e.g. "Partly handwritten: check amount"), or null if clear.
 15. items: Array of line items printed on the receipt. For EACH line extract:
     - "name": Item description or product name (e.g. "Potato Chips", "Latte")
@@ -165,8 +166,8 @@ async def extract_receipt_with_gemini(
 ) -> Optional[Dict[str, Any]]:
     """Reads a receipt photo with Gemini Vision and returns the normalized scan result."""
     prompt = build_ocr_prompt(
-        categories or ["Meals", "Transport", "Office supplies", "Utilities", "Other"],
-        departments or ["Administration", "Sales", "Engineering", "Operations", "General"]
+        categories or DEFAULT_CATEGORIES,
+        departments or DEFAULT_DEPARTMENTS,
     )
 
     try:
