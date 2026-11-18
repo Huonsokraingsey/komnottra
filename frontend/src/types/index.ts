@@ -184,6 +184,7 @@ export interface PlanWorkspace {
  */
 export interface PlanBilling {
   status: 'free' | 'active' | 'due_soon';
+  onlinePayment: boolean; // pay in the app by KHQR; false = customers contact us to pay
   paidUntil: string | null;
   renewsOn: string;
   renewalPlan: PlanKey;
@@ -215,6 +216,50 @@ export interface PlanUsage {
   canChooseActive: boolean;
   workspaces: PlanWorkspace[] | null;
   billing: PlanBilling | null; // only for the plan owner
+}
+
+/** One paid plan and what paying for it today means (from /api/billing/options). */
+export interface PaymentOption {
+  plan: PlanKey;
+  planName: string;
+  priceCents: number | null;
+  current: boolean;
+  kind: 'NEW' | 'UPGRADE' | 'RENEWAL' | null;
+  amountCents: number | null;
+  coversFrom: string | null;
+  coversTo: string | null;
+  unavailable: string | null; // why it can't be paid now
+}
+
+/**
+ * One "Pay" click: the KHQR to scan and where the payment stands.
+ * NEEDS_REVIEW: the money arrived but couldn't be applied automatically (we sort it out by hand).
+ */
+export interface Checkout {
+  id: string;
+  status: 'PENDING' | 'PAID' | 'EXPIRED' | 'FAILED' | 'NEEDS_REVIEW' | 'RESOLVED';
+  providerStatus: string | null; // "scanned": the customer is confirming in their bank app
+  plan: PlanKey;
+  planName: string;
+  kind: 'NEW' | 'UPGRADE' | 'RENEWAL';
+  amountCents: number;
+  qrString: string | null;
+  checkoutUrl: string | null;
+  expiresAt: string | null;
+  reference: string | null; // KMN-…, once paid
+}
+
+/** A payment in the plan owner's history. */
+export interface PaymentRow {
+  id: string;
+  reference: string;
+  paidAt: string | null;
+  kind: 'NEW' | 'UPGRADE' | 'RENEWAL';
+  plan: PlanKey;
+  planName: string;
+  amountCents: number;
+  coversFrom: string;
+  coversTo: string;
 }
 
 /** A person in the workspace, as listed on the Team page. */

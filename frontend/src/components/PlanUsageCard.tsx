@@ -7,6 +7,9 @@ import { formatPrice, formatResetDate, useChooseActiveWorkspaces } from '@/lib/u
 import styles from '@/app/page.module.css';
 import ds from '@/styles/dashboard.module.css';
 import { CONTACT_EMAIL } from '@/lib/contact';
+import { PlanPicker } from '@/components/billing/PlanPicker';
+import { PaymentHistory } from '@/components/billing/PaymentHistory';
+import billingStyles from '@/styles/billing.module.css';
 
 /** `warn`: turn amber, then red, as it fills up (receipts). Off for counts where full is normal (workspaces). */
 function Meter({ label, used, limit, warn = true }: { label: string; used: number; limit: number | null; warn?: boolean }) {
@@ -79,7 +82,7 @@ function ChooseActive({ usage, workspaces, limit }: { usage: PlanUsage; workspac
   const noun = limit === 1 ? 'workspace' : 'workspaces';
 
   return (
-    <div className={styles.usageChooseBox} id="plan">
+    <div className={styles.usageChooseBox}>
       <div className={styles.usageMeterLabel}>
         Your {usage.planName} plan includes {limit} {noun}.{' '}
         {limit === 1 ? 'Choose which one stays active' : `Choose which ${limit} stay active`}
@@ -178,9 +181,10 @@ export function PlanUsageCard({ usage }: { usage: PlanUsage | null }) {
     usage.workspacesLimit !== null &&
     usage.workspacesUsed > usage.workspacesLimit &&
     !!usage.workspaces;
+  const onlinePayment = !!usage?.isPlanOwner && !!usage.billing?.onlinePayment;
 
   return (
-    <section className={ds.sectionCard}>
+    <section className={ds.sectionCard} id="plan">
       <div className={ds.sectionHead}>
         <div className={ds.sectionHeadMain}>
           <div className={ds.sectionIcon}>
@@ -226,16 +230,35 @@ export function PlanUsageCard({ usage }: { usage: PlanUsage | null }) {
           )}
 
           <p className={styles.usageNote}>
-            {usage.isPlanOwner ? (
+            {!usage.isPlanOwner ? (
+              'This workspace uses its owner’s plan. Ask them if you need more.'
+            ) : onlinePayment ? (
+              <>Receipts are shared by all your workspaces. Team members include pending invites.</>
+            ) : (
               <>
                 To pay, renew or upgrade, contact <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
                 Upgrading mid-period costs only the difference for the days left. Receipts are shared by all your
                 workspaces. Team members include pending invites.
               </>
-            ) : (
-              'This workspace uses its owner’s plan. Ask them if you need more.'
             )}
           </p>
+
+          {onlinePayment && (
+            <>
+              <div className={billingStyles.section}>
+                <h3 className={billingStyles.sectionTitle}>Pay, renew or change plan</h3>
+                <p className={billingStyles.sectionNote}>
+                  Pay by KHQR with any Cambodian bank app. Upgrading costs only the difference for the days left;
+                  a cheaper plan starts from your next billing date.
+                </p>
+                <PlanPicker currentPlanName={usage.planName} />
+              </div>
+              <div className={billingStyles.section}>
+                <h3 className={billingStyles.sectionTitle}>Payment history</h3>
+                <PaymentHistory />
+              </div>
+            </>
+          )}
         </div>
       )}
     </section>

@@ -20,12 +20,15 @@ export const GOOGLE_CALLBACK_PATH = '/api/auth/callback/google';
 /** Remembers which invite page to return to after Google sign-in (one use, 10 minutes). */
 export const RETURN_TO_COOKIE = 'komnottra_return_to';
 
-const INVITE_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** True for a well-formed invite id (a UUID). Anything else is rejected before use. */
-export function isInviteId(value: string | null | undefined): value is string {
-  return !!value && INVITE_ID_RE.test(value);
+/** True for a well-formed id (a UUID). Anything else is rejected before it reaches the backend. */
+export function isUuid(value: string | null | undefined): value is string {
+  return !!value && UUID_RE.test(value);
 }
+
+/** True for a well-formed invite id (a UUID). */
+export const isInviteId = isUuid;
 
 /**
  * Where to send the user after sign-in. Only an invite page on this site is allowed;
