@@ -1,2 +1,3 @@
 -r requirements.txt
 pytest>=8.0
+moto[s3]>=5.0.0  # a pretend S3/R2 for tests
