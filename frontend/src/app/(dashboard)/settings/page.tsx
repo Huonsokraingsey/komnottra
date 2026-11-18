@@ -388,26 +388,23 @@ export default function SettingsPage() {
         )}
       </section>
 
-      {canManage && (
-        <div className={styles.saveBar}>
-          {isDirty && (
-            <>
-              <span className={styles.unsavedText}>You have unsaved changes</span>
-              <button
-                type="button"
-                className={styles.btnSecondary}
-                onClick={() => {
-                  setIsDirty(false);
-                  setDraft(workspaceSettings);
-                }}
-                disabled={isSavingSettings}
-              >
-                Discard
-              </button>
-            </>
-          )}
+      {/* Only while there's something to save; stays in view at the bottom of the screen. */}
+      {canManage && isDirty && (
+        <div className={styles.saveBar} role="region" aria-label="Unsaved changes">
+          <span className={styles.unsavedText}>Unsaved changes</span>
+          <button
+            type="button"
+            className={styles.btnSecondary}
+            onClick={() => {
+              setIsDirty(false);
+              setDraft(workspaceSettings);
+            }}
+            disabled={isSavingSettings}
+          >
+            Discard
+          </button>
           <button type="button" className={styles.btnPrimary} onClick={handleSaveSettings} disabled={isSavingSettings}>
-            <Save size={14} /> {isSavingSettings ? 'Saving…' : 'Save Settings'}
+            <Save size={14} aria-hidden /> {isSavingSettings ? 'Saving…' : 'Save changes'}
           </button>
         </div>
       )}

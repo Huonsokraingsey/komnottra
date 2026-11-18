@@ -1742,18 +1742,35 @@
 }
 
 .saveBar {
+  /* Sticks to the bottom of the screen while scrolling, so Save is always in reach. */
+  position: sticky;
+  bottom: 16px;
+  z-index: 50;
   display: flex;
-  justify-content: flex-end;
   align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding-bottom: 8px;
+  gap: 10px;
+  padding: 10px 10px 10px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
 }
 
 .unsavedText {
+  flex: 1;
+  min-width: 0;
   font-size: 13px;
   color: var(--warning);
   font-weight: 700;
+}
+
+/* Phones: just above the bottom tab bar */
+@media (max-width: 768px) {
+  .saveBar {
+    bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+    padding: 8px 8px 8px 12px;
+    gap: 8px;
+  }
 }
 
 .mutedNote {
