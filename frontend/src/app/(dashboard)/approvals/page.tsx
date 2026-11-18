@@ -82,7 +82,7 @@ export default function ApprovalsPage() {
         <div className={styles.headerControls}>
           {isOwner && pendingReceipts.length > 1 && (
             <button type="button" className={styles.btnSuccess} onClick={handleApproveAllQueue} disabled={isBatchApproving}>
-              {isBatchApproving ? <Loader2 size={14} className={styles.spinning} /> : <CheckCheck size={14} />}
+              {isBatchApproving ? <Loader2 size={14} className={styles.spin} /> : <CheckCheck size={14} />}
               Approve all ({pendingReceipts.length})
             </button>
           )}

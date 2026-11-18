@@ -480,7 +480,7 @@ export function EditReceiptModal() {
                 >
                   {isSavingEdit ? (
                     <>
-                      <Loader2 size={14} className={styles.spinning} /> Approving...
+                      <Loader2 size={14} className={styles.spin} /> Approving...
                     </>
                   ) : (
                     <>
@@ -498,7 +498,7 @@ export function EditReceiptModal() {
               >
                 {isSavingEdit ? (
                   <>
-                    <Loader2 size={14} className={styles.spinning} /> Saving...
+                    <Loader2 size={14} className={styles.spin} /> Saving...
                   </>
                 ) : (
                   <>

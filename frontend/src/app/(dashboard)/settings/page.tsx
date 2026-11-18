@@ -8,7 +8,6 @@ import {
   Save,
   Plus,
   X,
-  CheckCircle2,
 } from 'lucide-react';
 import { useUI } from '@/context/UIContext';
 import { useCurrentUser } from '@/hooks/useSession';
@@ -28,7 +27,7 @@ const t = TRANSLATIONS.en;
 export default function SettingsPage() {
   const { currentUser } = useCurrentUser();
   const { workspaceSettings } = useWorkspaceInfo();
-  const { settingsNotice, setSettingsNotice } = useUI();
+  const { setSettingsNotice } = useUI();
 
   // Owners manage settings, except in a locked workspace (view and export only).
   const canManage = currentUser?.role === 'OWNER' && !currentUser?.workspaceLocked;
@@ -134,11 +133,6 @@ export default function SettingsPage() {
             Your company profile, currency, and the categories and departments the AI uses to tag receipts.
           </p>
         </div>
-        {settingsNotice && (
-          <div className={styles.noticeSuccess} role="status">
-            <CheckCircle2 size={16} /> {settingsNotice}
-          </div>
-        )}
       </div>
 
       <PlanUsageCard usage={usage} />
