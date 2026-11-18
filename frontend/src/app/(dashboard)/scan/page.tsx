@@ -845,7 +845,7 @@ function ScanContent() {
       {/* Extraction In-Progress Banner */}
       {isScanning && (
         <div className={styles.scanProgress}>
-          <Loader2 size={20} className={styles.spinning} />
+          <Loader2 size={20} className={styles.spin} />
           <span>{scanStepText || 'Processing receipt images with AI OCR...'}</span>
         </div>
       )}
@@ -1037,7 +1037,7 @@ function ScanContent() {
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 size={16} className={styles.spinning} /> Submitting...
+                  <Loader2 size={16} className={styles.spin} /> Submitting...
                 </>
               ) : (
                 <>

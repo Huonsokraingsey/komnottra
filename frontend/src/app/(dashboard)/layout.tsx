@@ -15,6 +15,7 @@ import {
   LogOut,
   ChevronDown,
   Check,
+  CheckCircle2,
   Lock,
   Plus,
 } from 'lucide-react';
@@ -302,8 +303,12 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
       {/* Plan owner: renewal due soon, or the plan ended unpaid */}
       <BillingBanner />
 
-      {/* Real-time feedback banner */}
-      {settingsNotice && <div className={pageStyles.settingsAlertNotice}>{settingsNotice}</div>}
+      {/* "Saved", "Submitted" and similar confirmations: a toast that goes away after 5 seconds */}
+      {settingsNotice && (
+        <div className={styles.toast} role="status">
+          <CheckCircle2 size={16} aria-hidden /> {settingsNotice}
+        </div>
+      )}
 
       {/* Main Page Area */}
       <main className={styles.mainContent}>{children}</main>
