@@ -170,17 +170,13 @@ function StagedCardEditModal({
 
   const allCategories = Array.from(
     new Set(
-      [...(categories || []), form.category, 'Meals', 'Transport', 'Office supplies', 'Utilities', 'Other'].filter(
-        Boolean
-      )
+      [...(categories || []), form.category].filter(Boolean) // the workspace's list, plus what the AI picked
     )
   ) as string[];
 
   const allDepartments = Array.from(
     new Set(
-      [...(departments || []), form.department, 'Administration', 'Sales', 'Engineering', 'Operations'].filter(
-        Boolean
-      )
+      [...(departments || []), form.department].filter(Boolean)
     )
   ) as string[];
 

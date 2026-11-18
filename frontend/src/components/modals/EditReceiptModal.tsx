@@ -116,13 +116,7 @@ export function EditReceiptModal() {
     new Set(
       [
         ...(workspaceSettings.expenseCodes || []),
-        editFormData.expenseCode,
-        'Meals',
-        'Transport',
-        'Office supplies',
-        'Utilities',
-        'Accommodation',
-        'Other',
+        editFormData.expenseCode, // kept if it was set before the list changed
       ].filter(Boolean)
     )
   ) as string[];
@@ -131,13 +125,7 @@ export function EditReceiptModal() {
     new Set(
       [
         ...(workspaceSettings.departments || []),
-        editFormData.department,
-        'Administration',
-        'Sales',
-        'Engineering',
-        'Operations',
-        'Finance',
-        'General',
+        editFormData.department, // kept if it was set before the list changed
       ].filter(Boolean)
     )
   ) as string[];

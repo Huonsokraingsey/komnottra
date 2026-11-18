@@ -1504,6 +1504,14 @@
 
 .chipRemove:hover {
   opacity: 1;
+  color: var(--danger);
+}
+
+.chipRemove:focus-visible {
+  opacity: 1;
+  outline: none;
+  border-radius: 999px;
+  box-shadow: var(--focus-ring);
 }
 
 .addRow {

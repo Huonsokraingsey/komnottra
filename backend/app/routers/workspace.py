@@ -5,6 +5,7 @@ from typing import Optional, List
 import json
 import re
 
+from app.core.workspace_defaults import DEFAULT_CATEGORIES, DEFAULT_DEPARTMENTS
 from app.database import get_db
 from app.models.entities import Workspace, WorkspaceColumn, WorkspaceInvite, WorkspaceMember, User
 from app.schemas.workspace import (
@@ -166,8 +167,8 @@ def get_workspace(
             "companyTin": ws.company_tin or "",
             "companyAddress": ws.company_address or "",
             "nameKm": ws.name_km or "",
-            "departments": safe_json_load(ws.departments, ["Administration", "Sales", "Engineering", "Operations"]),
-            "expenseCodes": safe_json_load(ws.expense_codes, ["Meals", "Transport", "Office supplies", "Utilities", "Other"]),
+            "departments": safe_json_load(ws.departments, DEFAULT_DEPARTMENTS),
+            "expenseCodes": safe_json_load(ws.expense_codes, DEFAULT_CATEGORIES),
             "projects": safe_json_load(ws.projects, ["GA-2026 General admin", "TRN-09 Staff training", "BD-2026 Business dev."]),
             "columns": [
                 {
@@ -245,8 +246,8 @@ def create_workspace(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Workspace name is required.")
     ensure_can_create_workspace(db, get_subscription(db, current_user.id))
 
-    departments = payload.departments or ["Administration", "Sales & Marketing", "Engineering & IT", "Operations", "Finance & Accounting"]
-    categories = payload.categories or payload.expenseCodes or ["Meals & Dining", "Transport & Fuel", "Office Supplies", "Utilities & Internet", "Lodging & Travel"]
+    departments = payload.departments or DEFAULT_DEPARTMENTS
+    categories = payload.categories or payload.expenseCodes or DEFAULT_CATEGORIES
 
     new_ws = Workspace(
         name=payload.name.strip(),

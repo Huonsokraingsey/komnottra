@@ -2,6 +2,7 @@ from sqlalchemy import Column, String, Float, Boolean, Integer, Date, DateTime, 
 from sqlalchemy.orm import relationship
 from datetime import datetime
 import uuid
+from app.core.workspace_defaults import DEFAULT_CATEGORIES_JSON, DEFAULT_DEPARTMENTS_JSON
 from app.database import Base
 
 
@@ -54,8 +55,8 @@ class Workspace(Base):
     locked = Column(Boolean, nullable=False, default=False, server_default="false")
 
     # Stored as JSON strings
-    departments = Column(Text, default='["Administration", "Sales", "Engineering", "Operations"]')
-    expense_codes = Column(Text, default='["6100 Office", "6200 Meals", "6300 Transport", "6400 Utilities"]')
+    departments = Column(Text, default=DEFAULT_DEPARTMENTS_JSON)
+    expense_codes = Column(Text, default=DEFAULT_CATEGORIES_JSON)
     projects = Column(Text, default='["GA-2026 General admin", "TRN-09 Staff training", "BD-2026 Business dev"]')
 
     created_at = Column(DateTime, default=datetime.utcnow)

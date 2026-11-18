@@ -502,7 +502,7 @@ export default function LandingPage({ plans, onlinePayment }: { plans: Plan[] | 
               </div>
               <div className={styles.mockupRow}>
                 <span className={styles.mockupLabel}>Category / <span className={styles.khmerFont}>ប្រភេទ</span></span>
-                <span className={styles.mockupValue}>Meals & Dining</span>
+                <span className={styles.mockupValue}>Meals</span>
               </div>
               <div className={styles.mockupRow}>
                 <span className={styles.mockupLabel}>Submitted by</span>
