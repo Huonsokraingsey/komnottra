@@ -2973,3 +2973,45 @@ td.cellDate {
   font-size: 13px;
   color: var(--danger);
 }
+
+/* "Pay now" inside the billing banner */
+.bannerButton {
+  margin-left: auto;
+  flex-shrink: 0;
+  align-self: center;
+  border: none;
+  border-radius: 8px;
+  padding: 6px 12px;
+  background: var(--brand);
+  color: #ffffff;
+  font: inherit;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.bannerButton:hover {
+  background: var(--brand-hover);
+}
+
+.bannerButton:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+@media (max-width: 640px) {
+  .lockedBanner:has(.bannerButton) {
+    flex-wrap: wrap;
+  }
+
+  /* Text stays beside the icon (16px + 10px gap); only the button goes underneath. */
+  .lockedBanner:has(.bannerButton) > span {
+    flex: 1 1 calc(100% - 26px);
+    min-width: 0;
+  }
+
+  .bannerButton {
+    margin-left: 26px;
+  }
+}

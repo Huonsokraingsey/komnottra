@@ -1,0 +1,316 @@
+/* Paying for a plan: plan picker, KHQR pop-up, payment history. Colours come from globals.css. */
+
+.section {
+  margin-top: 8px;
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+
+.sectionTitle {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink);
+  margin: 0 0 4px;
+}
+
+.sectionNote {
+  font-size: 12px;
+  color: var(--text-3);
+  margin: 0 0 12px;
+  line-height: 1.5;
+}
+
+/* ---- Plan picker ------------------------------------------------------ */
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.option {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  min-width: 0;
+}
+
+.optionCurrent {
+  border-color: var(--brand);
+  background: var(--brand-tint);
+}
+
+.optionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.optionName {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.optionBadge {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--brand);
+  background: var(--surface);
+  border: 1px solid var(--brand);
+  border-radius: 999px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+.optionPrice {
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.optionDetail {
+  font-size: 12px;
+  color: var(--text-3);
+  line-height: 1.5;
+  flex: 1;
+}
+
+.optionButton {
+  width: 100%;
+  justify-content: center;
+}
+
+/* ---- Payment history -------------------------------------------------- */
+
+.history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.historyRow {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.historyRow:last-child {
+  border-bottom: none;
+}
+
+.historyWhat {
+  font-weight: 700;
+  color: var(--ink);
+  min-width: 0;
+}
+
+.historyAmount {
+  font-weight: 800;
+  color: var(--ink);
+  text-align: right;
+}
+
+.historyMeta {
+  grid-column: 1 / -1;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.empty {
+  font-size: 13px;
+  color: var(--text-3);
+  margin: 0;
+}
+
+/* ---- KHQR pop-up ------------------------------------------------------ */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 16px;
+}
+
+.dialog {
+  position: relative;
+  width: 100%;
+  max-width: 380px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.3);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.dialogTitle {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--ink);
+  margin: 4px 28px 0;
+}
+
+.amount {
+  font-size: 30px;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.1;
+}
+
+.what {
+  font-size: 13px;
+  color: var(--text-2);
+  line-height: 1.5;
+  margin: 0;
+}
+
+.qrCard {
+  width: 100%;
+  max-width: 260px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  background: #ffffff;
+}
+
+.qrCardHead {
+  background: var(--brand);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 8px;
+}
+
+.qr {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 12px;
+  box-sizing: border-box;
+}
+
+.timer {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.timerLow {
+  color: var(--danger);
+}
+
+.hint {
+  font-size: 12px;
+  color: var(--text-3);
+  line-height: 1.5;
+  margin: 0;
+}
+
+.scanned {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--success);
+  background: var(--success-bg);
+  border-radius: 10px;
+  padding: 8px 12px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.stateIcon {
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stateOk {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.stateWarn {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.stateBad {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.reference {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.actions > * {
+  width: 100%;
+  justify-content: center;
+}
+
+.devTools {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  border-top: 1px dashed var(--border-strong);
+  padding-top: 10px;
+}
+
+.devTools > * {
+  flex: 1;
+  justify-content: center;
+}
+
+.loading {
+  padding: 40px 0;
+  color: var(--text-3);
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
