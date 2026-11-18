@@ -31,6 +31,7 @@ import { LightboxModal } from '@/components/modals/LightboxModal';
 import { WebcamModal } from '@/components/modals/WebcamModal';
 import { OnboardingWizard } from '@/components/onboarding/OnboardingWizard';
 import { BillingBanner } from '@/components/BillingBanner';
+import { useDrafts } from '@/hooks/useDrafts';
 import { ReceiptIcon } from '@/components/ReceiptIcon';
 import pageStyles from '@/app/page.module.css';
 import styles from '@/styles/dashboard.module.css';
@@ -209,6 +210,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
   const { currentUser, isAuthLoading } = useCurrentUser();
   const receipts = useReceiptList();
   const approvalQueue = receipts.filter((r) => r.status === 'PENDING');
+  const { drafts } = useDrafts(); // your scans waiting to be submitted
   const { settingsNotice } = useUI();
 
   useEffect(() => {
@@ -276,6 +278,11 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
                   {href === '/approvals' && pendingCount > 0 && (
                     <span className={styles.badgePill}>{pendingCount}</span>
                   )}
+                  {href === '/scan' && drafts.length > 0 && (
+                    <span className={styles.badgePill} title={`${drafts.length} scanned, not submitted yet`}>
+                      {drafts.length}
+                    </span>
+                  )}
                 </Link>
               ))}
             </nav>
@@ -338,6 +345,11 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
           <div className={styles.mobileTabCenterIcon}>
             <Camera size={22} />
           </div>
+          {drafts.length > 0 && (
+            <span className={`${styles.mobileBadge} ${styles.mobileBadgeScan}`} aria-label={`${drafts.length} not submitted`}>
+              {drafts.length}
+            </span>
+          )}
           <span>Scan</span>
         </Link>
 

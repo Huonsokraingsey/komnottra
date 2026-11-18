@@ -3054,3 +3054,12 @@ td.cellDate {
     transform: translate(-50%, 0);
   }
 }
+
+/* Unsubmitted scans, on the round Scan button in the phone tab bar */
+.mobileBadgeScan {
+  top: -2px;
+  right: 6px;
+  background: var(--gold);
+  color: var(--ink);
+  border: 2px solid var(--surface);
+}

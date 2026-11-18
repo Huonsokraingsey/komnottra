@@ -273,6 +273,32 @@ export interface WorkspaceMember {
   isPlanOwner: boolean; // the workspace runs on this person's plan; they can't be removed
 }
 
+/**
+ * A scanned receipt that isn't submitted yet. Saved on the server as soon as it's scanned,
+ * visible only to the person who scanned it. Dates are YYYY-MM-DD.
+ */
+export interface DraftReceipt {
+  id: string;
+  imageUrl: string;
+  payee: string;
+  receiptNo: string;
+  date: string;
+  total: number;
+  currency: 'KHR' | 'USD';
+  vat: number;
+  vendorTin: string;
+  category: string;
+  department: string;
+  description: string;
+  type: 'EXPENSE' | 'INCOME';
+  isReviewed?: boolean;
+  qty?: number | string;
+  items?: ReceiptLineItem[];
+  rotation?: number;
+  warning?: string | null; // from the scan, e.g. "We couldn't read the shop name or the total"
+  scannedAt?: string | null;
+}
+
 /** A pending receipt as shown in the Approvals queue. */
 export interface ApprovalItem {
   id: string;

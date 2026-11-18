@@ -36,6 +36,7 @@ export const queryKeys = {
   usage: ['usage'] as const,
   members: ['members'] as const,
   receipts: ['receipts'] as const,
+  drafts: ['drafts'] as const, // your scans not submitted yet (private to you)
   workspace: ['workspace'] as const,
   session: ['session'] as const,
   billing: ['billing'] as const, // payment options and history: the signed-in person's own account
