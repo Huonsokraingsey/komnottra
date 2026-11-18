@@ -1,12 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Check, ExternalLink, Loader2, X } from 'lucide-react';
+import { AlertTriangle, Check, Download, Loader2, X } from 'lucide-react';
 import type { Checkout, PlanKey } from '@/types';
 import { useCheckoutStatus, useSimulatePayment, useStartCheckout } from '@/hooks/useBilling';
 import { formatPrice } from '@/lib/usePlanUsage';
 import { CONTACT_EMAIL } from '@/lib/contact';
-import { QrCode } from '@/components/billing/QrCode';
+import { QrCode, qrCardPng } from '@/components/billing/QrCode';
 import ds from '@/styles/dashboard.module.css';
 import styles from '@/styles/billing.module.css';
 
@@ -19,6 +19,54 @@ function secondsLeft(expiresAt: string | null, now: number): number {
 
 function clock(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+/**
+ * Paying on the same phone: save the QR, then open it from the bank app's "scan from photo".
+ * Phones get the share sheet (Save Image, or straight to the bank app); others download it.
+ */
+function SaveQrButton({ checkout }: { checkout: Checkout }) {
+  const [error, setError] = useState('');
+  const save = async () => {
+    setError('');
+    try {
+      const amount = formatPrice(checkout.amountCents);
+      const blob = await qrCardPng(checkout.qrString!, amount, `Komnottra · ${checkout.planName}`);
+      const name = `komnottra-khqr-${amount.replace(/[^0-9]/g, '')}.png`;
+      const file = new File([blob], name, { type: 'image/png' });
+      if (navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: `KHQR ${amount}` });
+          return;
+        } catch (e) {
+          if ((e as Error).name === 'AbortError') return; // closed the share sheet
+        }
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+      setError((e as Error).message || 'Could not save the QR code.');
+    }
+  };
+  return (
+    <>
+      <button type="button" className={ds.btnSecondary} onClick={save}>
+        <Download size={14} aria-hidden /> Save QR image
+      </button>
+      <p className={styles.hint}>
+        On this phone? Save the QR, then in your bank app choose scan from photo.
+      </p>
+      {error && (
+        <p className={styles.hint} role="alert">
+          {error}
+        </p>
+      )}
+    </>
+  );
 }
 
 function paidText(c: Checkout): string {
@@ -162,11 +210,7 @@ export function PayModal({ plan, onClose }: { plan: PlanKey; onClose: () => void
             Expires in {clock(left)}
           </div>
         )}
-        {current.checkoutUrl && (
-          <a className={ds.btnSecondary} href={current.checkoutUrl} target="_blank" rel="noopener noreferrer">
-            <ExternalLink size={14} aria-hidden /> On this phone? Open the payment page
-          </a>
-        )}
+        {current.qrString && <SaveQrButton checkout={current} />}
         <p className={styles.hint}>This page updates by itself once you&apos;ve paid.</p>
         {SHOW_DEV_TOOLS && (
           <div className={styles.devTools}>
