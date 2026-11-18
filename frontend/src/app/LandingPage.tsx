@@ -26,9 +26,13 @@ function usersLine(plan: Plan) {
   return `${plan.users} team member${plan.users === 1 ? '' : 's'}`;
 }
 
-/** One pricing card, drawn from backend/app/core/plans.py. */
-function PriceCard({ plan }: { plan: Plan }) {
+/**
+ * One pricing card, drawn from backend/app/core/plans.py. With online payment, paid plans
+ * are chosen in the app (Settings, after signing in); otherwise, and for Enterprise, by email.
+ */
+function PriceCard({ plan, onlinePayment, isLoggedIn }: { plan: Plan; onlinePayment: boolean; isLoggedIn: boolean }) {
   const isFree = plan.price === 0;
+  const buyInApp = onlinePayment && plan.price !== null && !isFree;
   return (
     <div className={`${styles.priceCard} ${plan.popular ? styles.priceCardPopular : ''}`}>
       {plan.popular && <div className={styles.popularBadge}>POPULAR</div>}
@@ -57,6 +61,10 @@ function PriceCard({ plan }: { plan: Plan }) {
         <Link href="/login" className={styles.priceActionBtn}>
           Start Free
         </Link>
+      ) : buyInApp ? (
+        <Link href={isLoggedIn ? '/settings#plan' : '/login'} className={styles.priceActionBtn}>
+          Choose {plan.name}
+        </Link>
       ) : (
         <a
           href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`${plan.name} plan`)}`}
@@ -69,7 +77,7 @@ function PriceCard({ plan }: { plan: Plan }) {
   );
 }
 
-export default function LandingPage({ plans }: { plans: Plan[] | null }) {
+export default function LandingPage({ plans, onlinePayment }: { plans: Plan[] | null; onlinePayment: boolean }) {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
@@ -737,15 +745,18 @@ export default function LandingPage({ plans }: { plans: Plan[] | null }) {
               Start free, upgrade when you need more
             </h2>
             <p className={styles.sectionDesc}>
-              Each plan&apos;s receipts are shared by all its workspaces and reset on the 1st of every month. To
-              upgrade, email us and we&apos;ll set up your plan.
+              Plans are monthly, from the day you start. Receipts are shared by all your workspaces and reset
+              on that day each month.{' '}
+              {onlinePayment
+                ? 'Pay by KHQR with any Cambodian bank app, and upgrade any time for just the difference.'
+                : 'To upgrade, email us and we’ll set up your plan.'}
             </p>
           </div>
 
           {plans && plans.length > 0 ? (
             <div className={styles.pricingGrid}>
               {plans.map((plan) => (
-                <PriceCard key={plan.key} plan={plan} />
+                <PriceCard key={plan.key} plan={plan} onlinePayment={onlinePayment} isLoggedIn={isLoggedIn} />
               ))}
             </div>
           ) : (
@@ -840,7 +851,9 @@ export default function LandingPage({ plans }: { plans: Plan[] | null }) {
               },
               {
                 q: 'How do I upgrade my plan?',
-                a: `Email ${CONTACT_EMAIL} with your business name and the plan you want, and we will set it up for you. Plans are paid monthly from the day they start, and your receipts reset on that day each month. Upgrading mid-month costs only the difference for the days left.`,
+                a: onlinePayment
+                  ? 'Sign in, open Settings and choose a plan, then pay by scanning the KHQR with ABA, ACLEDA, Wing or any Cambodian bank app. Your plan starts straight away. Plans are paid monthly from the day they start, and your receipts reset on that day each month. Upgrading mid-month costs only the difference for the days left; a cheaper plan starts from your next billing date. For Enterprise, email ' + CONTACT_EMAIL + '.'
+                  : `Email ${CONTACT_EMAIL} with your business name and the plan you want, and we will set it up for you. Plans are paid monthly from the day they start, and your receipts reset on that day each month. Upgrading mid-month costs only the difference for the days left.`,
               },
               {
                 q: 'What can I export?',

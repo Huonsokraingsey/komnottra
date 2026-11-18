@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Mail } from 'lucide-react';
 import type { PaymentOption, PlanKey } from '@/types';
 import { usePaymentOptions } from '@/hooks/useBilling';
 import { formatPrice, formatResetDate } from '@/lib/usePlanUsage';
@@ -45,14 +46,20 @@ export function PlanPicker({ currentPlanName }: { currentPlanName: string }) {
                 {o.priceCents !== null ? `${formatPrice(o.priceCents)} / month` : 'Custom price'}
               </div>
               <div className={styles.optionDetail}>
-                {action ? action.detail : o.priceCents === null ? (
-                  <>
-                    Contact <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
-                  </>
-                ) : (
-                  o.unavailable
-                )}
+                {action
+                  ? action.detail
+                  : o.priceCents === null
+                    ? 'More receipts, workspaces and a price that fits your organisation.'
+                    : o.unavailable}
               </div>
+              {!action && o.priceCents === null && (
+                <a
+                  className={`${ds.btnSecondary} ${styles.optionButton}`}
+                  href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(`${o.planName} plan`)}`}
+                >
+                  <Mail size={14} aria-hidden /> Contact us
+                </a>
+              )}
               {action && (
                 <button
                   type="button"

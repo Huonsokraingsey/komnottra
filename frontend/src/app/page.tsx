@@ -6,17 +6,19 @@ import LandingPage from './LandingPage';
 // and the build never needs the backend running.
 export const dynamic = 'force-dynamic';
 
-async function loadPlans(): Promise<Plan[] | null> {
+async function loadPlans(): Promise<{ plans: Plan[] | null; onlinePayment: boolean }> {
   try {
     const res = await fetchBackend('/api/plans', { signal: AbortSignal.timeout(3000) });
-    if (!res.ok) return null;
+    if (!res.ok) return { plans: null, onlinePayment: false };
     const data = await res.json();
-    return Array.isArray(data.plans) ? data.plans : null;
+    return { plans: Array.isArray(data.plans) ? data.plans : null, onlinePayment: !!data.onlinePayment };
   } catch {
-    return null; // the page still renders; the pricing section says to email us instead
+    // The page still renders; the pricing section says to email us instead.
+    return { plans: null, onlinePayment: false };
   }
 }
 
 export default async function Page() {
-  return <LandingPage plans={await loadPlans()} />;
+  const { plans, onlinePayment } = await loadPlans();
+  return <LandingPage plans={plans} onlinePayment={onlinePayment} />;
 }
