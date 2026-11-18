@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useConfirm } from '@/context/ConfirmContext';
 
 /**
  * Taking photos: the hidden file/camera inputs, and the desktop webcam pop-up.
@@ -32,6 +33,7 @@ interface CameraContextType {
 const CameraContext = createContext<CameraContextType | undefined>(undefined);
 
 export function CameraProvider({ children }: { children: ReactNode }) {
+  const confirm = useConfirm();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const mobileCameraInputRef = useRef<HTMLInputElement | null>(null);
   const webcamVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -85,10 +87,17 @@ export function CameraProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const handleCloseWebcamModal = () => {
+  const handleCloseWebcamModal = async () => {
+    const n = webcamShots.length;
     if (
-      webcamShots.length > 0 &&
-      !window.confirm(`Discard ${webcamShots.length} photo${webcamShots.length > 1 ? 's' : ''}?`)
+      n > 0 &&
+      !(await confirm({
+        title: `Discard ${n} photo${n > 1 ? 's' : ''}?`,
+        message: "They haven't been scanned yet, so nothing is counted.",
+        confirmLabel: 'Discard',
+        cancelLabel: 'Keep taking photos',
+        tone: 'danger',
+      }))
     ) {
       return;
     }

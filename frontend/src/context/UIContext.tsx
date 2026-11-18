@@ -11,9 +11,10 @@ import type { EditFormData, ReceiptData } from '@/types';
  * the green notice, the full-screen photo viewer and the receipt edit pop-up.
  */
 interface UIContextType {
-  // Notice shown at the top of the app for a few seconds
+  // Notice shown at the top of the app for a few seconds (green, or red for errors)
   settingsNotice: string;
-  setSettingsNotice: (notice: string) => void;
+  settingsNoticeTone: 'success' | 'error';
+  setSettingsNotice: (notice: string, tone?: 'success' | 'error') => void;
 
   // Full-screen photo viewer
   fullscreenPhotoUrl: string | null;
@@ -49,9 +50,11 @@ export function UIProvider({ children }: { children: ReactNode }) {
   const { workspaceSettings } = useWorkspaceInfo();
 
   const [settingsNotice, setNotice] = useState<string>('');
+  const [settingsNoticeTone, setNoticeTone] = useState<'success' | 'error'>('success');
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const setSettingsNotice = (notice: string) => {
+  const setSettingsNotice = (notice: string, tone: 'success' | 'error' = 'success') => {
     setNotice(notice);
+    setNoticeTone(tone);
     if (noticeTimer.current) clearTimeout(noticeTimer.current);
     if (notice) noticeTimer.current = setTimeout(() => setNotice(''), 5000);
   };
@@ -88,6 +91,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
     <UIContext.Provider
       value={{
         settingsNotice,
+        settingsNoticeTone,
         setSettingsNotice,
         fullscreenPhotoUrl,
         setFullscreenPhotoUrl,

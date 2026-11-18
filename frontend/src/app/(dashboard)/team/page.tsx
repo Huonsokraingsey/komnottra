@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { useConfirm } from '@/context/ConfirmContext';
 import {
   Users,
   RefreshCw,
@@ -203,6 +204,7 @@ function PendingInviteRow({ invite, onChanged }: { invite: PendingInvite; onChan
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const resendCooldown = useCountdown();
+  const confirm = useConfirm();
 
   const copy = async () => {
     try {
@@ -247,8 +249,15 @@ function PendingInviteRow({ invite, onChanged }: { invite: PendingInvite; onChan
         else if (data.success) resendCooldown.start(RESEND_COOLDOWN_SECONDS);
       }
     );
-  const cancel = () => {
-    if (!confirm(`Cancel the invite for ${invite.email}? The link will stop working.`)) return;
+  const cancel = async () => {
+    const ok = await confirm({
+      title: 'Cancel this invite?',
+      message: `The link sent to ${invite.email} will stop working. You can invite them again later.`,
+      confirmLabel: 'Cancel invite',
+      cancelLabel: 'Keep it',
+      tone: 'danger',
+    });
+    if (!ok) return;
     act(() =>
       fetch('/api/workspace/members', {
         method: 'DELETE',
@@ -326,8 +335,17 @@ export default function TeamPage() {
   const refreshTeam = useRefreshTeam();
   const removeMember = useRemoveMember();
 
-  const handleRemove = (memberId: string) => {
-    if (!confirm('Are you sure you want to remove this user from the workspace?')) return;
+  const confirm = useConfirm();
+  const handleRemove = async (memberId: string) => {
+    const member = members.find((m) => m.id === memberId);
+    const who = member?.name || member?.email || 'this person';
+    const ok = await confirm({
+      title: `Remove ${who}?`,
+      message: `They'll lose access to ${currentUser?.workspaceName || 'this workspace'} straight away. Receipts they submitted stay.`,
+      confirmLabel: 'Remove',
+      tone: 'danger',
+    });
+    if (!ok) return;
     removeMember.mutate(memberId);
   };
 

@@ -16,10 +16,12 @@ import {
   ChevronDown,
   Check,
   CheckCircle2,
+  AlertTriangle,
   Lock,
   Plus,
 } from 'lucide-react';
 import { CameraProvider } from '@/context/CameraContext';
+import { ConfirmProvider } from '@/context/ConfirmContext';
 import { UIProvider, useUI } from '@/context/UIContext';
 import { useReceiptList } from '@/hooks/useReceipts';
 import { useAuthActions, useCurrentUser } from '@/hooks/useSession';
@@ -211,7 +213,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
   const receipts = useReceiptList();
   const approvalQueue = receipts.filter((r) => r.status === 'PENDING');
   const { drafts } = useDrafts(); // your scans waiting to be submitted
-  const { settingsNotice } = useUI();
+  const { settingsNotice, settingsNoticeTone } = useUI();
 
   useEffect(() => {
     if (!isAuthLoading && !currentUser) {
@@ -312,8 +314,12 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
 
       {/* "Saved", "Submitted" and similar confirmations: a toast that goes away after 5 seconds */}
       {settingsNotice && (
-        <div className={styles.toast} role="status">
-          <CheckCircle2 size={16} aria-hidden /> {settingsNotice}
+        <div
+          className={`${styles.toast} ${settingsNoticeTone === 'error' ? styles.toastError : ''}`}
+          role={settingsNoticeTone === 'error' ? 'alert' : 'status'}
+        >
+          {settingsNoticeTone === 'error' ? <AlertTriangle size={16} aria-hidden /> : <CheckCircle2 size={16} aria-hidden />}{' '}
+          {settingsNotice}
         </div>
       )}
 
@@ -381,11 +387,13 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
     <QueryProvider>
+      <ConfirmProvider>
       <UIProvider>
         <CameraProvider>
           <DashboardShell>{children}</DashboardShell>
         </CameraProvider>
       </UIProvider>
+      </ConfirmProvider>
     </QueryProvider>
   );
 }
