@@ -1,43 +1,51 @@
 """
 Admin commands for plans and payments, run on the server. A plan belongs to the
 account that owns the workspaces, so commands take that owner's email (or the name or
-id of one of their workspaces).
+id of one of their workspaces). The admin page (/admin, for ADMIN_EMAILS) does the same
+with buttons; both follow the same rules and write to the same log ("terminal" here).
 
   docker compose exec backend python -m app.admin list
   docker compose exec backend python -m app.admin quote owner@company.com GROWTH
-  docker compose exec backend python -m app.admin pay owner@company.com GROWTH
-  docker compose exec backend python -m app.admin pay owner@company.com ENTERPRISE --amount 250
+  docker compose exec backend python -m app.admin pay owner@company.com GROWTH --ref ABA-123
+  docker compose exec backend python -m app.admin pay owner@company.com SMART --gift
+  docker compose exec backend python -m app.admin pay owner@company.com ENTERPRISE --amount 250 --receipts 2000 --workspaces 15
+  docker compose exec backend python -m app.admin set-deal owner@company.com 3000 20 [--next]
+  docker compose exec backend python -m app.admin end-plan owner@company.com --reason "refunded via ABA"
   docker compose exec backend python -m app.admin payments owner@company.com
   docker compose exec backend python -m app.admin checkouts [owner@company.com]
-  docker compose exec backend python -m app.admin resolve-checkout CHECKOUT_ID
-  docker compose exec backend python -m app.admin set-plan owner@company.com SMART
-  docker compose exec backend python -m app.admin set-receipts owner@company.com 5000
-  docker compose exec backend python -m app.admin set-workspaces owner@company.com 10
+  docker compose exec backend python -m app.admin resolve-checkout CHECKOUT_ID --note "refunded via ABA"
 
-pay: records a payment, exactly as the payment provider will. On Free, the plan starts
-  today (today becomes the billing day). A bigger plan upgrades now for the difference
-  by the day. The same or a cheaper plan pays for the next period. --amount (in USD)
-  overrides the price: required for Enterprise, 0 for a gift. --ref sets a reference.
-quote: shows what `pay` would do and cost, without doing it.
+pay: records a payment received outside the app, by the same rules as paying online. On
+  Free the plan starts today (today becomes the billing day); a bigger plan upgrades now
+  for the difference by the day; the same or a cheaper plan pays for next month.
+  --next: a bigger plan from next month instead. --gift: a free month ($0, no email).
+  Smart and Growth cost their listed price. Enterprise needs the deal: --amount (the
+  monthly price, in USD; not for a gift), --receipts (each month) and --workspaces;
+  renewing Enterprise unchanged needs none of them. --ref: e.g. the bank reference.
+quote: shows what `pay` would do and cost, without doing it (--next and --amount as for pay).
+set-deal: changes an Enterprise deal's receipts each month and workspaces, now (or next
+  month's, with --next). The price stays: it's what was agreed and paid.
+end-plan: ends a paid plan today (to Free; a paid next month and the deal end too). No
+  money moves: refund outside the app first. --reason is required and kept in the log.
 checkouts: online payments started in the app (QR shown), newest first; without an email,
   everyone's. NEEDS_REVIEW = the money arrived but couldn't be applied as quoted: sort it
-  out by hand (e.g. `pay … --amount X --ref <provider id>`), then `resolve-checkout`.
-set-plan: puts the account on a plan now for the rest of this period, with no payment
-  (corrections). It still has to be paid for after that, or it goes to Free.
-set-receipts / set-workspaces: a custom number for this customer (deals, Enterprise);
-  `none` goes back to the plan's own number.
+  out (refund it, or `pay … --ref <provider id>`), then `resolve-checkout` with a --note.
 """
 import sys
 from decimal import Decimal, InvalidOperation
 from typing import List, Optional
 
 from app.core.billing_dates import today_kh
-from app.core.plans import plan_name, receipt_limit, user_limit, workspace_limit
+from app.core.plans import ENTERPRISE, plan_key, plan_name, receipt_limit, user_limit, workspace_limit
 from app.database import SessionLocal
 from app.models.entities import Checkout, Subscription, User, Workspace
-from app.services.billing import PaymentError, billing_status, quote, renewal_plan, renews_on
-from app.services.payments import payment_history, payment_reference, record_payment
-from app.services.subscriptions import get_subscription, owned_workspaces, set_plan_now, sync_workspace_locks
+from app.services.admin import (
+    TERMINAL, AdminError, admin_edit_deal, admin_end_plan, admin_handle_checkout, admin_record_payment,
+    next_month_deal, preview,
+)
+from app.services.billing import PaymentError, billing_status, renewal_plan, renews_on
+from app.services.payments import payment_history, payment_reference
+from app.services.subscriptions import get_subscription, owned_workspaces
 from app.services.usage import scans_used, seats_used, workspace_scans
 
 
@@ -92,14 +100,12 @@ def cmd_list(db) -> None:
     owners = db.query(User).filter(User.id.in_(owner_ids)).order_by(User.email).all()
     for user in owners:
         sub = get_subscription(db, user.id)
-        custom = []
-        if sub.receipt_limit_override is not None:
-            custom.append("custom receipts")
-        if sub.workspace_limit_override is not None:
-            custom.append("custom workspaces")
         line = f"{user.email}  [{sub.plan}]  {_summary(db, user, sub)}"
-        if custom:
-            line += f"  ({', '.join(custom)})"
+        if plan_key(sub) == ENTERPRISE and sub.deal_price_cents is not None:
+            line += f"  (deal {_money(sub.deal_price_cents)} a month)"
+        upcoming = next_month_deal(sub)
+        if upcoming:
+            line += f"  (next month: {upcoming['receipts']} receipts, {upcoming['workspaces']} workspaces)"
         print(line)
         print(f"    billing: {_billing_line(sub)}")
         for w in owned_workspaces(db, user.id):
@@ -108,38 +114,50 @@ def cmd_list(db) -> None:
             print(f"    {w.id}  {w.name[:30]:30}  {state:6}  receipts {workspace_scans(db, w.id, sub.period_start):>5}  users {users}")
 
 
-def _parse_amount(value: str) -> int:
+def _parse_amount(value: Optional[str]) -> Optional[int]:
+    if value is None:
+        return None
     try:
-        cents = Decimal(value.lstrip("$")) * 100
+        cents = Decimal(value.lstrip("$").replace(",", "")) * 100
     except InvalidOperation:
-        sys.exit("Give the amount in USD, e.g. --amount 30 or --amount 12.50")
-    if cents < 0 or cents != cents.to_integral_value():
-        sys.exit("The amount must be zero or more, with at most 2 decimals.")
+        sys.exit("Give the amount in USD, e.g. --amount 250 or --amount 12.50")
+    if cents <= 0 or cents != cents.to_integral_value():
+        sys.exit("The amount must be more than zero, with at most 2 decimals.")
     return int(cents)
 
 
-def cmd_quote(db, ref: str, plan: str) -> None:
-    user = _find_owner(db, ref)
-    sub = get_subscription(db, user.id)
+def _whole(value: Optional[str], what: str) -> Optional[int]:
+    if value is None:
+        return None
     try:
-        q = quote(sub, plan, today_kh())
-    except PaymentError as exc:
+        return int(value.replace(",", ""))
+    except ValueError:
+        sys.exit(f"{what} must be a whole number.")
+
+
+def cmd_quote(db, ref: str, plan: str, opts: dict) -> None:
+    user = _find_owner(db, ref)
+    try:
+        p = preview(db, user, plan, "next" if opts["next"] else None, False, _parse_amount(opts["amount"]))
+    except (PaymentError, AdminError) as exc:
         sys.exit(str(exc))
-    print(f"{user.email}: {q.kind} {q.plan}, {_money(q.amount_cents)}, covers {q.covers_from} to {q.covers_to}")
-    print(f"  {q.note}")
+    print(f"{user.email}: {p['kind']} {p['plan']}, {_money(p['amountCents'])}, covers {p['coversFrom']} to {p['coversTo']}")
+    print(f"  {p['headline']}")
+    for line in p["breakdown"]:
+        print(f"  {line}")
 
 
-def cmd_pay(db, ref: str, plan: str, amount: Optional[str], provider_ref: Optional[str]) -> None:
+def cmd_pay(db, ref: str, plan: str, opts: dict) -> None:
     user = _find_owner(db, ref)
-    sub = get_subscription(db, user.id)
     try:
-        payment = record_payment(
-            db, sub, plan,
-            amount_cents=_parse_amount(amount) if amount is not None else None,
-            provider_ref=provider_ref,
+        payment = admin_record_payment(
+            db, TERMINAL, user, plan, when="next" if opts["next"] else None, gift=opts["gift"],
+            deal_price=_parse_amount(opts["amount"]), receipts=_whole(opts["receipts"], "--receipts"),
+            workspaces=_whole(opts["workspaces"], "--workspaces"), reference=opts["ref"], note=opts["note"],
         )
-    except PaymentError as exc:
+    except (PaymentError, AdminError) as exc:
         sys.exit(str(exc))
+    sub = get_subscription(db, user.id)
     print(f"{user.email}: recorded {payment.kind} {payment.plan} {_money(payment.amount_cents)}, "
           f"covers {payment.covers_from} to {payment.covers_to}  ({payment_reference(payment)})")
     if payment.amount_cents > 0:
@@ -180,55 +198,43 @@ def cmd_checkouts(db, ref: Optional[str]) -> None:
         print("No checkouts.")
 
 
-def cmd_resolve_checkout(db, checkout_id: str) -> None:
+def cmd_resolve_checkout(db, checkout_id: str, note: Optional[str]) -> None:
     c = db.get(Checkout, checkout_id)
     if c is None:
         sys.exit("No checkout with that id. Run `checkouts`.")
-    if c.status != "NEEDS_REVIEW":
-        sys.exit(f"That checkout is {c.status}, not NEEDS_REVIEW.")
-    c.status = "RESOLVED"
-    db.commit()
+    try:
+        admin_handle_checkout(db, TERMINAL, c, note or "")
+    except AdminError as exc:
+        sys.exit(f"{exc} Add it with --note \"...\".")
     print(f"{checkout_id}: marked RESOLVED.")
 
 
-def cmd_set_plan(db, ref: str, plan: str) -> None:
+def cmd_set_deal(db, ref: str, receipts: str, workspaces: str, nxt: bool) -> None:
     user = _find_owner(db, ref)
-    sub = get_subscription(db, user.id)
     try:
-        message = set_plan_now(db, sub, plan)
-    except ValueError as exc:
+        changed = admin_edit_deal(db, TERMINAL, user, "next" if nxt else "this",
+                                  _whole(receipts, "Receipts"), _whole(workspaces, "Workspaces"))
+    except AdminError as exc:
+        sys.exit(str(exc))
+    sub = get_subscription(db, user.id)
+    print(f"{user.email}: {'deal changed' if changed else 'nothing changed'}. Now {_summary(db, user, sub)}")
+
+
+def cmd_end_plan(db, ref: str, reason: Optional[str]) -> None:
+    user = _find_owner(db, ref)
+    try:
+        message = admin_end_plan(db, TERMINAL, user, reason or "")
+    except AdminError as exc:
         sys.exit(str(exc))
     print(f"{user.email}: {message}")
-    print(f"  now {_summary(db, user, sub)}")
 
 
-def _parse_override(value: str) -> Optional[int]:
-    if value.lower() in ("none", "off", "clear"):
-        return None
-    try:
-        n = int(value)
-    except ValueError:
-        sys.exit("Give a whole number, or `none` to go back to the plan's own number.")
-    if n < 0:
-        sys.exit("The number can't be negative.")
-    return n
-
-
-def cmd_set_receipts(db, ref: str, value: str) -> None:
-    user = _find_owner(db, ref)
-    sub = get_subscription(db, user.id)
-    sub.receipt_limit_override = _parse_override(value)
-    db.commit()
-    print(f"{user.email}: receipts are now {_fmt(receipt_limit(sub))} per billing period, shared by their workspaces")
-
-
-def cmd_set_workspaces(db, ref: str, value: str) -> None:
-    user = _find_owner(db, ref)
-    sub = get_subscription(db, user.id)
-    sub.workspace_limit_override = _parse_override(value)
-    sync_workspace_locks(db, sub)
-    db.commit()
-    print(f"{user.email}: {_summary(db, user, sub)}")
+def _take_flag(args: List[str], name: str) -> bool:
+    """Removes `--name` from args and returns whether it was there."""
+    if name not in args:
+        return False
+    args.remove(name)
+    return True
 
 
 def _take_option(args: List[str], name: str) -> Optional[str]:
@@ -248,29 +254,27 @@ def main(argv) -> None:
     if not args or args[0] in ("-h", "--help", "help"):
         print(__doc__)
         return
-    amount = _take_option(args, "--amount")
-    provider_ref = _take_option(args, "--ref")
+    opts = {name: _take_option(args, f"--{name}") for name in ("amount", "receipts", "workspaces", "ref", "note", "reason")}
+    opts.update({name: _take_flag(args, f"--{name}") for name in ("next", "gift")})
     db = SessionLocal()
     try:
         cmd = args[0]
         if cmd == "list" and len(args) == 1:
             cmd_list(db)
         elif cmd == "quote" and len(args) == 3:
-            cmd_quote(db, args[1], args[2])
+            cmd_quote(db, args[1], args[2], opts)
         elif cmd == "pay" and len(args) == 3:
-            cmd_pay(db, args[1], args[2], amount, provider_ref)
+            cmd_pay(db, args[1], args[2], opts)
         elif cmd == "payments" and len(args) == 2:
             cmd_payments(db, args[1])
         elif cmd == "checkouts" and len(args) in (1, 2):
             cmd_checkouts(db, args[1] if len(args) == 2 else None)
         elif cmd == "resolve-checkout" and len(args) == 2:
-            cmd_resolve_checkout(db, args[1])
-        elif cmd == "set-plan" and len(args) == 3:
-            cmd_set_plan(db, args[1], args[2])
-        elif cmd == "set-receipts" and len(args) == 3:
-            cmd_set_receipts(db, args[1], args[2])
-        elif cmd == "set-workspaces" and len(args) == 3:
-            cmd_set_workspaces(db, args[1], args[2])
+            cmd_resolve_checkout(db, args[1], opts["note"])
+        elif cmd == "set-deal" and len(args) == 4:
+            cmd_set_deal(db, args[1], args[2], args[3], opts["next"])
+        elif cmd == "end-plan" and len(args) == 2:
+            cmd_end_plan(db, args[1], opts["reason"])
         else:
             print(__doc__)
             sys.exit(1)

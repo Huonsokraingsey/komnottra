@@ -242,6 +242,35 @@ Photos in a backup (only while they were kept on disk) come back with
 
 ---
 
+## Admin Page
+
+`/admin` is for Komnottra staff: the Google sign-in emails in `ADMIN_EMAILS` (comma-separated).
+Everyone else gets "not found", and the backend checks every request, so removing an email takes
+access away at once. Admins see an **Admin** link in the account menu.
+
+- **Overview**: accounts per plan, money received this month, sign-ups, receipts scanned, and
+  what needs attention: online payments that arrived but couldn't be applied (sort it out with
+  the customer, then **Mark handled** with a note), "payment received" emails that didn't go out
+  (**Send email again**), and paid plans renewing within 7 days that aren't paid yet.
+- **Customers**: search and filter. Each customer's page shows **This month** and **Next
+  month** as two cards (plan, what paid for it, the Enterprise deal, usage), then their
+  payments and an activity log. The buttons are on the card they change:
+  - **Start a plan** (on Free) or **Upgrade** (a bigger plan now, for the difference by the day)
+  - **Record payment** or **Free month** for next month (any plan; a smaller one switches then)
+  - **Edit deal** (Enterprise: receipts each month and workspaces, this month or next)
+  - **End plan now** (to Free today, with a reason; refund outside the app first)
+- **Payments**: every payment, newest first.
+
+The rules: Smart and Growth always cost their listed price and have their listed limits.
+Enterprise is a **deal** per customer (monthly price, receipts each month, workspaces), required
+when it's recorded; a deal paid for next month starts on the billing date, and leaving
+Enterprise ends it. One month ahead at most. A plan only changes by paying (or a free month,
+recorded as $0 with no email) or by ending it; there's no editing a plan, dates or amounts.
+Every change is logged with the plan before and after. The same things can be done from the
+terminal with `python -m app.admin` (also logged). Admins see counts only, never receipts or photos.
+
+---
+
 ## Security and Privacy Guidelines
 
 - Never commit `.env` or sensitive credential files to version control.

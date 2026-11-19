@@ -8,6 +8,9 @@ Billing periods: the rules, without the database.
   means Free from that day, and the extra workspaces lock (subscriptions.sync_workspace_locks).
 - A downgrade is just paying for a cheaper plan for the next period (next_plan).
 - An upgrade applies at once for the difference by the day; the billing day stays.
+- Enterprise is priced per customer: a deal (monthly price, receipts, workspaces) per
+  period. A deal paid for the next period takes over on the billing date, and leaving
+  Enterprise ends the deal.
 
 Payments themselves are recorded in app/services/payments.py.
 """
@@ -16,7 +19,9 @@ from datetime import date, datetime, timedelta
 from typing import Optional, Tuple
 
 from app.core.billing_dates import period_containing, period_days, period_from
-from app.core.plans import DEFAULT_PLAN, MIN_CHARGE_CENTS, PLANS, REMIND_DAYS, plan_key, plan_rank, price_cents
+from app.core.plans import (
+    DEFAULT_PLAN, ENTERPRISE, MIN_CHARGE_CENTS, PLANS, REMIND_DAYS, plan_key, plan_rank, price_cents,
+)
 from app.models.entities import Subscription
 
 FREE = DEFAULT_PLAN
@@ -50,6 +55,17 @@ def renewal_plan(sub: Subscription) -> str:
     return sub.next_plan if sub.next_plan in PLANS else plan_key(sub)
 
 
+def clear_deal(sub: Subscription, *, include_next: bool = True) -> None:
+    """Ends the Enterprise deal (and, by default, one already paid for the next period)."""
+    sub.receipt_limit_override = sub.workspace_limit_override = sub.deal_price_cents = None
+    if include_next:
+        clear_next_deal(sub)
+
+
+def clear_next_deal(sub: Subscription) -> None:
+    sub.next_receipt_limit = sub.next_workspace_limit = sub.next_deal_price_cents = None
+
+
 def roll_forward(sub: Subscription, today: date) -> bool:
     """
     Moves the subscription up to the period containing today. A paid plan whose next
@@ -68,6 +84,14 @@ def roll_forward(sub: Subscription, today: date) -> bool:
         elif sub.next_plan:
             sub.plan = sub.next_plan  # a downgrade paid for this period
             sub.next_plan = None
+        # The deal follows the plan: next period's deal takes over, or it ends with Enterprise.
+        if plan_key(sub) != ENTERPRISE:
+            clear_deal(sub)
+        elif sub.next_receipt_limit is not None or sub.next_workspace_limit is not None:
+            sub.receipt_limit_override = sub.next_receipt_limit
+            sub.workspace_limit_override = sub.next_workspace_limit
+            sub.deal_price_cents = sub.next_deal_price_cents
+            clear_next_deal(sub)
         sub.period_start, sub.period_end = start, end
         changed = True
     if changed:
@@ -113,12 +137,17 @@ def _prorate(cents: int, days_left: int, total_days: int) -> int:
     return (cents * days_left * 2 + total_days) // (total_days * 2)
 
 
-def quote(sub: Subscription, plan: str, today: date) -> PaymentQuote:
+def quote(
+    sub: Subscription, plan: str, today: date, *, deal_price_cents: Optional[int] = None,
+    next_period_only: bool = False,
+) -> PaymentQuote:
     """
     What paying for `plan` today means. Assumes roll_forward(sub, today) has run.
       NEW      on Free: the plan starts today and today becomes the billing day
       UPGRADE  a bigger plan: starts now, for the difference by the day (at least $1)
       RENEWAL  the same or a cheaper plan: the next period, at full price
+    deal_price_cents: Enterprise's monthly price for this customer (it has no list price).
+    next_period_only: a bigger plan from the next period instead of now (admin page).
     """
     plan = (plan or "").upper()
     if plan not in PLANS:
@@ -128,20 +157,26 @@ def quote(sub: Subscription, plan: str, today: date) -> PaymentQuote:
     current = plan_key(sub)
     name = PLANS[plan]["name"]
 
+    def monthly(key: str) -> Optional[int]:
+        if key == ENTERPRISE:
+            return deal_price_cents if key == plan else sub.deal_price_cents
+        return price_cents(key)
+
     if current == FREE:
         start, end = period_from(today, today.day)
-        return PaymentQuote("NEW", plan, price_cents(plan), start, end,
+        return PaymentQuote("NEW", plan, monthly(plan), start, end,
                             f"{name} from {start} to {end}; billing day becomes the {today.day}.")
 
-    if plan_rank(plan) > plan_rank(current):
-        old, new = price_cents(current), price_cents(plan)
+    if plan_rank(plan) > plan_rank(current) and not next_period_only:
+        old, new = monthly(current), monthly(plan)
         amount: Optional[int] = None
         if old is not None and new is not None:
             days_left = (sub.period_end - today).days + 1
             total = period_days(sub.period_start, sub.period_end)
             amount = _prorate(new - old, days_left, total)
             if next_period_paid(sub):
-                paid_for = price_cents(renewal_plan(sub)) or 0
+                renewal = renewal_plan(sub)
+                paid_for = (sub.next_deal_price_cents if renewal == ENTERPRISE else price_cents(renewal)) or 0
                 amount += max(0, new - paid_for)  # the next period is already paid on the smaller plan
             amount = max(amount, MIN_CHARGE_CENTS)
         return PaymentQuote("UPGRADE", plan, amount, today, sub.paid_until or sub.period_end,
@@ -151,4 +186,5 @@ def quote(sub: Subscription, plan: str, today: date) -> PaymentQuote:
         raise PaymentError(f"Already paid until {sub.paid_until}. Payments are one month at a time.")
     start, end = next_period(sub)
     what = "Renews" if plan == current else f"Switches to {name}"
-    return PaymentQuote("RENEWAL", plan, price_cents(plan), start, end, f"{what} for {start} to {end}.")
+    price = deal_price_cents if plan == ENTERPRISE else price_cents(plan)
+    return PaymentQuote("RENEWAL", plan, price, start, end, f"{what} for {start} to {end}.")

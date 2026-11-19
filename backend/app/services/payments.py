@@ -19,9 +19,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.billing_dates import format_day, to_kh_date, today_kh
-from app.core.plans import PLANS, plan_key, price_cents, receipt_limit, workspace_limit
+from app.core.plans import ENTERPRISE, PLANS, plan_key, price_cents, receipt_limit, workspace_limit
 from app.models.entities import Payment, Subscription, User
-from app.services.billing import FREE, PaymentError, PaymentQuote, quote, renewal_plan, roll_forward
+from app.services.billing import (
+    FREE, PaymentError, PaymentQuote, clear_deal, clear_next_deal, quote, renewal_plan, roll_forward,
+)
+
+MAX_DEAL_NUMBER = 1_000_000
 from app.services.email import send_payment_received
 from app.services.subscriptions import sync_workspace_locks
 
@@ -38,12 +42,19 @@ def record_payment(
     provider_ref: Optional[str] = None,
     note: Optional[str] = None,
     today: Optional[date] = None,
+    deal_price_cents: Optional[int] = None,
+    deal: Optional[Tuple[int, int]] = None,
+    next_period_only: bool = False,
 ) -> Payment:
     """
     Applies a payment for `plan` and saves it. amount_cents defaults to the quoted
-    price (required for Enterprise, which is priced per customer; 0 records a gift).
-    The same provider_ref twice returns the first payment without applying it again.
-    Raises PaymentError when the payment can't be taken.
+    price; 0 records a gift. The same provider_ref twice returns the first payment
+    without applying it again. Raises PaymentError when the payment can't be taken.
+
+    Enterprise is priced per customer: deal_price_cents is the monthly price agreed and
+    deal is (receipts each month, workspaces). Both are required, except when renewing
+    an Enterprise deal unchanged. A deal for the next period takes over on the billing date.
+    next_period_only: a bigger plan from the next period instead of now (admin page).
     """
     if provider_ref:
         existing = db.query(Payment).filter(Payment.provider_ref == provider_ref).first()
@@ -54,12 +65,28 @@ def record_payment(
     if roll_forward(sub, today):
         sync_workspace_locks(db, sub)
 
-    q: PaymentQuote = quote(sub, plan, today)
+    renewing_deal = (
+        plan_key(sub) == ENTERPRISE and sub.receipt_limit_override is not None
+        and sub.workspace_limit_override is not None
+    )
+    if (plan or "").upper() == ENTERPRISE and deal_price_cents is None and deal is None and renewing_deal:
+        deal_price_cents = sub.deal_price_cents  # renewing Enterprise unchanged
+    q: PaymentQuote = quote(sub, plan, today, deal_price_cents=deal_price_cents, next_period_only=next_period_only)
     amount = q.amount_cents if amount_cents is None else amount_cents
     if amount is None:
-        raise PaymentError(f"{PLANS[q.plan]['name']} is priced per customer: give the amount paid.")
+        raise PaymentError(f"{PLANS[q.plan]['name']} is priced per customer: give the monthly price agreed.")
     if amount < 0:
         raise PaymentError("The amount can't be negative.")
+
+    if q.plan == ENTERPRISE:
+        if deal is None and q.kind == "RENEWAL" and renewing_deal:
+            deal = (sub.receipt_limit_override, sub.workspace_limit_override)
+        if deal is None:
+            raise PaymentError("Enterprise needs the deal: receipts each month and workspaces.")
+        receipts, workspaces = deal
+        for value, what in ((receipts, "Receipts each month"), (workspaces, "Workspaces")):
+            if not isinstance(value, int) or not 1 <= value <= MAX_DEAL_NUMBER:
+                raise PaymentError(f"{what} must be a whole number from 1 to {MAX_DEAL_NUMBER:,}.")
 
     if q.kind == "NEW":
         sub.billing_day = today.day
@@ -75,6 +102,18 @@ def record_payment(
     else:  # RENEWAL
         sub.paid_until = q.covers_to
         sub.next_plan = q.plan if q.plan != sub.plan else None
+
+    # The Enterprise deal: from now (new plan, upgrade), or from the next period (renewal).
+    if q.kind in ("NEW", "UPGRADE"):
+        clear_deal(sub)
+        if q.plan == ENTERPRISE:
+            sub.receipt_limit_override, sub.workspace_limit_override = deal
+            sub.deal_price_cents = deal_price_cents
+    else:
+        clear_next_deal(sub)
+        if q.plan == ENTERPRISE:
+            sub.next_receipt_limit, sub.next_workspace_limit = deal
+            sub.next_deal_price_cents = deal_price_cents
     sub.updated_at = datetime.utcnow()
     sync_workspace_locks(db, sub)
 
@@ -149,6 +188,8 @@ def payment_email_text(payment: Payment, sub: Subscription) -> Tuple[str, str, s
     due = format_day((sub.paid_until or sub.period_end) + timedelta(days=1))
     next_plan = renewal_plan(sub)
     price = price_cents(next_plan)
+    if next_plan == ENTERPRISE:
+        price = sub.next_deal_price_cents if sub.next_deal_price_cents is not None else sub.deal_price_cents
     amount = f"${price / 100:,.2f} " if price is not None else ""
     next_payment = f"Next payment: {amount}for {PLANS[next_plan]['name']} by {due}. We'll remind you 7 days before."
     return headline, details, next_payment

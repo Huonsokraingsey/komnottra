@@ -10,7 +10,7 @@ from unittest.mock import patch
 import pytest
 
 from app.core.billing_dates import add_months, period_containing, period_from
-from app.core.plans import receipt_limit
+from app.core.plans import receipt_limit, workspace_limit
 from app.jobs.billing_daily import run_once
 from app.models.entities import Payment, Subscription, Workspace
 from app.services.billing import PaymentError, billing_status, new_subscription, quote, roll_forward
@@ -176,8 +176,85 @@ def test_enterprise_needs_an_amount_and_free_cannot_be_bought(db, owner):
         record_payment(db, sub, "ENTERPRISE", today=D(2026, 11, 20))
     with pytest.raises(PaymentError, match="Free"):
         record_payment(db, sub, "FREE", today=D(2026, 11, 20))
-    p = record_payment(db, sub, "ENTERPRISE", amount_cents=25000, today=D(2026, 11, 20))
+    with pytest.raises(PaymentError, match="needs the deal"):
+        record_payment(db, sub, "ENTERPRISE", deal_price_cents=25000, today=D(2026, 11, 20))
+    p = record_payment(db, sub, "ENTERPRISE", deal_price_cents=25000, deal=(2000, 15), today=D(2026, 11, 20))
     assert (p.kind, p.amount_cents) == ("NEW", 25000)
+    assert (receipt_limit(sub), workspace_limit(sub), sub.deal_price_cents) == (2000, 15, 25000)
+
+
+# ---------------------------------------------------------------------------
+# Enterprise deals: per period, and only while on Enterprise
+# ---------------------------------------------------------------------------
+
+def _enterprise(db, owner, receipts=1000, workspaces=10, price=25000, today=D(2026, 11, 20)):
+    return record_payment(db, _sub(db, owner, today), "ENTERPRISE", deal_price_cents=price,
+                          deal=(receipts, workspaces), today=today)
+
+
+def test_a_deal_paid_for_next_month_waits_for_the_billing_date(db, owner):
+    _enterprise(db, owner)  # 20 Nov - 19 Dec: 1,000 / 10 at $250
+    p = record_payment(db, _sub(db, owner, D(2026, 12, 13)), "ENTERPRISE", deal_price_cents=40000,
+                       deal=(2000, 15), today=D(2026, 12, 13))
+    assert (p.kind, p.amount_cents) == ("RENEWAL", 40000)
+    sub = _sub(db, owner, D(2026, 12, 19))
+    assert (receipt_limit(sub), workspace_limit(sub)) == (1000, 10)  # this month keeps its own deal
+    sub = _sub(db, owner, D(2026, 12, 20))
+    assert (receipt_limit(sub), workspace_limit(sub), sub.deal_price_cents) == (2000, 15, 40000)
+    assert sub.next_receipt_limit is None
+
+
+def test_renewing_enterprise_unchanged_keeps_the_deal(db, owner):
+    _enterprise(db, owner)
+    p = record_payment(db, _sub(db, owner, D(2026, 12, 13)), "ENTERPRISE", today=D(2026, 12, 13))
+    assert (p.kind, p.amount_cents) == ("RENEWAL", 25000)
+    sub = _sub(db, owner, D(2026, 12, 20))
+    assert (receipt_limit(sub), workspace_limit(sub)) == (1000, 10)
+
+
+def test_an_unpaid_enterprise_plan_drops_to_free_and_the_deal_ends(db, owner):
+    _enterprise(db, owner)
+    sub = _sub(db, owner, D(2026, 12, 20))
+    assert sub.plan == "FREE"
+    assert (sub.receipt_limit_override, sub.workspace_limit_override, sub.deal_price_cents) == (None, None, None)
+    assert (receipt_limit(sub), workspace_limit(sub)) == (30, 1)
+
+
+def test_moving_from_enterprise_to_growth_next_month_ends_the_deal(db, owner):
+    _enterprise(db, owner)
+    record_payment(db, _sub(db, owner, D(2026, 12, 13)), "GROWTH", today=D(2026, 12, 13))
+    sub = _sub(db, owner, D(2026, 12, 20))
+    assert sub.plan == "GROWTH"
+    assert sub.receipt_limit_override is None
+    assert (receipt_limit(sub), workspace_limit(sub)) == (1000, 3)
+
+
+def test_leftover_numbers_never_count_on_other_plans(db, owner):
+    record_payment(db, _sub(db, owner, D(2026, 11, 20)), "SMART", today=D(2026, 11, 20))
+    sub = _sub(db, owner, D(2026, 11, 20))
+    sub.receipt_limit_override, sub.workspace_limit_override = 99999, 50
+    assert (receipt_limit(sub), workspace_limit(sub)) == (500, 1)
+
+
+def test_upgrading_to_enterprise_costs_the_difference_from_the_deal_price(db, owner):
+    record_payment(db, _sub(db, owner, D(2026, 11, 20)), "SMART", today=D(2026, 11, 20))  # 20 Nov - 19 Dec
+    sub = _sub(db, owner, D(2026, 12, 8))  # 12 of 30 days left
+    assert quote(sub, "ENTERPRISE", D(2026, 12, 8)).amount_cents is None  # no price agreed yet
+    with pytest.raises(PaymentError, match="priced per customer"):
+        record_payment(db, sub, "ENTERPRISE", deal=(2000, 15), today=D(2026, 12, 8))
+    q = quote(sub, "ENTERPRISE", D(2026, 12, 8), deal_price_cents=25000)
+    assert (q.kind, q.amount_cents) == ("UPGRADE", 9200)  # ($250 - $20) x 12/30
+    p = record_payment(db, sub, "ENTERPRISE", deal_price_cents=25000, deal=(2000, 15), today=D(2026, 12, 8))
+    assert p.amount_cents == 9200
+    assert (sub.plan, receipt_limit(sub), sub.deal_price_cents) == ("ENTERPRISE", 2000, 25000)
+
+
+def test_a_bigger_plan_can_be_paid_for_next_month_instead_of_now(db, owner):
+    record_payment(db, _sub(db, owner, D(2026, 11, 20)), "SMART", today=D(2026, 11, 20))
+    p = record_payment(db, _sub(db, owner, D(2026, 12, 13)), "GROWTH", next_period_only=True, today=D(2026, 12, 13))
+    assert (p.kind, p.amount_cents, p.covers_from) == ("RENEWAL", 3000, D(2026, 12, 20))
+    assert _sub(db, owner, D(2026, 12, 19)).plan == "SMART"
+    assert _sub(db, owner, D(2026, 12, 20)).plan == "GROWTH"
 
 
 def test_receipts_are_counted_per_billing_period(db, owner, make_workspace):

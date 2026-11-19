@@ -36,6 +36,7 @@ class UserResponse(BaseModel):
     workspaceName: Optional[str] = None
     workspaceLocked: bool = False
     isPlanOwner: bool = False
+    isAdmin: bool = False  # listed in ADMIN_EMAILS: sees the Admin link
     workspaces: List[WorkspaceBrief] = []
 
     class Config:

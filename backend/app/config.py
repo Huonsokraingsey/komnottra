@@ -42,6 +42,10 @@ class Settings(BaseSettings):
     CUTLUY_API_KEY: Optional[str] = None  # ck_live_…, server only
     CUTLUY_WEBHOOK_SECRET: Optional[str] = None  # the webhook endpoint's signing secret
 
+    # Who can open the admin page (/admin): Google sign-in emails, comma-separated. Empty = nobody.
+    # Checked on every request, so removing an email takes away access at once.
+    ADMIN_EMAILS: str = ""
+
     # Rate limiting. REDIS_URL is shared by all API workers; without it, counts are kept
     # in memory per worker (fine for local dev and tests, not for production).
     REDIS_URL: Optional[str] = None

@@ -54,6 +54,7 @@ export interface CurrentUser {
   workspaceName?: string | null;
   workspaceLocked: boolean;
   isPlanOwner: boolean;
+  isAdmin?: boolean; // Komnottra staff (ADMIN_EMAILS): sees the Admin page
   workspaces: WorkspaceBrief[];
 }
 
@@ -312,4 +313,161 @@ export interface ApprovalItem {
   flag: string;
   note: string;
   imageUrl: string;
+}
+
+// ---------------------------------------------------------------------------
+// Admin page (/admin). Dates are YYYY-MM-DD, times are ISO in UTC.
+// ---------------------------------------------------------------------------
+
+/** free: never paid · ended: a paid plan ran out · active: paid · due_soon: renews within 7 days, unpaid */
+export type AccountStatus = 'free' | 'ended' | 'active' | 'due_soon';
+
+export interface AdminCustomer {
+  id: string;
+  email: string;
+  name: string;
+  plan: PlanKey;
+  planName: string;
+  status: AccountStatus;
+  renewsOn: string | null;
+  renewalPlan: PlanKey | null;
+  endedPlan: PlanKey | null;
+  endedOn: string | null;
+  receiptsUsed: number;
+  receiptLimit: number | null; // null = unlimited
+  workspaces: number;
+  workspaceLimit: number | null;
+  hasDeal: boolean; // Enterprise with its deal set
+  signedUpAt: string | null;
+}
+
+export interface AdminPayment {
+  id: string;
+  reference: string; // KMN-…
+  userId: string;
+  email: string | null;
+  name: string | null;
+  plan: PlanKey;
+  planName: string;
+  kind: 'NEW' | 'RENEWAL' | 'UPGRADE';
+  amountCents: number;
+  gift: boolean; // a free month ($0)
+  provider: string;
+  online: boolean;
+  providerRef: string | null;
+  coversFrom: string;
+  coversTo: string;
+  note: string | null;
+  paidAt: string | null;
+  emailStatus: 'sent' | 'none' | 'retrying' | 'failed';
+}
+
+export interface AdminCheckout {
+  id: string;
+  userId: string;
+  email: string | null;
+  name: string | null;
+  plan: PlanKey;
+  planName: string;
+  kind: string;
+  amountCents: number;
+  status: string;
+  problem: string | null;
+  provider: string;
+  providerPaymentId: string | null;
+  handledNote: string | null;
+  handledBy: string | null;
+  handledAt: string | null;
+  createdAt: string | null;
+}
+
+export interface AdminAction {
+  id: string;
+  admin: string;
+  action: 'PAYMENT' | 'DEAL' | 'END_PLAN' | 'RESEND_EMAIL' | 'CHECKOUT_HANDLED';
+  userId: string | null;
+  userEmail: string | null;
+  summary: string;
+  details: Record<string, unknown> | null;
+  createdAt: string | null;
+}
+
+export interface AdminOverview {
+  today: string;
+  customers: number;
+  plans: Record<PlanKey, number>;
+  month: {
+    label: string;
+    receivedCents: number;
+    onlineCents: number;
+    manualCents: number;
+    payments: number;
+    signUps: number;
+    receiptsScanned: number;
+  };
+  attention: {
+    review: AdminCheckout[];
+    unsentEmails: AdminPayment[];
+    endingSoon: AdminCustomer[];
+  };
+}
+
+/** An Enterprise deal: what's agreed for one month. */
+export interface AdminDeal {
+  receipts: number | null; // each month
+  workspaces: number | null;
+  priceCents: number | null; // the monthly price agreed (null for a free month)
+}
+
+/** What recording a payment would do, before doing it. */
+export interface AdminPreview {
+  kind: 'NEW' | 'UPGRADE' | 'RENEWAL';
+  plan: PlanKey;
+  planName: string;
+  amountCents: number | null; // null: Enterprise without a price yet
+  coversFrom: string;
+  coversTo: string;
+  headline: string;
+  breakdown: string[]; // how an upgrade's amount is worked out
+}
+
+export interface AdminCustomerDetail {
+  customer: AdminCustomer;
+  today: string;
+  thisMonth: {
+    from: string;
+    to: string;
+    plan: PlanKey;
+    planName: string;
+    billingDay: number;
+    deal: AdminDeal | null; // Enterprise only
+    payments: AdminPayment[]; // what pays for this month
+    receiptsUsed: number;
+    receiptLimit: number | null;
+    workspaceLimit: number | null;
+    userLimit: number | null;
+    upgradeTo: PlanKey[]; // bigger plans they can move to now (from Free: start a plan)
+  };
+  /** null on Free: there's no next month to pay. */
+  nextMonth: {
+    from: string;
+    to: string;
+    paid: boolean;
+    plan: PlanKey | null;
+    planName: string | null;
+    deal: AdminDeal | null;
+    payments: AdminPayment[];
+  } | null;
+  workspaces: {
+    id: string;
+    name: string;
+    locked: boolean;
+    members: number;
+    pendingInvites: number;
+    receiptsThisPeriod: number;
+    createdAt: string | null;
+  }[];
+  payments: AdminPayment[];
+  checkouts: AdminCheckout[];
+  actions: AdminAction[];
 }
