@@ -102,6 +102,12 @@ export function useResendPaymentEmail() {
   return useAdminAction((paymentId: string) => sendJson(`/api/admin/payments/${paymentId}/resend-email`, 'POST'));
 }
 
+export function useMarkRefunded() {
+  return useAdminAction((v: { id: string; note: string }) =>
+    sendJson(`/api/admin/payments/${v.id}/refund`, 'POST', { note: v.note })
+  );
+}
+
 export function useMarkCheckoutHandled() {
   return useAdminAction((v: { id: string; note: string }) =>
     sendJson(`/api/admin/checkouts/${v.id}/handled`, 'POST', { note: v.note })

@@ -6,6 +6,8 @@ What an admin can do, and nothing else (so the plan always matches what was paid
   record   a payment, or a free month (gift): start a plan, upgrade now, or next month
   deal     change an Enterprise deal's receipts and workspaces (this month or next)
   end      end the plan now (to Free), with a reason; refunds happen outside the app
+  refund   mark a payment as refunded (the money was sent back outside the app): it stays in
+           the history but no longer counts as money received; the plan isn't changed
 Payments go through record_payment(), the same code as the customer's own Pay button, so
 the rules are the same: one month ahead at most, upgrades for the difference by the day,
 Smart and Growth at their listed price. Every change is written to admin_actions.
@@ -145,8 +147,8 @@ def find_customers(db: Session, q: str = "", plan: str = "", status: str = "") -
 def payment_row(db: Session, p: Payment, user: Optional[User] = None, today: Optional[date] = None) -> dict:
     today = today or today_kh()
     user = user or db.get(User, p.user_id)
-    if p.amount_cents <= 0:
-        email = "none"  # gifts get no email
+    if p.amount_cents <= 0 or p.status != "PAID":
+        email = "none"  # gifts get no email, and a refunded payment needs none
     elif p.emailed_at:
         email = "sent"
     elif p.paid_at and (today - to_kh_date(p.paid_at)).days < PAYMENT_EMAIL_RETRY_DAYS:
@@ -172,6 +174,10 @@ def payment_row(db: Session, p: Payment, user: Optional[User] = None, today: Opt
         "note": p.note,
         "paidAt": _iso(p.paid_at),
         "emailStatus": email,
+        "status": p.status,  # PAID or REFUNDED
+        "refundedAt": _iso(p.refunded_at),
+        "refundedBy": p.refunded_by,
+        "refundNote": p.refund_note,
     }
 
 
@@ -266,7 +272,7 @@ def get_customer(db: Session, user_id: str) -> User:
 
 def _covering(payments: List[Payment], start: date, end: date, db: Session, user: User, today: date) -> List[dict]:
     """Payments that pay for any part of start..end, oldest first."""
-    rows = [p for p in payments if p.status == "PAID" and p.covers_from <= end and p.covers_to >= start]
+    rows = [p for p in payments if p.status in ("PAID", "REFUNDED") and p.covers_from <= end and p.covers_to >= start]
     return [payment_row(db, p, user, today) for p in sorted(rows, key=lambda p: p.paid_at or datetime.min)]
 
 
@@ -620,3 +626,39 @@ def admin_handle_checkout(db: Session, admin: str, checkout: Checkout, note: str
                f"Marked a {_money(checkout.amount_cents)} online payment as handled: {note[:200]}",
                checkout=checkout.id, providerPaymentId=checkout.provider_payment_id, problem=checkout.problem,
                note=note[:500])
+
+
+def find_payment(db: Session, ref: str) -> Optional[Payment]:
+    """A payment by its id or its reference (KMN-1A2B3C4D, as in emails and the admin page)."""
+    ref = (ref or "").strip()
+    payment = db.get(Payment, ref)
+    if payment or not ref.upper().startswith("KMN-") or len(ref) != 12:
+        return payment
+    matches = db.query(Payment).filter(Payment.id.like(f"{ref[4:].lower()}%")).all()
+    return matches[0] if len(matches) == 1 else None
+
+
+def admin_refund_payment(db: Session, admin: str, payment: Payment, note: str) -> None:
+    """
+    The money of this payment was sent back (outside the app: CutLuy, bank). It stays in the
+    history, marked refunded, and stops counting as money received. The plan isn't changed:
+    end it separately if they should lose it too.
+    """
+    if payment.status == "REFUNDED":
+        raise AdminError("That payment is already marked as refunded.")
+    if payment.status != "PAID":
+        raise AdminError("Only a paid payment can be marked as refunded.")
+    if payment.amount_cents <= 0:
+        raise AdminError("A free month has no money to refund.")
+    note = (note or "").strip()
+    if len(note) < 3:
+        raise AdminError("Write how it was refunded, e.g. \"sent back via ABA, ref 8812\".")
+    payment.status = "REFUNDED"
+    payment.refunded_at = datetime.utcnow()
+    payment.refunded_by = admin
+    payment.refund_note = note[:300]
+    db.commit()
+    user = db.get(User, payment.user_id)
+    log_action(db, admin, "REFUND", user,
+               f"Marked {payment_reference(payment)} ({_money(payment.amount_cents)}, {_plan_name(payment.plan)}) "
+               f"as refunded: {note[:200]}", payment=payment_reference(payment), note=note[:300])

@@ -261,6 +261,7 @@ export interface PaymentRow {
   amountCents: number;
   coversFrom: string;
   coversTo: string;
+  refunded?: boolean; // the money was sent back
 }
 
 /** A person in the workspace, as listed on the Team page. */
@@ -360,6 +361,10 @@ export interface AdminPayment {
   note: string | null;
   paidAt: string | null;
   emailStatus: 'sent' | 'none' | 'retrying' | 'failed';
+  status: 'PAID' | 'REFUNDED';
+  refundedAt: string | null;
+  refundedBy: string | null;
+  refundNote: string | null; // how it was refunded, e.g. "sent back via ABA, ref 8812"
 }
 
 export interface AdminCheckout {
@@ -384,7 +389,7 @@ export interface AdminCheckout {
 export interface AdminAction {
   id: string;
   admin: string;
-  action: 'PAYMENT' | 'DEAL' | 'END_PLAN' | 'RESEND_EMAIL' | 'CHECKOUT_HANDLED';
+  action: 'PAYMENT' | 'DEAL' | 'END_PLAN' | 'REFUND' | 'RESEND_EMAIL' | 'CHECKOUT_HANDLED';
   userId: string | null;
   userEmail: string | null;
   summary: string;

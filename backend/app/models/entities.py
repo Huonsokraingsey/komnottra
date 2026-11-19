@@ -139,8 +139,8 @@ class Payment(Base):
     kind = Column(String, nullable=False)  # NEW (from Free), RENEWAL (next period), UPGRADE (rest of this period)
     amount_cents = Column(Integer, nullable=False)
     currency = Column(String(3), nullable=False, default="USD", server_default="USD")
-    status = Column(String, nullable=False, default="PAID", server_default="PAID")
-    provider = Column(String, nullable=False)  # ADMIN for now; CUTLUY, ABA later
+    status = Column(String, nullable=False, default="PAID", server_default="PAID")  # PAID or REFUNDED
+    provider = Column(String, nullable=False)  # ADMIN (recorded by hand) or CUTLUY (online)
     provider_ref = Column(String, nullable=True, unique=True)  # the provider's id: the same payment never counts twice
     covers_from = Column(Date, nullable=False)
     covers_to = Column(Date, nullable=False)
@@ -148,6 +148,11 @@ class Payment(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     paid_at = Column(DateTime, nullable=True)
     emailed_at = Column(DateTime, nullable=True)  # the "payment received" email; None = not sent (yet)
+    # status REFUNDED: the money was sent back (outside the app). The row stays, for the history,
+    # but no longer counts as money received. The plan isn't changed by it (see admin "end plan").
+    refunded_at = Column(DateTime, nullable=True)
+    refunded_by = Column(String, nullable=True)  # the admin's email, or "terminal"
+    refund_note = Column(String, nullable=True)  # e.g. "sent back via ABA, ref 8812"
 
 
 class Checkout(Base):

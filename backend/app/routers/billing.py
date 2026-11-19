@@ -75,7 +75,7 @@ def get_checkout(checkout_id: str, user: User = Depends(get_current_user), db: S
 @router.get("/payments")
 def get_payments(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """The signed-in person's payments, newest first."""
-    rows = [p for p in payment_history(db, user.id) if p.status == "PAID"]
+    rows = [p for p in payment_history(db, user.id) if p.status in ("PAID", "REFUNDED")]
     return {"success": True, "payments": [{
         "id": p.id,
         "reference": payment_reference(p),
@@ -86,6 +86,7 @@ def get_payments(user: User = Depends(get_current_user), db: Session = Depends(g
         "amountCents": p.amount_cents,
         "coversFrom": p.covers_from.isoformat(),
         "coversTo": p.covers_to.isoformat(),
+        "refunded": p.status == "REFUNDED",
     } for p in rows]}
 
 
