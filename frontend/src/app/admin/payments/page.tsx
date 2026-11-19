@@ -3,7 +3,7 @@
 import { AlertOctagon } from 'lucide-react';
 import { useAdminPayments } from '@/hooks/useAdmin';
 import {
-  CustomerLink, EmailTag, LoadError, Loading, ResendEmailButton, ReviewItem, day, money, when,
+  CustomerLink, LoadError, Loading, PaymentStatus, RefundButton, ResendEmailButton, ReviewItem, day, money, when,
 } from '@/components/admin/parts';
 import styles from '@/styles/admin.module.css';
 
@@ -42,8 +42,8 @@ export default function AdminPaymentsPage() {
             {data.payments.map((p) => (
               <li key={p.id} className={styles.payRow}>
                 <div className={styles.payAmount}>
-                  <b>{money(p.amountCents)}</b>
-                  <span className={styles.payKind}>{p.online ? 'Online' : p.amountCents === 0 ? 'Gift' : 'By hand'}</span>
+                  <b className={p.status === 'REFUNDED' ? styles.refunded : ''}>{money(p.amountCents)}</b>
+                  <span className={styles.payKind}>{p.status === 'REFUNDED' ? 'Refunded' : p.online ? 'Online' : p.amountCents === 0 ? 'Gift' : 'By hand'}</span>
                 </div>
                 <div className={styles.listMain}>
                   {p.email ? (
@@ -57,8 +57,9 @@ export default function AdminPaymentsPage() {
                   </div>
                 </div>
                 <div className={styles.listSide}>
-                  <EmailTag status={p.emailStatus} />
+                  <PaymentStatus payment={p} />
                   <ResendEmailButton payment={p} />
+                  <RefundButton payment={p} />
                 </div>
               </li>
             ))}

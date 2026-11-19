@@ -10,7 +10,8 @@ import {
   useAdminCustomer, useEditDeal, useEndPlan, usePaymentPreview, useRecordPayment, type PaymentInput,
 } from '@/hooks/useAdmin';
 import {
-  EmailTag, LoadError, Loading, PlanTag, ResendEmailButton, ReviewItem, StatusTag, day, limit, money, parseCents, when,
+  LoadError, Loading, PaymentStatus, PlanTag, RefundButton, ResendEmailButton, ReviewItem, StatusTag, day, limit, money,
+  parseCents, when,
 } from '@/components/admin/parts';
 import type { AdminCustomerDetail, AdminDeal, AdminPayment, PlanKey } from '@/types';
 import ds from '@/styles/dashboard.module.css';
@@ -59,7 +60,7 @@ export default function AdminCustomerPage() {
             {data.payments.map((p) => (
               <li key={p.id} className={styles.listRow}>
                 <div className={styles.listMain}>
-                  <div className={styles.listTitle}>
+                  <div className={`${styles.listTitle} ${p.status === 'REFUNDED' ? styles.refunded : ''}`}>
                     {p.gift ? 'Free month' : money(p.amountCents)} · {p.planName} ({kindWord(p.kind)}) · <code>{p.reference}</code>
                   </div>
                   <div className={styles.rowMeta}>
@@ -68,10 +69,16 @@ export default function AdminCustomerPage() {
                     {p.providerRef && <> · ref <code>{p.providerRef}</code></>}
                     {p.note && <> · {p.note}</>}
                   </div>
+                  {p.status === 'REFUNDED' && (
+                    <div className={styles.refundLine}>
+                      Refunded by {p.refundedBy === 'terminal' ? 'the terminal' : p.refundedBy}, {when(p.refundedAt)}: “{p.refundNote}”
+                    </div>
+                  )}
                 </div>
                 <div className={styles.listSide}>
-                  <EmailTag status={p.emailStatus} />
+                  <PaymentStatus payment={p} />
                   <ResendEmailButton payment={p} />
+                  <RefundButton payment={p} />
                 </div>
               </li>
             ))}
@@ -150,6 +157,7 @@ function PaidLines({ payments }: { payments: AdminPayment[] }) {
         <li key={p.id}>
           {p.gift ? <b>Free month</b> : <>Paid <b>{money(p.amountCents)}</b></>} ({kindWord(p.kind)}) · <code>{p.reference}</code> ·{' '}
           {p.online ? 'online' : 'by hand'}, {when(p.paidAt).split(',')[0]}
+          {p.status === 'REFUNDED' && <b className={styles.refundedMark}> · refunded</b>}
         </li>
       ))}
     </ul>
@@ -593,7 +601,8 @@ function EndPlanForm({ data, onDone }: { data: AdminCustomerDetail; onDone: () =
     <form className={`${styles.panel} ${styles.panelDanger}`} onSubmit={submit}>
       <p className={styles.panelHint}>
         Moves them to Free today. For refunds, cancellations or misuse: refund them outside the app first (CutLuy or
-        bank), then end it here. {nextPaid && 'Their paid next month is cancelled too.'}
+        bank), then end it here. {nextPaid && 'Their paid next month is cancelled too.'} Then mark the money you sent
+        back with “Mark as refunded” under Payments, so it stops counting as received.
       </p>
       <label className={ds.formLabel} htmlFor="end-reason">Reason</label>
       <input id="end-reason" className={ds.formInput} maxLength={500} placeholder="e.g. Refunded $20 via ABA, customer asked to stop" value={reason} onChange={(e) => { setReason(e.target.value); setError(''); }} />

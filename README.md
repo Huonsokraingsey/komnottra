@@ -259,7 +259,9 @@ access away at once. Admins see an **Admin** link in the account menu.
   - **Record payment** or **Free month** for next month (any plan; a smaller one switches then)
   - **Edit deal** (Enterprise: receipts each month and workspaces, this month or next)
   - **End plan now** (to Free today, with a reason; refund outside the app first)
-- **Payments**: every payment, newest first.
+- **Payments**: every payment, newest first. **Mark as refunded** (with how) once you've sent
+  the money back outside the app: the payment stays listed, marked refunded, and stops counting
+  as money received. It doesn't change the plan (end it separately if needed).
 
 The rules: Smart and Growth always cost their listed price and have their listed limits.
 Enterprise is a **deal** per customer (monthly price, receipts each month, workspaces), required

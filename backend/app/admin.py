@@ -11,6 +11,7 @@ with buttons; both follow the same rules and write to the same log ("terminal" h
   docker compose exec backend python -m app.admin pay owner@company.com ENTERPRISE --amount 250 --receipts 2000 --workspaces 15
   docker compose exec backend python -m app.admin set-deal owner@company.com 3000 20 [--next]
   docker compose exec backend python -m app.admin end-plan owner@company.com --reason "refunded via ABA"
+  docker compose exec backend python -m app.admin refund KMN-1A2B3C4D --note "sent back via ABA, ref 8812"
   docker compose exec backend python -m app.admin payments owner@company.com
   docker compose exec backend python -m app.admin checkouts [owner@company.com]
   docker compose exec backend python -m app.admin resolve-checkout CHECKOUT_ID --note "refunded via ABA"
@@ -27,6 +28,9 @@ set-deal: changes an Enterprise deal's receipts each month and workspaces, now (
   month's, with --next). The price stays: it's what was agreed and paid.
 end-plan: ends a paid plan today (to Free; a paid next month and the deal end too). No
   money moves: refund outside the app first. --reason is required and kept in the log.
+refund: after sending a payment's money back (outside the app), marks it refunded: it stays
+  in the history but no longer counts as money received. The plan isn't changed (end-plan
+  does that). Takes the payment's KMN- reference (see `payments`); --note is required.
 checkouts: online payments started in the app (QR shown), newest first; without an email,
   everyone's. NEEDS_REVIEW = the money arrived but couldn't be applied as quoted: sort it
   out (refund it, or `pay … --ref <provider id>`), then `resolve-checkout` with a --note.
@@ -41,7 +45,7 @@ from app.database import SessionLocal
 from app.models.entities import Checkout, Subscription, User, Workspace
 from app.services.admin import (
     TERMINAL, AdminError, admin_edit_deal, admin_end_plan, admin_handle_checkout, admin_record_payment,
-    next_month_deal, preview,
+    admin_refund_payment, find_payment, next_month_deal, preview,
 )
 from app.services.billing import PaymentError, billing_status, renewal_plan, renews_on
 from app.services.payments import payment_history, payment_reference
@@ -176,6 +180,8 @@ def cmd_payments(db, ref: str) -> None:
     for p in rows:
         when = p.paid_at.strftime("%Y-%m-%d %H:%M") if p.paid_at else "-"
         emailed = "emailed" if p.emailed_at else ("-" if p.amount_cents <= 0 else "not emailed")
+        if p.status == "REFUNDED":
+            emailed += f"  REFUNDED ({p.refund_note})"
         print(f"{when} UTC  {payment_reference(p)}  {p.kind:8} {p.plan:10} {_money(p.amount_cents):>10}  "
               f"{p.covers_from} to {p.covers_to}  {emailed}  {p.provider}{' ' + p.provider_ref if p.provider_ref else ''}")
 
@@ -229,6 +235,17 @@ def cmd_end_plan(db, ref: str, reason: Optional[str]) -> None:
     print(f"{user.email}: {message}")
 
 
+def cmd_refund(db, ref: str, note: Optional[str]) -> None:
+    payment = find_payment(db, ref)
+    if payment is None:
+        sys.exit("No payment with that reference. Run `payments EMAIL` to see them.")
+    try:
+        admin_refund_payment(db, TERMINAL, payment, note or "")
+    except AdminError as exc:
+        sys.exit(f"{exc} (--note \"...\")" if "Write how" in str(exc) else str(exc))
+    print(f"{payment_reference(payment)}: marked refunded ({_money(payment.amount_cents)}). The plan is unchanged.")
+
+
 def _take_flag(args: List[str], name: str) -> bool:
     """Removes `--name` from args and returns whether it was there."""
     if name not in args:
@@ -275,6 +292,8 @@ def main(argv) -> None:
             cmd_set_deal(db, args[1], args[2], args[3], opts["next"])
         elif cmd == "end-plan" and len(args) == 2:
             cmd_end_plan(db, args[1], opts["reason"])
+        elif cmd == "refund" and len(args) == 2:
+            cmd_refund(db, args[1], opts["note"])
         else:
             print(__doc__)
             sys.exit(1)

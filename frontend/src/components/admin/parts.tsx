@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Mail, CheckCircle2 } from 'lucide-react';
+import { Mail, CheckCircle2, Undo2 } from 'lucide-react';
 import { useUI } from '@/context/UIContext';
-import { useMarkCheckoutHandled, useResendPaymentEmail } from '@/hooks/useAdmin';
+import { useMarkCheckoutHandled, useMarkRefunded, useResendPaymentEmail } from '@/hooks/useAdmin';
 import type { AccountStatus, AdminCheckout, AdminPayment, PlanKey } from '@/types';
 import ds from '@/styles/dashboard.module.css';
 import styles from '@/styles/admin.module.css';
@@ -153,10 +153,94 @@ export function ReviewItem({ checkout, showCustomer = true }: { checkout: AdminC
 }
 
 function HandleDialog({ checkout, onClose }: { checkout: AdminCheckout; onClose: () => void }) {
-  const [note, setNote] = useState('');
-  const [error, setError] = useState('');
   const handle = useMarkCheckoutHandled();
   const { setSettingsNotice } = useUI();
+  return (
+    <NoteDialog
+      title="Mark this payment as handled?"
+      message={
+        <>
+          {checkout.name || checkout.email} paid {money(checkout.amountCents)}. Nothing changes on their plan: sort it
+          out with them first (refund it, or they pay again correctly), then write what you did.
+        </>
+      }
+      label="What did you do?"
+      placeholder="e.g. Refunded $20 via ABA on 19 Nov"
+      emptyError="Write what you did, e.g. “refunded $20 via ABA on 19 Nov”."
+      submitLabel="Mark handled"
+      run={async (note) => {
+        await handle.mutateAsync({ id: checkout.id, note });
+        setSettingsNotice('Marked as handled.');
+      }}
+      onClose={onClose}
+    />
+  );
+}
+
+/** Paid, then the money was sent back outside the app: mark it, with how it was refunded. */
+export function RefundButton({ payment }: { payment: AdminPayment }) {
+  const [open, setOpen] = useState(false);
+  const refund = useMarkRefunded();
+  const { setSettingsNotice } = useUI();
+  if (payment.status !== 'PAID' || payment.amountCents <= 0) return null;
+  return (
+    <>
+      <button type="button" className={`${ds.btnSecondary} ${ds.btnSmall}`} onClick={() => setOpen(true)}>
+        <Undo2 size={14} aria-hidden /> Mark as refunded…
+      </button>
+      {open && (
+        <NoteDialog
+          title={`Mark ${money(payment.amountCents)} (${payment.reference}) as refunded?`}
+          message={
+            <>
+              Only once you’ve sent the money back (CutLuy or bank): this doesn’t send anything. The payment stays in
+              the history, marked refunded, and stops counting as money received. Their plan stays as it is; end it
+              separately if they should lose it too.
+            </>
+          }
+          label="How was it refunded?"
+          placeholder="e.g. Sent back via ABA, ref 8812"
+          emptyError="Write how it was refunded, e.g. “sent back via ABA, ref 8812”."
+          submitLabel="Mark refunded"
+          run={async (note) => {
+            await refund.mutateAsync({ id: payment.id, note });
+            setSettingsNotice(`${payment.reference} marked as refunded.`);
+          }}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
+/** "Emailed", "Email failed"… or "Refunded" with how. */
+export function PaymentStatus({ payment }: { payment: AdminPayment }) {
+  if (payment.status === 'REFUNDED') {
+    return (
+      <span className={`${styles.tag} ${styles.tagMuted}`} title={payment.refundNote ?? undefined}>
+        Refunded {when(payment.refundedAt).split(',')[0]}
+      </span>
+    );
+  }
+  return <EmailTag status={payment.emailStatus} />;
+}
+
+/** A dialog asking for a short note before doing something (the note is kept in the log). */
+function NoteDialog({
+  title, message, label, placeholder, emptyError, submitLabel, run, onClose,
+}: {
+  title: string;
+  message: React.ReactNode;
+  label: string;
+  placeholder: string;
+  emptyError: string;
+  submitLabel: string;
+  run: (note: string) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [note, setNote] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
   const textRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -166,40 +250,33 @@ function HandleDialog({ checkout, onClose }: { checkout: AdminCheckout; onClose:
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (note.trim().length < 3) {
-      setError('Write what you did, e.g. “refunded $20 via ABA on 19 Nov”.');
-      return;
+    if (note.trim().length < 3) return setError(emptyError);
+    setBusy(true);
+    try {
+      await run(note.trim());
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'That didn’t work. Please try again.');
+    } finally {
+      setBusy(false);
     }
-    handle.mutate(
-      { id: checkout.id, note: note.trim() },
-      {
-        onSuccess: () => {
-          setSettingsNotice('Marked as handled.');
-          onClose();
-        },
-        onError: (err) => setError(err.message),
-      }
-    );
   };
 
   return (
     <div className={ds.confirmOverlay} onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <form className={ds.confirmBox} role="dialog" aria-modal="true" aria-labelledby="handle-title" onSubmit={submit}>
-        <h2 id="handle-title" className={ds.confirmTitle}>Mark this payment as handled?</h2>
-        <div className={ds.confirmMessage}>
-          {checkout.name || checkout.email} paid {money(checkout.amountCents)}. Nothing changes on their plan: sort it
-          out with them first (refund it, or they pay again correctly), then write what you did.
-        </div>
-        <label className={ds.formLabel} htmlFor="handle-note">What did you do?</label>
+      <form className={ds.confirmBox} role="dialog" aria-modal="true" aria-labelledby="note-title" onSubmit={submit}>
+        <h2 id="note-title" className={ds.confirmTitle}>{title}</h2>
+        <div className={ds.confirmMessage}>{message}</div>
+        <label className={ds.formLabel} htmlFor="note-text">{label}</label>
         <textarea
-          id="handle-note"
+          id="note-text"
           ref={textRef}
           className={`${ds.formInput} ${styles.noteInput}`}
           rows={3}
-          maxLength={500}
-          placeholder="e.g. Refunded $20 via ABA on 19 Nov"
+          maxLength={300}
+          placeholder={placeholder}
           value={note}
           onChange={(e) => {
             setNote(e.target.value);
@@ -209,9 +286,7 @@ function HandleDialog({ checkout, onClose }: { checkout: AdminCheckout; onClose:
         {error && <div className={ds.fieldError} role="alert">{error}</div>}
         <div className={ds.confirmActions}>
           <button type="button" className={ds.btnSecondary} onClick={onClose}>Cancel</button>
-          <button type="submit" className={ds.btnPrimary} disabled={handle.isPending}>
-            {handle.isPending ? 'Saving…' : 'Mark handled'}
-          </button>
+          <button type="submit" className={ds.btnPrimary} disabled={busy}>{busy ? 'Saving…' : submitLabel}</button>
         </div>
       </form>
     </div>

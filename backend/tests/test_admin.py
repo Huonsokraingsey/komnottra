@@ -25,6 +25,7 @@ POSTS = [
     (f"/api/admin/customers/{CUSTOMER_ID}/deal", {"which": "this", "receipts": 5, "workspaces": 1}),
     (f"/api/admin/customers/{CUSTOMER_ID}/end-plan", {"reason": "refunded"}),
     (f"/api/admin/payments/{CUSTOMER_ID}/resend-email", {}),
+    (f"/api/admin/payments/{CUSTOMER_ID}/refund", {"note": "refunded"}),
     (f"/api/admin/checkouts/{CUSTOMER_ID}/handled", {"note": "refunded"}),
 ]
 
@@ -358,3 +359,49 @@ def test_a_customer_page_shows_counts_but_never_receipts(client, h, customer):
                                           "receiptsThisPeriod", "createdAt"}
     assert data["nextMonth"] is None  # on Free there's no next month to pay
     assert data["thisMonth"]["upgradeTo"] == ["SMART", "GROWTH", "ENTERPRISE"]
+
+
+# ---------------------------------------------------------------------------
+# Refunds
+# ---------------------------------------------------------------------------
+
+def test_a_refunded_payment_stays_in_the_history_but_isnt_money_received(client, db, h, customer):
+    payment = _pay(client, h, customer, "SMART").json()["payment"]
+    _pay(client, h, customer, "SMART", when="next")
+    assert client.get("/api/admin/overview", headers=h).json()["month"]["receivedCents"] == 4000
+    url = f"/api/admin/payments/{payment['id']}/refund"
+
+    assert "Write how" in client.post(url, headers=h, json={"note": " "}).json()["detail"]
+    assert client.post(url, headers=h, json={"note": "sent back via ABA, ref 8812"}).status_code == 200
+    assert "already marked" in client.post(url, headers=h, json={"note": "again"}).json()["detail"]
+
+    overview = client.get("/api/admin/overview", headers=h).json()
+    assert overview["month"]["receivedCents"] == 2000  # only the other payment counts now
+    assert payment["id"] not in [p["id"] for p in overview["attention"]["unsentEmails"]]
+
+    detail = _detail(client, h, customer)
+    row = next(p for p in detail["payments"] if p["id"] == payment["id"])
+    assert (row["status"], row["refundNote"], row["refundedBy"], row["emailStatus"]) == (
+        "REFUNDED", "sent back via ABA, ref 8812", ADMIN, "none")
+    assert detail["thisMonth"]["payments"][0]["status"] == "REFUNDED"  # still shown on the card, marked
+    assert _sub(db, customer).plan == "SMART"  # the plan isn't changed by a refund
+    assert "Only paid payments" in client.post(f"/api/admin/payments/{payment['id']}/resend-email", headers=h).json()["detail"]
+    entry = _log(db, customer)[-1]
+    assert entry.action == "REFUND" and "sent back via ABA" in entry.summary
+
+    mine = client.get("/api/billing/payments", headers=auth_headers(customer)).json()["payments"]
+    assert {p["id"]: p["refunded"] for p in mine}[payment["id"]] is True  # the customer sees it too
+
+
+def test_a_free_month_cant_be_refunded(client, h, customer):
+    payment = _pay(client, h, customer, "SMART", gift=True).json()["payment"]
+    r = client.post(f"/api/admin/payments/{payment['id']}/refund", headers=h, json={"note": "nothing to refund"})
+    assert r.status_code == 400 and "no money" in r.json()["detail"]
+
+
+def test_a_payment_is_found_by_its_reference(db, h, client, customer):
+    from app.services.admin import find_payment
+    payment = _pay(client, h, customer, "SMART").json()["payment"]
+    assert find_payment(db, payment["reference"]).id == payment["id"]
+    assert find_payment(db, payment["reference"].lower()).id == payment["id"]
+    assert find_payment(db, "KMN-00000000") is None

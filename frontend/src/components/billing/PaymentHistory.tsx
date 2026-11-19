@@ -25,9 +25,12 @@ export function PaymentHistory() {
           <span className={styles.historyWhat}>
             {p.planName} · {KIND[p.kind]}
           </span>
-          <span className={styles.historyAmount}>{formatPrice(p.amountCents)}</span>
+          <span className={styles.historyAmount}>
+            {p.refunded ? <s>{formatPrice(p.amountCents)}</s> : formatPrice(p.amountCents)}
+          </span>
           <span className={styles.historyMeta}>
             {paidOn(p.paidAt)} · covers {formatResetDate(p.coversFrom)} – {formatResetDate(p.coversTo)} · {p.reference}
+            {p.refunded && ' · Refunded'}
           </span>
         </li>
       ))}

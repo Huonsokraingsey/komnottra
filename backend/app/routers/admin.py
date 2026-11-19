@@ -152,6 +152,19 @@ def resend_email(payment_id: str, admin: User = Depends(require_admin), db: Sess
     return {"success": True}
 
 
+@router.post("/payments/{payment_id}/refund")
+def mark_refunded(payment_id: str, body: NoteRequest, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    """The money was sent back outside the app. The plan isn't changed (end it separately)."""
+    payment = db.get(Payment, payment_id)
+    if payment is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No payment with that id.")
+    try:
+        svc.admin_refund_payment(db, admin.email, payment, body.note)
+    except svc.AdminError as exc:
+        raise _refused(exc)
+    return {"success": True}
+
+
 @router.post("/checkouts/{checkout_id}/handled")
 def mark_handled(checkout_id: str, body: NoteRequest, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
     checkout = db.get(Checkout, checkout_id)
