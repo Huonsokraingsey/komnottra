@@ -2,31 +2,6 @@ from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any
 
 
-class ReceiptCreateItem(BaseModel):
-    date: Optional[str] = None
-    payee: str = Field(..., min_length=1, max_length=200)
-    receiptNo: Optional[str] = "—"
-    vendorTin: Optional[str] = "—"
-    description: Optional[str] = None
-    note: Optional[str] = None
-    department: Optional[str] = "General"
-    project: Optional[str] = "General Expenses"
-    expenseCode: Optional[str] = "General"
-    paymentMethod: Optional[str] = "Cash"
-    type: Optional[str] = "EXPENSE"  # EXPENSE or INCOME
-    currency: Optional[str] = "KHR"
-    total: float = Field(default=0.0, ge=0.0)
-    vat: Optional[float] = Field(default=0.0, ge=0.0)
-    amountExclVat: Optional[float] = None
-    status: Optional[str] = "PENDING"
-    imageUrl: Optional[str] = ""
-    rawExtractedJson: Optional[Any] = None
-
-
-class BatchReceiptCreateRequest(BaseModel):
-    receipts: List[ReceiptCreateItem]
-
-
 class ReceiptUpdateRequest(BaseModel):
     id: Optional[str] = None
     ids: Optional[List[str]] = None
@@ -45,7 +20,7 @@ class ReceiptUpdateRequest(BaseModel):
     vat: Optional[float] = None
     status: Optional[str] = None
     rejectionReason: Optional[str] = None
-    imageUrl: Optional[str] = None
+    # No imageUrl: a receipt's photo is the one scanned for it and never changes.
     items: Optional[List[Dict[str, Any]]] = None
     qty: Optional[float] = None
 

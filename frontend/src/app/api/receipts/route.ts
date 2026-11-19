@@ -20,25 +20,8 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
-  try {
-    const body = await req.json();
-    const backendRes = await fetchBackend('/api/receipts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-
-    const data = await backendRes.json();
-    return relay(data, backendRes.status, 'Failed to submit receipt.');
-  } catch (error: any) {
-    console.error('BFF POST /receipts error:', error);
-    return NextResponse.json(
-      { success: false, error: 'Failed to submit receipt to core service.' },
-      { status: 502 }
-    );
-  }
-}
+// No POST: receipts are only made by scanning (a draft, then Submit), so a receipt's
+// photo is always the one scanned for it.
 
 export async function PATCH(req: NextRequest) {
   try {

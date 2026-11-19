@@ -100,3 +100,114 @@ def test_local_storage_still_works(client, make_user, make_workspace):
     assert client.get(url, headers=auth_headers(owner)).content == _png()
     uploads.delete_workspace_images(ws.id)
     assert client.get(url, headers=auth_headers(owner)).status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# A receipt's photo: made by the scan, never changed, deleted with the receipt
+# ---------------------------------------------------------------------------
+
+from app.models.entities import Receipt  # noqa: E402
+from tests.test_drafts import _scan  # noqa: E402
+
+
+def _keys(s3) -> list:
+    return sorted(o["Key"] for o in s3.list_objects_v2(Bucket="komnottra-photos").get("Contents", []))
+
+
+def _submit(client, user, draft_id):
+    assert client.post("/api/receipts/drafts/submit", headers=auth_headers(user), json={"ids": [draft_id]}).status_code == 200
+
+
+@pytest.fixture
+def shop(make_user, make_workspace):
+    owner = make_user("owner@co.test")
+    return owner, make_workspace("Angkor", owner)
+
+
+def test_discarding_drafts_deletes_their_photos(client, r2, shop):
+    owner, ws = shop
+    keep, drop = _scan(client, owner), _scan(client, owner)
+    assert len(_keys(r2)) == 2
+    res = client.post("/api/receipts/drafts/discard", headers=auth_headers(owner), json={"ids": [drop["id"]]})
+    assert res.json()["count"] == 1
+    assert _keys(r2) == [f"{ws.id}/{keep['imageUrl'].rsplit('/', 1)[1]}"]
+
+
+def test_deleting_a_receipt_deletes_its_photo(client, r2, shop):
+    owner, _ = shop
+    draft = _scan(client, owner)
+    _submit(client, owner, draft["id"])
+    assert client.get(draft["imageUrl"], headers=auth_headers(owner)).status_code == 200
+    assert client.delete(f"/api/receipts?id={draft['id']}", headers=auth_headers(owner)).status_code == 200
+    assert _keys(r2) == []
+    assert client.get(draft["imageUrl"], headers=auth_headers(owner)).status_code == 404
+
+
+def test_a_photo_another_receipt_still_uses_is_kept(client, db, r2, shop):
+    owner, ws = shop
+    draft = _scan(client, owner)
+    _submit(client, owner, draft["id"])
+    # An older receipt pointing at the same photo (can't be made through the app any more).
+    copy = Receipt(workspace_id=ws.id, claimant_id=owner.id, date="18/11/2026", payee="Copy",
+                   image_url=draft["imageUrl"], status="PENDING")
+    db.add(copy)
+    db.commit()
+    client.delete(f"/api/receipts?id={copy.id}", headers=auth_headers(owner))
+    assert len(_keys(r2)) == 1  # still used by the scanned receipt
+    client.delete(f"/api/receipts?id={draft['id']}", headers=auth_headers(owner))
+    assert _keys(r2) == []
+
+
+def test_editing_a_receipt_never_changes_its_photo(client, db, r2, shop, make_workspace):
+    owner, _ = shop
+    a, b = _scan(client, owner), _scan(client, owner)
+    _submit(client, owner, a["id"])
+    _submit(client, owner, b["id"])
+    for link in (a["imageUrl"], "https://elsewhere.example/fake.jpg"):
+        res = client.patch("/api/receipts", headers=auth_headers(owner), json={"id": b["id"], "payee": "Edited", "imageUrl": link})
+        assert res.status_code == 200
+        db.expire_all()
+        rec = db.get(Receipt, b["id"])
+        assert (rec.payee, rec.image_url) == ("Edited", b["imageUrl"])  # the text changed, the photo didn't
+
+
+def test_receipts_can_only_be_made_by_scanning(client, shop):
+    owner, _ = shop
+    res = client.post("/api/receipts", headers=auth_headers(owner),
+                      json={"payee": "Made up", "total": 10, "imageUrl": "/uploads/receipt-" + "0" * 32 + ".jpg"})
+    assert res.status_code == 405  # the old "create a receipt" endpoint is gone
+
+
+def test_only_real_receipt_photo_links_are_ever_deleted(r2, shop):
+    _, ws = shop
+    url = uploads.save_receipt_image(ws.id, _png(), "r.png")
+    for odd in (None, "", "/uploads/../" + url[9:], "https://elsewhere.example/" + url[9:], "/uploads/sample_receipt.svg",
+                url.replace("/uploads/", "/uploads/x/")):
+        uploads.delete_receipt_image(ws.id, odd)
+    uploads.delete_receipt_image("not-a-workspace", url)
+    assert len(_keys(r2)) == 1
+    uploads.delete_receipt_image(ws.id, url)
+    assert _keys(r2) == []
+
+
+def test_a_storage_error_doesnt_stop_the_delete(client, db, r2, shop, monkeypatch):
+    owner, _ = shop
+    draft = _scan(client, owner)
+    _submit(client, owner, draft["id"])
+
+    def broken(self, workspace_id, filename):
+        raise RuntimeError("R2 is down")
+
+    monkeypatch.setattr(uploads.R2Photos, "delete", broken)
+    assert client.delete(f"/api/receipts?id={draft['id']}", headers=auth_headers(owner)).status_code == 200
+    db.expire_all()
+    assert db.get(Receipt, draft["id"]) is None  # the receipt is gone; at worst its photo is left behind
+
+
+def test_discarding_deletes_the_photo_on_disk_too(client, shop):
+    owner, ws = shop
+    draft = _scan(client, owner)
+    path = uploads.os.path.join(settings.UPLOAD_DIR, ws.id, draft["imageUrl"].rsplit("/", 1)[1])
+    assert uploads.os.path.exists(path)
+    client.post("/api/receipts/drafts/discard", headers=auth_headers(owner), json={"ids": [draft["id"]]})
+    assert not uploads.os.path.exists(path)
