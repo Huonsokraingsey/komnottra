@@ -10,6 +10,8 @@ Where photos live is set by PHOTO_STORAGE:
   r2     the Cloudflare R2 bucket R2_PHOTOS_BUCKET, keys <workspace id>/<file name>. The server
          keeps no photos, so it can be replaced without losing any.
 Either way, photos are only ever handed out by GET /uploads/<name> after the workspace check.
+A photo is made only when a receipt is scanned, and never changes; deleting the receipt (or
+discarding the draft) deletes it, and deleting a workspace deletes all of its photos.
 """
 import logging
 import mimetypes
@@ -69,6 +71,12 @@ class LocalPhotos:
         with open(path, "rb") as f:
             return f.read()
 
+    def delete(self, workspace_id: str, filename: str) -> None:
+        try:
+            os.remove(os.path.join(self.root, workspace_id, filename))
+        except FileNotFoundError:
+            pass
+
     def delete_workspace(self, workspace_id: str) -> None:
         shutil.rmtree(os.path.join(self.root, workspace_id), ignore_errors=True)
 
@@ -106,6 +114,9 @@ class R2Photos:
         except self.client.exceptions.NoSuchKey:
             return None
         return obj["Body"].read()
+
+    def delete(self, workspace_id: str, filename: str) -> None:
+        self.client.delete_object(Bucket=self.bucket, Key=f"{workspace_id}/{filename}")  # no error if it's gone
 
     def delete_workspace(self, workspace_id: str) -> None:
         paginator = self.client.get_paginator("list_objects_v2")
@@ -153,6 +164,32 @@ def find_receipt_image(workspace_id: Optional[str], filename: str) -> Optional[P
         return None
     data = photo_store().get(workspace_id, filename)
     return Photo(data=data, content_type=_content_type(filename)) if data is not None else None
+
+
+def photo_filename(image_url: Optional[str]) -> Optional[str]:
+    """The file name in a receipt's photo link (/uploads/receipt-<random>.jpg), or None for anything else."""
+    if not image_url or not image_url.startswith("/uploads/"):
+        return None
+    name = image_url[len("/uploads/"):]
+    return name if _FILENAME_RE.match(name) else None
+
+
+def delete_receipt_image(workspace_id: str, image_url: Optional[str]) -> None:
+    """
+    Removes a deleted receipt's (or discarded draft's) photo from the workspace's folder.
+    Only a real receipt photo link is accepted, so nothing else can be reached. Called
+    after the receipt is already deleted, so a storage error is logged rather than raised:
+    at worst one photo is left behind.
+    """
+    filename = photo_filename(image_url)
+    if not filename:
+        return
+    try:
+        photo_store().delete(_check_workspace(workspace_id), filename)
+    except ValueError:
+        pass
+    except Exception:
+        logger.exception("Couldn't delete photo %s of workspace %s", filename, workspace_id)
 
 
 def delete_workspace_images(workspace_id: str) -> None:

@@ -278,7 +278,7 @@ def test_when_the_downgrade_arrives_the_newest_workspaces_lock(client, db, make_
     _switch(client, owner, c)
     res = _scan(client, owner)
     assert res.status_code == 403 and res.headers["X-Komnottra-Error"] == "WORKSPACE_LOCKED"
-    assert client.post("/api/receipts", headers=auth_headers(owner), json={"payee": "x"}).status_code == 403
+    assert client.post("/api/receipts/drafts/submit", headers=auth_headers(owner), json={"ids": ["x"]}).status_code == 403
     assert client.post("/api/workspace/invite", headers=auth_headers(owner), json={"email": "x@x.test"}).status_code == 403
     # Still viewable and exportable
     assert client.get("/api/receipts", headers=auth_headers(owner)).status_code == 200

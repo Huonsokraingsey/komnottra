@@ -19,6 +19,17 @@ os.environ.update({
     "GOOGLE_CLIENT_SECRET": "",
     "RESEND_API_KEY": "",
     "UPLOAD_DIR": os.path.join(_db_dir, "uploads"),
+    # Never reach a real service from tests, whatever the local .env says: photos stay in
+    # the throwaway folder above (R2 tests use moto), no payment provider, no admins.
+    "PHOTO_STORAGE": "local",
+    "R2_ENDPOINT": "",
+    "R2_PHOTOS_BUCKET": "",
+    "R2_PHOTOS_ACCESS_KEY_ID": "",
+    "R2_PHOTOS_SECRET_ACCESS_KEY": "",
+    "PAYMENT_PROVIDER": "",
+    "CUTLUY_API_KEY": "",
+    "CUTLUY_WEBHOOK_SECRET": "",
+    "ADMIN_EMAILS": "",
 })
 
 import pytest  # noqa: E402

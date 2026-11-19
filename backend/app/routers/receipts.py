@@ -1,18 +1,14 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
 from typing import Optional, List, Dict, Any
 
 from pydantic import BaseModel
 import json
-import base64
-from datetime import datetime
 
 from app.database import get_db
 from app.models.entities import Receipt
 from app.schemas.receipt import (
-    ReceiptCreateItem,
-    BatchReceiptCreateRequest,
     ReceiptUpdateRequest,
     ReceiptItemResponse,
     ReceiptsListResponse,
@@ -20,8 +16,7 @@ from app.schemas.receipt import (
     UserBrief,
 )
 from app.core.dependencies import WorkspaceContext, get_workspace_context, require_unlocked
-from app.core.sanitize import validate_and_sanitize_image
-from app.core.uploads import save_receipt_image
+from app.core.uploads import delete_receipt_image
 from app.services.currency import calculate_receipt_amounts
 from app.services.drafts import DRAFT, draft_view, find_my_drafts, my_drafts, submit_drafts, update_draft
 
@@ -224,143 +219,6 @@ def get_receipts(
     return ReceiptsListResponse(success=True, receipts=receipt_items, stats=stats)
 
 
-def _save_data_uri_image(image_str: str, workspace_id: str) -> str:
-    """
-    Saves a data:image/... photo sent with a receipt into the workspace's folder.
-    Normal links (/uploads/...) are kept as they are; photos are only ever served
-    from the signed-in user's own workspace folder.
-    """
-    if not image_str or not image_str.startswith("data:image/"):
-        return image_str
-
-    try:
-        header, b64_data = image_str.split(",", 1)
-        mime = header.split(";")[0].replace("data:", "")
-        raw_bytes = base64.b64decode(b64_data)
-        sanitized_bytes, _safe_mime = validate_and_sanitize_image(raw_bytes, mime)
-        return save_receipt_image(workspace_id, sanitized_bytes)
-    except Exception:
-        return ""
-
-
-@router.post("")
-async def create_receipt(
-    request: Request,
-    ctx: WorkspaceContext = Depends(require_unlocked),
-    db: Session = Depends(get_db),
-):
-    """
-    Submits a single receipt or a batch array of receipts ({ receipts: [...] }).
-    """
-    workspace, current_user = ctx.workspace, ctx.user
-    member_department = ctx.member.department
-
-    body = await request.json()
-
-    # 1. Batch Submission Handling
-    if "receipts" in body and isinstance(body["receipts"], list):
-        created_records = []
-        for item in body["receipts"]:
-            raw_curr = item.get("currency", "KHR")
-            raw_total = float(item.get("total", 0.0) or 0.0)
-            raw_vat = float(item.get("vat", 0.0) or 0.0)
-            has_vat = raw_vat > 0
-
-            math_calc = calculate_receipt_amounts(
-                total=raw_total,
-                currency=raw_curr,
-                is_vat_included=has_vat,
-                custom_rate=workspace.exchange_rate,
-                base_currency=workspace.base_currency or "KHR"
-            )
-
-            status_val = _status_for_new_receipt(item.get("status"), ctx)
-            img_url = _save_data_uri_image(item.get("imageUrl", ""), workspace.id)
-
-            rec = Receipt(
-                workspace_id=workspace.id,
-                claimant_id=current_user.id,
-                date=item.get("date") or datetime.now().strftime("%d/%m/%Y"),
-                payee=item.get("payee", "Unknown Vendor").strip(),
-                receipt_no=item.get("receiptNo", "—"),
-                vendor_tin=item.get("vendorTin", "—"),
-                description=(str(item.get("description") or item.get("note") or "").strip() or None),
-                department=item.get("department") or member_department or "General",
-                project=item.get("project", "General Expenses"),
-                expense_code=item.get("expenseCode", "General"),
-                payment_method=item.get("paymentMethod", "Cash"),
-                type=_receipt_type(item.get("type")),
-                currency=math_calc["currency"],
-                rate=math_calc["rate"],
-                amount_excl_vat=item.get("amountExclVat", math_calc["amountExclVat"]),
-                vat=raw_vat if item.get("vat") is not None else math_calc["vat"],
-                total=math_calc["total"],
-                total_base_equiv=math_calc["totalBaseEquiv"],
-                status=status_val,
-                image_url=img_url,
-                raw_extracted_json=(
-                    item.get("rawExtractedJson")
-                    if isinstance(item.get("rawExtractedJson"), str)
-                    else (json.dumps(item.get("rawExtractedJson")) if item.get("rawExtractedJson") else None)
-                ),
-            )
-            db.add(rec)
-            created_records.append(rec)
-
-        db.commit()
-        return {"success": True, "count": len(created_records)}
-
-    # 2. Single Receipt Submission
-    raw_curr = body.get("currency", "KHR")
-    raw_total = float(body.get("total", 0.0) or 0.0)
-    raw_vat = float(body.get("vat", 0.0) or 0.0)
-    has_vat = raw_vat > 0
-
-    math_calc = calculate_receipt_amounts(
-        total=raw_total,
-        currency=raw_curr,
-        is_vat_included=has_vat,
-        custom_rate=workspace.exchange_rate,
-        base_currency=workspace.base_currency or "KHR"
-    )
-
-    status_val = _status_for_new_receipt(body.get("status"), ctx)
-    img_url = _save_data_uri_image(body.get("imageUrl", ""), workspace.id)
-
-    new_rec = Receipt(
-        workspace_id=workspace.id,
-        claimant_id=current_user.id,
-        date=body.get("date") or datetime.now().strftime("%d/%m/%Y"),
-        payee=body.get("payee", "Unknown Vendor").strip(),
-        receipt_no=body.get("receiptNo", "—"),
-        vendor_tin=body.get("vendorTin", "—"),
-        description=(str(body.get("description") or body.get("note") or "").strip() or None),
-        department=body.get("department") or member_department or "General",
-        project=body.get("project", "General Expenses"),
-        expense_code=body.get("expenseCode", "General"),
-        payment_method=body.get("paymentMethod", "Cash"),
-        type=_receipt_type(body.get("type")),
-        currency=math_calc["currency"],
-        rate=math_calc["rate"],
-        amount_excl_vat=body.get("amountExclVat", math_calc["amountExclVat"]),
-        vat=raw_vat if body.get("vat") is not None else math_calc["vat"],
-        total=math_calc["total"],
-        total_base_equiv=math_calc["totalBaseEquiv"],
-        status=status_val,
-        image_url=img_url,
-        raw_extracted_json=(
-            body.get("rawExtractedJson")
-            if isinstance(body.get("rawExtractedJson"), str)
-            else (json.dumps(body.get("rawExtractedJson")) if body.get("rawExtractedJson") else None)
-        ),
-    )
-    db.add(new_rec)
-    db.commit()
-    db.refresh(new_rec)
-
-    return {"success": True, "receipt": {"id": new_rec.id, "status": new_rec.status}}
-
-
 @router.patch("")
 def update_receipt(
     payload: ReceiptUpdateRequest,
@@ -440,8 +298,6 @@ def update_receipt(
         rec.payment_method = payload.paymentMethod
     if payload.type is not None:
         rec.type = _receipt_type(payload.type)
-    if payload.imageUrl is not None:
-        rec.image_url = payload.imageUrl
     if payload.items is not None:
         try:
             curr_raw = json.loads(rec.raw_extracted_json) if rec.raw_extracted_json else {}
@@ -509,9 +365,23 @@ def delete_receipt(
 
     _require_can_change(rec, ctx, "delete")
 
+    image_url = rec.image_url
     db.delete(rec)
     db.commit()
+    _forget_photos(db, ctx.workspace.id, [image_url])
     return {"success": True}
+
+
+def _forget_photos(db: Session, workspace_id: str, image_urls: List[str]) -> None:
+    """
+    Deletes the photos of receipts that were just deleted. Called after the commit, so a
+    receipt never points at a missing photo. A photo another receipt in the workspace still
+    uses is kept (photos aren't shared today, but nothing should ever lose its evidence).
+    """
+    for url in set(u for u in image_urls if u):
+        still_used = db.query(Receipt.id).filter(Receipt.workspace_id == workspace_id, Receipt.image_url == url).first()
+        if not still_used:
+            delete_receipt_image(workspace_id, url)
 
 
 # ---------------------------------------------------------------------------
@@ -567,9 +437,11 @@ def discard_my_drafts(
     ctx: WorkspaceContext = Depends(get_workspace_context),
     db: Session = Depends(get_db),
 ):
-    """Deletes drafts (allowed in a locked workspace too: it's only clearing your own scans)."""
+    """Deletes drafts and their photos (allowed in a locked workspace too: it's only clearing your own scans)."""
     drafts = find_my_drafts(db, ctx, payload.ids)
+    image_urls = [rec.image_url for rec in drafts]
     for rec in drafts:
         db.delete(rec)
     db.commit()
+    _forget_photos(db, ctx.workspace.id, image_urls)
     return {"success": True, "count": len(drafts)}
