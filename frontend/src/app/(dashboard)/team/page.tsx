@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useConfirm } from '@/context/ConfirmContext';
 import {
   Users,
@@ -146,8 +147,14 @@ function InviteForm({ onDone, usage }: { onDone: () => Promise<void>; usage: Pla
           <div className={styles.warnBanner} role="status">
             <span>
               The {usage?.planName} plan includes {usage?.usersLimit} user{usage?.usersLimit === 1 ? '' : 's'} per workspace, and
-              this one is full. Cancel a pending invite, or
-              {usage?.isPlanOwner ? ` contact ${CONTACT_EMAIL} to upgrade.` : ' ask the workspace owner to upgrade.'}
+              this one is full. Cancel a pending invite, or{' '}
+              {usage?.isPlanOwner && usage.billing?.onlinePayment ? (
+                <><Link href="/settings#plan">upgrade your plan</Link>.</>
+              ) : usage?.isPlanOwner ? (
+                `contact ${CONTACT_EMAIL} to upgrade.`
+              ) : (
+                'ask the workspace owner to upgrade.'
+              )}
             </span>
           </div>
         )}
@@ -379,7 +386,7 @@ export default function TeamPage() {
         <section className={styles.sectionCard}>
           <div className={styles.sectionHead}>
             <div className={styles.sectionHeadMain}>
-              <div className={`${styles.sectionIcon} ${styles.sectionIconGold}`}>
+              <div className={styles.sectionIcon}>
                 <Clock size={18} />
               </div>
               <div>
@@ -400,7 +407,7 @@ export default function TeamPage() {
       <section className={styles.sectionCard}>
         <div className={styles.sectionHead}>
           <div className={styles.sectionHeadMain}>
-            <div className={`${styles.sectionIcon} ${styles.sectionIconTeal}`}>
+            <div className={styles.sectionIcon}>
               <Users size={18} />
             </div>
             <div>
