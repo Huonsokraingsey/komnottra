@@ -19,7 +19,7 @@ from app.schemas.auth import (
     WorkspaceBrief,
 )
 from app.core.security import create_access_token
-from app.core.dependencies import get_current_user, resolve_current_membership
+from app.core.dependencies import get_current_user, is_admin, resolve_current_membership
 from app.services.subscriptions import get_subscription
 from app.core.rate_limit import limiter, ip_key, SIGN_IN_LIMIT
 from app.config import settings
@@ -63,6 +63,7 @@ def user_response(db: Session, user: User) -> UserResponse:
         workspaceName=ws.name if ws else None,
         workspaceLocked=bool(ws and ws.locked),
         isPlanOwner=bool(ws and ws.owner_id == user.id),
+        isAdmin=is_admin(user),
         workspaces=[
             WorkspaceBrief(
                 id=m.workspace.id,

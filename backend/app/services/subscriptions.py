@@ -16,7 +16,8 @@ from sqlalchemy.orm import Session
 from app.core.billing_dates import to_kh_date, today_kh
 from app.core.plans import PLANS, plan_key, plan_name, workspace_limit
 from app.models.entities import Subscription, User, Workspace
-from app.services.billing import FREE, new_subscription, renews_on, roll_forward
+from app.core.plans import ENTERPRISE
+from app.services.billing import FREE, clear_deal, new_subscription, renews_on, roll_forward
 
 PLAN_LIMIT_CODE = "PLAN_LIMIT"
 WORKSPACE_LOCKED_CODE = "WORKSPACE_LOCKED"
@@ -92,6 +93,8 @@ def set_plan_now(db: Session, sub: Subscription, new_plan: str) -> str:
     old = plan_key(sub)
     sub.plan = new_plan
     sub.next_plan = None
+    if new_plan != ENTERPRISE:
+        clear_deal(sub)  # a deal only exists on Enterprise
     if new_plan == FREE:
         sub.paid_until = None
     elif not sub.paid_until or sub.paid_until < sub.period_end:

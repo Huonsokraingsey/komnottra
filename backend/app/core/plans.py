@@ -51,8 +51,8 @@ PLANS: Dict[str, PlanLimits] = {
     "ENTERPRISE": {
         "name": "Enterprise",
         "price": None,
-        "receipts": None,  # set per customer with `app.admin set-receipts`
-        "workspaces": None,  # set per customer with `app.admin set-workspaces`
+        "receipts": None,  # set per customer: the deal (admin page, or `app.admin set-deal`)
+        "workspaces": None,  # set per customer: the deal
         "users": None,
         "features": ["Everything in Growth"],
         "popular": False,
@@ -81,22 +81,28 @@ def plan_rank(key: str) -> int:
     return list(PLANS).index(key)
 
 
-def _with_override(override, plan_value: Optional[int]) -> Optional[int]:
-    """A custom number set for one customer (deals, Enterprise) wins over the plan's."""
-    if override is not None:
+ENTERPRISE = "ENTERPRISE"
+
+
+def _with_deal(subscription, override, plan_value: Optional[int]) -> Optional[int]:
+    """
+    An Enterprise deal's number wins over the plan's. Only on Enterprise: on any other plan
+    a leftover number is ignored, so Smart and Growth always get exactly what they list.
+    """
+    if plan_key(subscription) == ENTERPRISE and override is not None:
         return max(0, int(override))
     return plan_value
 
 
 def receipt_limit(subscription) -> Optional[int]:
     """Scans per billing period, shared by all the owner's workspaces."""
-    return _with_override(getattr(subscription, "receipt_limit_override", None),
-                          PLANS[plan_key(subscription)]["receipts"])
+    return _with_deal(subscription, getattr(subscription, "receipt_limit_override", None),
+                      PLANS[plan_key(subscription)]["receipts"])
 
 
 def workspace_limit(subscription) -> Optional[int]:
-    return _with_override(getattr(subscription, "workspace_limit_override", None),
-                          PLANS[plan_key(subscription)]["workspaces"])
+    return _with_deal(subscription, getattr(subscription, "workspace_limit_override", None),
+                      PLANS[plan_key(subscription)]["workspaces"])
 
 
 def user_limit(subscription) -> Optional[int]:

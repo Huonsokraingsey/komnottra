@@ -60,7 +60,7 @@ def _me(client, user):
 
 
 def _set_plan(db, user, plan):
-    """Put the account on a plan straight away (admin set-plan, no payment)."""
+    """Put the account on a plan straight away, with no payment (test setup)."""
     set_plan_now(db, get_subscription(db, user.id), plan)
 
 
@@ -117,9 +117,9 @@ def test_creating_a_workspace_switches_to_it(client, db, make_user):
 
 def test_receipts_are_shared_across_the_owners_workspaces(client, db, make_user, gemini):
     owner = make_user("owner@co.test")
-    _set_plan(db, owner, "GROWTH")
+    _set_plan(db, owner, "ENTERPRISE")  # a deal of 3 receipts, so the limit is reached quickly
     sub = get_subscription(db, owner.id)
-    sub.receipt_limit_override = 3
+    sub.receipt_limit_override, sub.workspace_limit_override = 3, 5
     db.commit()
     a = _create(client, owner, "A").json()["workspace"]["id"]
     b = _create(client, owner, "B").json()["workspace"]["id"]
@@ -337,9 +337,9 @@ def test_cannot_get_around_the_limit_by_creating_more_while_locked(client, db, m
 def test_deleting_a_workspace_frees_a_slot(client, db, make_user):
     owner, (a, b, c) = _owner_with_three(client, db, make_user)
     _set_plan(db, owner, "SMART")  # A active, B and C locked
-    _set_plan(db, owner, "GROWTH")
+    _set_plan(db, owner, "ENTERPRISE")
     sub = get_subscription(db, owner.id)
-    sub.workspace_limit_override = 2  # A and B active, C locked
+    sub.receipt_limit_override, sub.workspace_limit_override = 1000, 2  # a deal: A and B active, C locked
     from app.services.subscriptions import sync_workspace_locks
     sync_workspace_locks(db, sub)
     db.commit()

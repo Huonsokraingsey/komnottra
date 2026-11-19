@@ -19,6 +19,7 @@ import {
   AlertTriangle,
   Lock,
   Plus,
+  ShieldCheck,
 } from 'lucide-react';
 import { CameraProvider } from '@/context/CameraContext';
 import { ConfirmProvider } from '@/context/ConfirmContext';
@@ -186,6 +187,14 @@ function ProfileMenu() {
                 onClick={() => setOpen(false)}
               >
                 <UserPlus size={15} /> Invite people
+              </Link>
+            </div>
+          )}
+
+          {currentUser.isAdmin && (
+            <div className={styles.profileSection}>
+              <Link href="/admin" role="menuitem" className={styles.profileItem} onClick={() => setOpen(false)}>
+                <ShieldCheck size={15} /> Admin
               </Link>
             </div>
           )}

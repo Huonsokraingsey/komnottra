@@ -39,6 +39,7 @@ services:
       - RESEND_API_KEY        # optional: invite emails are skipped without it
       - EMAIL_FROM
       - BILLING_CONTACT_EMAIL # optional: where customers reply to pay
+      - ADMIN_EMAILS          # who can open /admin (comma-separated); empty = nobody
       - PAYMENT_PROVIDER      # optional: cutluy = online KHQR payment; unset = off
       - CUTLUY_API_KEY
       - CUTLUY_WEBHOOK_SECRET

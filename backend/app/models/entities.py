@@ -103,9 +103,16 @@ class Subscription(Base):
     # The plan already paid for the next period, when it differs (a downgrade).
     next_plan = Column(String, nullable=True)
 
-    # Custom numbers for one customer (deals, Enterprise); None means the plan's own.
+    # The Enterprise deal for this period: receipts each month, workspaces, and the monthly
+    # price agreed. Only counts while the plan is Enterprise; cleared when it isn't.
     receipt_limit_override = Column(Integer, nullable=True)
     workspace_limit_override = Column(Integer, nullable=True)
+    deal_price_cents = Column(Integer, nullable=True)
+    # The deal already paid for the next period, when that period is Enterprise. It
+    # replaces the deal above on the billing date (see billing.roll_forward).
+    next_receipt_limit = Column(Integer, nullable=True)
+    next_workspace_limit = Column(Integer, nullable=True)
+    next_deal_price_cents = Column(Integer, nullable=True)
     # The period (its start) in which the owner last chose which workspaces stay active.
     active_choice_period = Column(Date, nullable=True)
 
@@ -159,7 +166,7 @@ class Checkout(Base):
     provider = Column(String, nullable=False)  # CUTLUY (FAKE in tests and local dev)
     provider_payment_id = Column(String, nullable=True, unique=True)
     # PENDING (waiting), PAID (applied), EXPIRED, FAILED, NEEDS_REVIEW (money arrived but
-    # couldn't be applied as quoted: fixed by hand, see `python -m app.admin checkouts`).
+    # couldn't be applied as quoted: sorted out by hand, then RESOLVED with a note saying how).
     status = Column(String, nullable=False, default="PENDING", server_default="PENDING")
     provider_status = Column(String, nullable=True)  # the provider's own word: pending, scanned, paid…
     problem = Column(String, nullable=True)  # why it needs review
@@ -167,8 +174,29 @@ class Checkout(Base):
     checkout_url = Column(String, nullable=True)
     expires_at = Column(DateTime, nullable=True)  # UTC
     payment_id = Column(String, ForeignKey("payments.id", ondelete="SET NULL"), nullable=True)
+    handled_note = Column(String, nullable=True)  # NEEDS_REVIEW -> RESOLVED: what was done (e.g. "refunded via ABA")
+    handled_by = Column(String, nullable=True)  # the admin's email, or "terminal"
+    handled_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow)
+
+
+class AdminAction(Base):
+    """
+    Everything done by hand to a customer's plan or payments, from the admin page or the
+    terminal: who, what, when, and the plan before and after. Never edited or deleted.
+    """
+    __tablename__ = "admin_actions"
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    admin = Column(String, nullable=False)  # the admin's email, or "terminal"
+    action = Column(String, nullable=False)  # PAYMENT, SET_PLAN, SET_LIMITS, RESEND_EMAIL, CHECKOUT_HANDLED
+    # Kept when the customer's account is deleted, with their email for reading the log.
+    user_id = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    user_email = Column(String, nullable=True)
+    summary = Column(String, nullable=False)  # one readable line
+    details = Column(Text, nullable=True)  # JSON: before / after / note / references
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
 
 
 class AccountUsage(Base):

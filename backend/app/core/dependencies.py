@@ -63,6 +63,24 @@ def get_current_user(
     return user
 
 
+def is_admin(user: Optional[User]) -> bool:
+    """True for the people listed in ADMIN_EMAILS (Komnottra staff, not workspace owners)."""
+    if user is None or not user.email:
+        return False
+    allowed = {e.strip().lower() for e in (settings.ADMIN_EMAILS or "").split(",") if e.strip()}
+    return user.email.strip().lower() in allowed
+
+
+def require_admin(current_user: User = Depends(get_current_user)) -> User:
+    """
+    The admin page and its API. Signed out: 401 like everywhere else. Signed in but not an
+    admin: 404, so the admin area doesn't appear to exist at all.
+    """
+    if not is_admin(current_user):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+    return current_user
+
+
 def find_membership(db: Session, user_id: str, workspace_id: Optional[str]) -> Optional[WorkspaceMember]:
     if not workspace_id:
         return None
