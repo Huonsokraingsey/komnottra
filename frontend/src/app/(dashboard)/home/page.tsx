@@ -37,8 +37,8 @@ export default function DashboardHomePage() {
   const [rateDraft, setRateDraft] = useState<string>(String(exchangeRate));
   useEffect(() => setRateDraft(String(exchangeRate)), [exchangeRate]);
 
-  // Totals use approved/reimbursed receipts only, converted at the active rate
-  const approved = receipts.filter((r) => r.status === 'APPROVED' || r.status === 'REIMBURSED');
+  // Totals use approved receipts only, converted at the active rate
+  const approved = receipts.filter((r) => r.status === 'APPROVED');
   const sumIn = (list: typeof receipts, target: 'KHR' | 'USD') =>
     list.reduce((acc, r) => {
       if (r.currency === target) return acc + r.total;

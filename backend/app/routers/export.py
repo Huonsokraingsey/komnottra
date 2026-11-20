@@ -70,11 +70,11 @@ def export_excel(
     query = db.query(Receipt).filter(Receipt.workspace_id == workspace.id, Receipt.status != "DRAFT")
     if is_gdt:
         # Tax records only ever contain approved receipts.
-        query = query.filter(Receipt.status.in_(["APPROVED", "REIMBURSED"]))
+        query = query.filter(Receipt.status == "APPROVED")
     elif status_filter and status_filter != "ALL":
         query = query.filter(Receipt.status == status_filter)
     elif not status_filter:
-        query = query.filter(Receipt.status.in_(["APPROVED", "REIMBURSED"]))
+        query = query.filter(Receipt.status == "APPROVED")
 
     receipts = query.all()
     if period:

@@ -281,7 +281,7 @@ class Receipt(Base):
     total_base_equiv = Column(Float, default=0.0)
 
     # Status & Audit
-    # DRAFT (scanned, not submitted: only its claimant sees it), PENDING, APPROVED, REIMBURSED, REJECTED
+    # DRAFT (scanned, not submitted: only its claimant sees it), PENDING, APPROVED, REJECTED
     status = Column(String, default="PENDING")
     approved_by_id = Column(String, ForeignKey("users.id"), nullable=True)
     rejection_reason = Column(String, nullable=True)
