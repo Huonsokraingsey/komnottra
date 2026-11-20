@@ -38,8 +38,6 @@ function buildMonthOptions(receiptMonths: string[]): string[] {
   return Array.from(set).sort().reverse();
 }
 
-const isApproved = (status: string) => status === 'APPROVED' || status === 'REIMBURSED';
-
 type ReportKind = 'sales_record' | 'purchase_record' | 'ledger';
 
 export default function ReportsPage() {
@@ -71,7 +69,7 @@ export default function ReportsPage() {
   );
 
   const monthReceipts = receipts.filter((r) => monthOf.get(r.id) === month);
-  const approvedInMonth = monthReceipts.filter((r) => isApproved(r.status));
+  const approvedInMonth = monthReceipts.filter((r) => r.status === 'APPROVED');
   const counts = {
     sales_record: approvedInMonth.filter((r) => r.type === 'INCOME').length,
     purchase_record: approvedInMonth.filter((r) => r.type !== 'INCOME').length,
@@ -92,7 +90,7 @@ export default function ReportsPage() {
       (r.description && r.description.toLowerCase().includes(q));
     const matchesDept = selectedDept === 'ALL' || r.department === selectedDept;
     const matchesStatus =
-      selectedStatus === 'ALL' || (selectedStatus === 'APPROVED' ? isApproved(r.status) : r.status === selectedStatus);
+      selectedStatus === 'ALL' || (selectedStatus === 'APPROVED' ? r.status === 'APPROVED' : r.status === selectedStatus);
     const matchesCurr = selectedCurrency === 'ALL' || r.currency === selectedCurrency;
     return matchesSearch && matchesDept && matchesStatus && matchesCurr;
   });
@@ -140,7 +138,7 @@ export default function ReportsPage() {
   ];
 
   const statusTag = (status: string) =>
-    isApproved(status) ? styles.tagApproved : status === 'REJECTED' ? styles.tagRejected : styles.tagPending;
+    status === 'APPROVED' ? styles.tagApproved : status === 'REJECTED' ? styles.tagRejected : styles.tagPending;
 
   return (
     <div className={`${styles.pageStack} ${styles.pageStackWide}`}>

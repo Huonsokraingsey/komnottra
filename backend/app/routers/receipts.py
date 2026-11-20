@@ -43,7 +43,7 @@ def _receipt_type(value) -> str:
 
 
 # Receipt statuses. Only owners can move a receipt out of PENDING.
-VALID_STATUSES = {"PENDING", "APPROVED", "REJECTED", "REIMBURSED"}
+VALID_STATUSES = {"PENDING", "APPROVED", "REJECTED"}
 
 
 def _is_owner(ctx: WorkspaceContext) -> bool:
@@ -56,18 +56,11 @@ def _clean_status(value) -> Optional[str]:
     return s if s in VALID_STATUSES else None
 
 
-def _status_for_new_receipt(requested, ctx: WorkspaceContext) -> str:
-    """Members always submit as PENDING; owners may record a receipt as already decided."""
-    if not _is_owner(ctx):
-        return "PENDING"
-    return _clean_status(requested) or "PENDING"
-
-
 def _require_owner_for_decision(ctx: WorkspaceContext) -> None:
     if not _is_owner(ctx):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only workspace owners can approve, reject or reimburse receipts.",
+            detail="Only workspace owners can approve or reject receipts.",
         )
 
 
@@ -153,7 +146,7 @@ def get_receipts(
 
         if r.status == "PENDING":
             pending_count += 1
-        elif r.status in ("APPROVED", "REIMBURSED"):
+        elif r.status == "APPROVED":
             approved_count += 1
         elif r.status == "REJECTED":
             rejected_count += 1
@@ -245,7 +238,7 @@ def update_receipt(
         update_data = {}
         if new_status:
             update_data["status"] = new_status
-            if new_status in ("APPROVED", "REIMBURSED"):
+            if new_status == "APPROVED":
                 update_data["approved_by_id"] = current_user.id
         if payload.rejectionReason is not None:
             update_data["rejection_reason"] = payload.rejectionReason
@@ -334,7 +327,7 @@ def update_receipt(
 
     if new_status:
         rec.status = new_status
-        if new_status in ("APPROVED", "REIMBURSED"):
+        if new_status == "APPROVED":
             rec.approved_by_id = current_user.id
     if payload.rejectionReason is not None:
         rec.rejection_reason = payload.rejectionReason

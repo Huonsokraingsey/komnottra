@@ -18,7 +18,7 @@ export interface ReceiptChanges {
   items?: unknown[];
   qty?: number | string;
   type?: 'INCOME' | 'EXPENSE';
-  status?: 'PENDING' | 'APPROVED' | 'REJECTED' | 'REIMBURSED';
+  status?: 'PENDING' | 'APPROVED' | 'REJECTED';
 }
 
 async function send(method: 'PATCH' | 'DELETE', url: string, body?: unknown) {

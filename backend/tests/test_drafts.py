@@ -117,6 +117,16 @@ def test_submitting_sends_drafts_to_approvals(client, db, team):
     assert (pending[blank["id"]]["payee"], pending[blank["id"]]["receiptNo"]) == ("Unknown Vendor", "—")
 
 
+def test_a_receipt_can_only_be_approved_or_rejected(client, team):
+    owner, member, _ = team
+    rid = _scan(client, member)["id"]
+    client.post("/api/receipts/drafts/submit", headers=auth_headers(member), json={"ids": [rid]})
+    for body in ({"id": rid, "status": "REIMBURSED"}, {"ids": [rid], "status": "REIMBURSED"}):
+        assert client.patch("/api/receipts", headers=auth_headers(owner), json=body).status_code == 400
+    assert client.patch("/api/receipts", headers=auth_headers(owner), json={"id": rid, "status": "APPROVED"}).status_code == 200
+    assert _receipts(client, owner)[0]["status"] == "APPROVED"
+
+
 def test_discarding_deletes_only_your_drafts(client, db, team):
     owner, member, _ = team
     mine = _scan(client, member)

@@ -275,7 +275,7 @@ def generate_expense_ledger_excel(
                 cell.number_format = base_fmt
                 cell.font = Font(name="Segoe UI", size=9.5, bold=True, color="0F766E" if is_income else "1F1916")
             elif c_idx == col["Status"]:
-                color = {"APPROVED": "137333", "REIMBURSED": "1A73E8"}.get(status_val, "D97706")
+                color = "137333" if status_val == "APPROVED" else "D97706"
                 cell.font = Font(name="Segoe UI", size=9.5, bold=True, color=color)
 
         current_row += 1

@@ -60,13 +60,13 @@ export default function ApprovalsPage() {
   const isOwner = currentUser?.role === 'OWNER' && !currentUser?.workspaceLocked;
 
   const pendingReceipts = receipts.filter((r) => r.status === 'PENDING');
-  const approvedReceipts = receipts.filter((r) => r.status === 'APPROVED' || r.status === 'REIMBURSED');
+  const approvedReceipts = receipts.filter((r) => r.status === 'APPROVED');
   const rejectedReceipts = receipts.filter((r) => r.status === 'REJECTED');
 
   const filteredReceipts = receipts.filter((r) => {
     if (filter === 'ALL') return true;
     if (filter === 'PENDING') return r.status === 'PENDING';
-    if (filter === 'APPROVED') return r.status === 'APPROVED' || r.status === 'REIMBURSED';
+    if (filter === 'APPROVED') return r.status === 'APPROVED';
     if (filter === 'REJECTED') return r.status === 'REJECTED';
     return true;
   });
@@ -140,7 +140,7 @@ export default function ApprovalsPage() {
         <div className={styles.queueList}>
           {filteredReceipts.map((r) => {
             const isPending = r.status === 'PENDING';
-            const isApproved = r.status === 'APPROVED' || r.status === 'REIMBURSED';
+            const isApproved = r.status === 'APPROVED';
             const isIncome = r.type === 'INCOME';
             const totalNum = Math.abs(r.total || 0);
             const isUsd = r.currency === 'USD';

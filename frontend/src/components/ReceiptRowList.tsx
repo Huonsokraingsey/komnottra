@@ -7,7 +7,7 @@ import styles from '@/styles/dashboard.module.css';
 
 /** Tag class for a receipt status (Pending / Approved / Rejected). */
 export function statusTagClass(status: string): string {
-  if (status === 'APPROVED' || status === 'REIMBURSED') return styles.tagApproved;
+  if (status === 'APPROVED') return styles.tagApproved;
   if (status === 'REJECTED') return styles.tagRejected;
   return styles.tagPending;
 }
