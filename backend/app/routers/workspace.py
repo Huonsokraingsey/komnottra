@@ -49,6 +49,7 @@ from app.services.subscriptions import (
     get_subscription,
     sync_workspace_locks,
 )
+from app.services.tray import clear_tray, delete_photo_files
 from app.services.usage import ensure_seat_for_invite, ensure_seat_for_join, usage_summary
 
 router = APIRouter(prefix="/api/workspace", tags=["Workspace & Settings"])
@@ -345,7 +346,8 @@ def leave_workspace(
     """
     Leaves the current workspace. Works in locked workspaces too. The plan owner can't
     leave (the workspace runs on their plan): they delete it instead. The user moves to
-    their next workspace, or to setup if this was their only one.
+    their next workspace, or to setup if this was their only one. Their unread photos in
+    this workspace's tray are deleted (nobody else can see them); their receipts stay.
     """
     ws = ctx.workspace
     if ctx.is_plan_owner:
@@ -353,10 +355,12 @@ def leave_workspace(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"{ws.name} runs on your plan, so you can't leave it. Delete it from Settings instead.",
         )
-    name = ws.name
+    name, workspace_id = ws.name, ws.id
+    unread = clear_tray(db, workspace_id, ctx.user.id)
     db.delete(ctx.member)
     ctx.user.current_workspace_id = None
     db.commit()
+    delete_photo_files(db, workspace_id, unread)
     return {"success": True, "message": f"You left {name}."}
 
 
@@ -647,7 +651,10 @@ async def remove_member(
     ctx: WorkspaceContext = Depends(require_owner),
     db: Session = Depends(get_db),
 ):
-    """Removes a team member or cancels an invite (Owner only). Works in locked workspaces too."""
+    """
+    Removes a team member or cancels an invite (Owner only). Works in locked workspaces too.
+    A removed member's unread photos in their tray here are deleted; their receipts stay.
+    """
     current_user, ws = ctx.user, ctx.workspace
     body = await request.json()
     member_id = body.get("memberId")
@@ -675,11 +682,13 @@ async def remove_member(
 
         member = find_membership(db, member_id, ws.id)
         if member:
+            unread = clear_tray(db, ws.id, member_id)
             db.delete(member)
             db.query(User).filter(User.id == member_id, User.current_workspace_id == ws.id).update(
                 {User.current_workspace_id: None}, synchronize_session=False
             )
             db.commit()
+            delete_photo_files(db, ws.id, unread)
         return {"success": True, "message": "Member removed."}
 
     raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Missing memberId or inviteId.")

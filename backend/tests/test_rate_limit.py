@@ -3,6 +3,7 @@ from unittest.mock import patch
 from app.core.rate_limit import limiter
 from tests.conftest import auth_headers
 
+READ = "/api/tray/stacks/nothing-here/read"  # reading a stack that isn't there: 404, but still counted
 SIGN_IN_BODY = {"redirect_uri": "https://example.test/api/auth/callback/google", "state": "s" * 32}
 
 
@@ -14,13 +15,13 @@ def _hit(client, method, url, n, **kwargs):
     return res
 
 
-def test_scan_is_limited_per_user_with_retry_after(client, make_user, make_workspace):
+def test_reading_is_limited_per_user_with_retry_after(client, make_user, make_workspace):
     alice = make_user("alice@example.test")
-    make_workspace("Alice Co", alice)  # scans without an image fail fast with 400, but still count
-    res = _hit(client, "POST", "/api/scan", 20, headers=auth_headers(alice))
-    assert res.status_code == 400  # 20th attempt still allowed
+    make_workspace("Alice Co", alice)  
+    res = _hit(client, "POST", READ, 20, headers=auth_headers(alice))
+    assert res.status_code == 404  # 20th attempt still allowed
 
-    res = client.post("/api/scan", headers=auth_headers(alice))
+    res = client.post(READ, headers=auth_headers(alice))
     assert res.status_code == 429
     body = res.json()
     assert 1 <= body["retry_after"] <= 60
@@ -33,9 +34,9 @@ def test_users_do_not_share_limits(client, make_user, make_workspace):
     bob = make_user("bob@example.test")
     make_workspace("Alice Co", alice)
     make_workspace("Bob Co", bob)
-    _hit(client, "POST", "/api/scan", 21, headers=auth_headers(alice))
-    assert client.post("/api/scan", headers=auth_headers(alice)).status_code == 429
-    assert client.post("/api/scan", headers=auth_headers(bob)).status_code == 400  # Bob unaffected
+    _hit(client, "POST", READ, 21, headers=auth_headers(alice))
+    assert client.post(READ, headers=auth_headers(alice)).status_code == 429
+    assert client.post(READ, headers=auth_headers(bob)).status_code == 404  # Bob unaffected
 
 
 def test_sign_in_is_limited_per_visitor_ip(client):
@@ -79,5 +80,5 @@ def test_storage_failure_lets_requests_through(client, make_user, make_workspace
     alice = make_user("alice@example.test")
     make_workspace("Alice Co", alice)
     with patch.object(limiter.limiter, "hit", side_effect=ConnectionError("redis down")):
-        res = _hit(client, "POST", "/api/scan", 30, headers=auth_headers(alice))
-    assert res.status_code == 400  # normal response, never 429 or 500
+        res = _hit(client, "POST", READ, 30, headers=auth_headers(alice))
+    assert res.status_code == 404  # normal response, never 429 or 500

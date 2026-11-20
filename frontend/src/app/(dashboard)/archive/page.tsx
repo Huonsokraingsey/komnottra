@@ -20,7 +20,7 @@ export default function ArchivePage() {
         <div>
           <h1 className={styles.pageTitle}>Receipt Archive</h1>
           <p className={styles.pageSubtitle}>
-            {receipts.length} original receipt {receipts.length === 1 ? 'photo' : 'photos'}. Tap one to inspect or edit it.
+            {receipts.length} {receipts.length === 1 ? 'receipt' : 'receipts'} with their original photos. Tap one to inspect or edit it.
           </p>
         </div>
         <div className={styles.infoPill} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
@@ -35,7 +35,7 @@ export default function ArchivePage() {
           </div>
           <div className={styles.emptyStateTitle}>Archive is empty</div>
           <div className={styles.emptyStateText}>
-            Receipt photos and PDF attachments uploaded to this workspace will appear here.
+            Photos of the receipts submitted in this workspace will appear here.
           </div>
         </div>
       ) : (
@@ -49,9 +49,10 @@ export default function ArchivePage() {
               title="Click to inspect photo and edit details"
             >
               <div className={styles.photoThumb}>
+                {r.photos.length > 1 && <span className={styles.pageCountBadge}>{r.photos.length} pages</span>}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={r.imageUrl}
+                  src={r.photos[0]?.url}
                   alt={r.payee}
                   loading="lazy"
                   onError={(e) => {

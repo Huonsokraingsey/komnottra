@@ -1,7 +1,7 @@
 import re
 import json
 import logging
-from typing import Optional, List, Dict, Any
+from typing import Optional, List, Dict, Any, Sequence, Tuple
 from google import genai
 from google.genai import types
 from app.config import settings
@@ -10,12 +10,12 @@ from app.core.workspace_defaults import DEFAULT_CATEGORIES, DEFAULT_DEPARTMENTS
 logger = logging.getLogger(__name__)
 
 
-def build_ocr_prompt(categories: List[str], departments: List[str]) -> str:
+def build_ocr_prompt(categories: List[str], departments: List[str], pages: int = 1) -> str:
     categories_str = ", ".join(f'"{c}"' for c in (categories or DEFAULT_CATEGORIES))
     departments_str = ", ".join(f'"{d}"' for d in (departments or DEFAULT_DEPARTMENTS))
 
     return f"""You are an expert Cambodian financial auditor and OCR parser specializing in Khmer and English receipts, tax invoices, and payment slips (such as ABA KHQR, PassApp, Lucky Supermarket, EDC electric bills).
-Analyze the provided receipt image and return ONE JSON object with these fields. Copy numbers exactly as printed; never invent values.
+{_pages_note(pages)}Analyze the provided receipt and return ONE JSON object with these fields. Copy numbers exactly as printed; never invent values.
 1. vendor: Merchant or business name (in English or Khmer).
 2. receiptNo: The invoice or receipt number exactly as printed (e.g. INV-0451, PA-88213). If no number is printed, return "".
 3. date: Date in DD/MM/YYYY format.
@@ -38,6 +38,14 @@ Analyze the provided receipt image and return ONE JSON object with these fields.
     Do not include subtotal, discount, service charge, VAT or total lines as items.
     If there is no itemized list (e.g. a payment transfer slip), return [].
 """
+
+
+def _pages_note(pages: int) -> str:
+    if pages <= 1:
+        return ""
+    return (f"The {pages} images are the pages of ONE receipt, in order (page 1 first). Read them together as a "
+            "single receipt: take the line items from every page, without repeating any, and the totals from "
+            "wherever they are printed (usually the last page).\n")
 
 
 def parse_json_from_llm(text: str) -> Optional[Dict[str, Any]]:
@@ -159,15 +167,18 @@ def normalize_ocr_result(parsed: Dict[str, Any]) -> Dict[str, Any]:
 
 
 async def extract_receipt_with_gemini(
-    image_bytes: bytes,
-    mime_type: str = "image/jpeg",
+    pages: Sequence[Tuple[bytes, str]],
     categories: Optional[List[str]] = None,
     departments: Optional[List[str]] = None,
 ) -> Optional[Dict[str, Any]]:
-    """Reads a receipt photo with Gemini Vision and returns the normalized scan result."""
+    """
+    Reads one receipt with Gemini Vision and returns the normalized scan result.
+    `pages` are its photos in order, each as (image bytes, mime type).
+    """
     prompt = build_ocr_prompt(
         categories or DEFAULT_CATEGORIES,
         departments or DEFAULT_DEPARTMENTS,
+        pages=len(pages),
     )
 
     try:
@@ -176,7 +187,7 @@ async def extract_receipt_with_gemini(
         response = await client.aio.models.generate_content(
             model=settings.GEMINI_MODEL,
             contents=[
-                types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
+                *(types.Part.from_bytes(data=data, mime_type=mime) for data, mime in pages),
                 prompt,
             ],
             config=types.GenerateContentConfig(response_mime_type="application/json"),

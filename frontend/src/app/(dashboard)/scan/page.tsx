@@ -19,6 +19,8 @@ import {
 import { useCamera } from '@/context/CameraContext';
 import { useUI } from '@/context/UIContext';
 import { useDraftActions, useDrafts } from '@/hooks/useDrafts';
+import { useTray, useTrayActions } from '@/hooks/useTray';
+import { ScanTray } from '@/components/scan/ScanTray';
 import { useConfirm } from '@/context/ConfirmContext';
 import { useWorkspaceLocked } from '@/hooks/useSession';
 import { useWorkspaceInfo } from '@/hooks/useWorkspaceSettings';
@@ -32,7 +34,7 @@ import { ReceiptPhotoViewer } from '@/components/ReceiptPhotoViewer';
 import pageStyles from '@/app/page.module.css';
 import { CONTACT_EMAIL } from '@/lib/contact';
 
-/** A scanned receipt waiting to be submitted: saved on the server as a draft (see useDrafts). */
+/** A read receipt waiting to be submitted: saved on the server as a draft (see useDrafts). */
 type StagedScanCard = DraftReceipt;
 
 function StagedCardEditModal({
@@ -71,12 +73,17 @@ function StagedCardEditModal({
     };
   });
 
-  const [rotation, setRotation] = useState<number>(item.rotation || 0);
+  // Which page is shown; Rotate turns just that page.
+  const [page, setPage] = useState(0);
+  const photos = form.photos || [];
+  const photo = photos[Math.min(page, Math.max(0, photos.length - 1))];
 
   const handleRotate = () => {
-    const nextRot = (rotation + 90) % 360;
-    setRotation(nextRot);
-    setForm((prev) => ({ ...prev, rotation: nextRot }));
+    if (!photo) return;
+    setForm((prev) => ({
+      ...prev,
+      photos: prev.photos.map((p) => (p.id === photo.id ? { ...p, rotation: ((p.rotation || 0) + 90) % 360 } : p)),
+    }));
   };
 
   const handleFieldChange = (field: keyof StagedScanCard, value: any) => {
@@ -218,17 +225,18 @@ function StagedCardEditModal({
         <div className={styles.modalBody}>
           {/* Block 1: Receipt Photo Preview */}
           <div className={styles.modalImageBlock}>
-            {form.imageUrl ? (
+            {photo ? (
               <ReceiptPhotoViewer
-                src={form.imageUrl}
+                src={photo.url}
                 alt={form.payee || 'Receipt Image'}
-                rotation={rotation}
+                rotation={photo.rotation || 0}
+                pages={{ index: Math.min(page, photos.length - 1), count: photos.length, onChange: setPage }}
                 actions={
                   <>
                     <button type="button" onClick={handleRotate} className={styles.photoAction} title="Rotate 90° clockwise">
                       <RotateCw size={12} /> Rotate
                     </button>
-                    <a href={form.imageUrl} target="_blank" rel="noopener noreferrer" className={styles.photoAction}>
+                    <a href={photo.url} target="_blank" rel="noopener noreferrer" className={styles.photoAction}>
                       <ExternalLink size={12} /> Open full size
                     </a>
                   </>
@@ -466,6 +474,9 @@ function ScanContent() {
   // Scanned receipts not submitted yet: saved on the server as drafts, so they're still
   // here after leaving the page, refreshing, or on another device.
   const { drafts: stagedCards } = useDrafts();
+  // Photos uploaded but not read yet (private to you, saved on the server).
+  const { stacks: trayStacks } = useTray();
+  const trayActions = useTrayActions();
   const { added: draftAdded, update: updateDraft, discard: discardDrafts, submit: submitDrafts } = useDraftActions();
   const isSubmitting = submitDrafts.isPending;
   const [activeCardForModal, setActiveCardForModal] = useState<StagedScanCard | null>(null);
@@ -483,21 +494,18 @@ function ScanContent() {
     if (mobileCameraInputRef.current) mobileCameraInputRef.current.value = '';
   };
 
-  // Process files through real OCR backend /api/scan
+  const waitText = (seconds: number | undefined) => {
+    const wait = Number(seconds) || 60;
+    return wait < 60 ? `${wait} seconds` : `${Math.ceil(wait / 60)} minute${wait >= 120 ? 's' : ''}`;
+  };
+
+  // Photos go into the tray first: saved, but not read or counted until Read is pressed.
   const processFiles = async (files: File[]) => {
     if (!files || files.length === 0) return;
 
-    // Locked workspace or already at the limit: don't upload anything (the backend would refuse anyway).
+    // Locked workspace: don't upload anything (the backend would refuse anyway).
     if (isLocked) {
       setLimitMessage("This workspace is locked, so new receipts can't be added here.");
-      clearFileInputs();
-      return;
-    }
-    if (usage && left === 0) {
-      setLimitMessage(
-        `All ${usage.receiptsLimit} receipts on the ${usage.planName} plan have been used this billing period. ` +
-          `Scanning resumes on ${formatResetDate(usage.resetsOn)}.`
-      );
       clearFileInputs();
       return;
     }
@@ -512,64 +520,104 @@ function ScanContent() {
     let stopMessage = '';
 
     for (let i = 0; i < total; i++) {
-      const file = files[i];
-      setScanStepText(total > 1 ? `Analyzing ${i + 1} of ${total}...` : 'Analyzing receipt...');
-
-      try {
-        const formData = new FormData();
-        formData.append('file', file);
-        formData.append('categories', JSON.stringify(workspaceSettings.expenseCodes));
-        formData.append('departments', JSON.stringify(workspaceSettings.departments));
-
-        const apiRes = await fetch('/api/scan', {
-          method: 'POST',
-          body: formData,
-        });
-
-        const data = await apiRes.json();
-        if (!apiRes.ok && data.limitReached) {
-          // Plan limit hit mid-batch: stop here instead of making empty cards.
-          stoppedAt = i;
-          stopMessage = data.error || 'You have reached your monthly receipt limit.';
-          break;
-        }
-        if (apiRes.status === 429) {
-          // Scanning too fast (rate limit): stop the batch; nothing was saved for this file.
-          const wait = Number(data.retryAfter) || 60;
-          const waitText = wait < 60 ? `${wait} seconds` : `${Math.ceil(wait / 60)} minute${wait >= 120 ? 's' : ''}`;
-          stoppedAt = i;
-          stopMessage = `You're scanning too fast. Please wait ${waitText}, then scan the rest.`;
-          break;
-        }
-        if (apiRes.ok && data.success && data.draft) {
-          draftAdded(data.draft as DraftReceipt); // already saved as your draft
-        } else {
-          failed.push(data.error || 'Scan failed');
-        }
-      } catch (err) {
-        console.warn(`Scan error on ${file.name}:`, err);
-        failed.push('No connection');
+      setScanStepText(total > 1 ? `Uploading ${i + 1} of ${total}...` : 'Uploading photo...');
+      const result = await trayActions.upload(files[i]);
+      if (result.ok) continue;
+      const { problem } = result;
+      if (problem.limitReached || problem.status === 429) {
+        // Locked meanwhile, or uploading too fast: stop here; nothing was saved for this photo.
+        stoppedAt = i;
+        stopMessage =
+          problem.status === 429
+            ? `You're uploading too fast. Please wait ${waitText(problem.retryAfter)}, then upload the rest.`
+            : problem.error;
+        break;
       }
+      failed.push(problem.error);
     }
 
     setIsScanning(false);
     setScanStepText('');
 
     if (stoppedAt >= 0) {
-      setLimitMessage(
-        total > 1 ? `Scanned ${stoppedAt} of ${total} receipts. ${stopMessage}` : stopMessage
-      );
+      setLimitMessage(total > 1 ? `Uploaded ${stoppedAt} of ${total} photos. ${stopMessage}` : stopMessage);
     }
     if (failed.length > 0) {
       const photos = failed.length === 1 ? '1 photo' : `${failed.length} photos`;
-      setScanError(`We couldn't scan ${photos} (${failed[0]}). They weren't counted; please try them again.`);
+      setScanError(`We couldn't upload ${photos} (${failed[0]}). Please try again.`);
     }
-    refreshUsage();
     clearFileInputs();
   };
 
+  // Reads stacks one by one, each as one receipt. Every page counts toward the plan, and
+  // a stack is only read if there's room for all its pages; a failed read counts nothing
+  // and leaves the photos in the tray.
+  const readStacks = async (stackIds: string[]) => {
+    const queue = stackIds
+      .map((id) => trayStacks.find((s) => s.id === id))
+      .filter((s): s is NonNullable<typeof s> => !!s);
+    if (queue.length === 0) return;
+
+    if (isLocked) {
+      setLimitMessage("This workspace is locked, so new receipts can't be added here.");
+      return;
+    }
+    const firstPages = queue[0].photos.length;
+    if (usage && left !== null && left < firstPages) {
+      setLimitMessage(
+        left === 0
+          ? `All ${usage.receiptsLimit} receipts on the ${usage.planName} plan have been used this billing period. ` +
+              `Reading resumes on ${formatResetDate(usage.resetsOn)}.`
+          : `This receipt has ${firstPages} pages, but only ${left} receipt${left === 1 ? ' is' : 's are'} left this billing period, ` +
+              'and every page counts. Remove a page, or upgrade.'
+      );
+      return;
+    }
+
+    setLimitMessage('');
+    setScanError('');
+    setIsScanning(true);
+
+    const total = queue.length;
+    const failed: string[] = [];
+    let done = 0;
+    let stopMessage = '';
+
+    for (let i = 0; i < total; i++) {
+      setScanStepText(total > 1 ? `Reading ${i + 1} of ${total}...` : 'Reading receipt...');
+      const result = await trayActions.read(queue[i].id);
+      if (result.ok) {
+        draftAdded(result.value); // already saved as your draft
+        done++;
+        continue;
+      }
+      const { problem } = result;
+      if (problem.limitReached || problem.status === 429) {
+        stopMessage =
+          problem.status === 429
+            ? `You're reading too fast. Please wait ${waitText(problem.retryAfter)}, then read the rest.`
+            : problem.error;
+        break;
+      }
+      failed.push(problem.error);
+    }
+
+    setIsScanning(false);
+    setScanStepText('');
+
+    if (stopMessage) {
+      setLimitMessage(total > 1 ? `Read ${done} of ${total} receipts. ${stopMessage}` : stopMessage);
+    }
+    if (failed.length > 0) {
+      const receipts = failed.length === 1 ? '1 receipt' : `${failed.length} receipts`;
+      setScanError(`We couldn't read ${receipts} (${failed[0]}). They weren't counted and are still in the tray.`);
+    }
+    refreshUsage();
+    trayActions.reload();
+  };
+
   // Desktop webcam: photos arrive here when "Scan" is pressed in the camera pop-up,
-  // and go through the same scanning as uploaded files.
+  // and go into the tray like uploaded files.
   useEffect(() => {
     if (webcamHandoff.length === 0 || isScanning) return;
     const files = webcamHandoff;
@@ -673,7 +721,7 @@ function ScanContent() {
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/*,application/pdf"
+        accept="image/*"
         multiple
         className={styles.hiddenInput}
         onChange={handleFileChange}
@@ -691,14 +739,18 @@ function ScanContent() {
       <div className={styles.pageHeader}>
         <div>
           <h1 className={styles.pageTitle}>
-            {stagedCards.length > 0
-              ? `Review receipts (${stagedCards.length})`
-              : 'Scan & Upload Receipts'}
+            {trayStacks.length > 0
+              ? 'Read your receipts'
+              : stagedCards.length > 0
+                ? `Review receipts (${stagedCards.length})`
+                : 'Scan & Upload Receipts'}
           </h1>
           <p className={styles.pageSubtitle}>
-            {stagedCards.length > 0
-              ? 'Check each receipt, then submit them for approval.'
-              : 'Upload batches of receipt photos, KHQR payment screenshots, or invoices for instant OCR extraction.'}
+            {trayStacks.length > 0
+              ? 'Put the pages of each receipt together, then press Read.'
+              : stagedCards.length > 0
+                ? 'Check each receipt, then submit them for approval.'
+                : 'Upload photos of receipts, invoices or KHQR payment screenshots. Nothing is read until you press Read.'}
           </p>
         </div>
       </div>
@@ -737,8 +789,8 @@ function ScanContent() {
         </div>
       )}
 
-      {/* Centered Action Buttons when cards are staged */}
-      {stagedCards.length > 0 && (
+      {/* Centered Action Buttons once there are photos or drafts */}
+      {(stagedCards.length > 0 || trayStacks.length > 0) && (
         <div className={styles.scanMoreActions}>
           <button
             className={`${styles.btnSecondary}`}
@@ -765,8 +817,8 @@ function ScanContent() {
         </div>
       )}
 
-      {/* Initial Upload Options (Shown when tray is empty) */}
-      {stagedCards.length === 0 && !isScanning && (
+      {/* Initial Upload Options (shown when there's nothing yet) */}
+      {stagedCards.length === 0 && trayStacks.length === 0 && !isScanning && (
         <div className={styles.scanActionsGrid}>
           {/* Option 1: File / Gallery Upload */}
           <div
@@ -784,7 +836,7 @@ function ScanContent() {
             </div>
             <div className={styles.scanOptionTitle}>Upload Receipt Files</div>
             <div className={styles.scanOptionDesc}>
-              Select multiple receipt photos, KHQR screenshots, or PDF invoices. Drag &amp; drop supported.
+              Select several receipt photos or KHQR screenshots at once. Drag &amp; drop supported.
             </div>
           </div>
 
@@ -795,13 +847,21 @@ function ScanContent() {
             </div>
             <div className={styles.scanOptionTitle}>Capture with Camera</div>
             <div className={styles.scanOptionDesc}>
-              Open your camera or webcam to take clear snapshots directly into your queue.
+              Open your camera or webcam and take a clear photo of each page.
             </div>
           </div>
         </div>
       )}
 
-      {/* Staged Cards Grid */}
+      {/* Photos not read yet */}
+      {trayStacks.length > 0 && (
+        <ScanTray stacks={trayStacks} busy={isScanning} onRead={readStacks} onProblem={setScanError} />
+      )}
+
+      {/* Read receipts to check, then submit */}
+      {stagedCards.length > 0 && trayStacks.length > 0 && (
+        <h2 className={styles.sectionTitle}>Read, ready to check ({stagedCards.length})</h2>
+      )}
       {stagedCards.length > 0 && (
         <div className={styles.batchGrid}>
           {stagedCards.map((card, idx) => {
@@ -841,12 +901,13 @@ function ScanContent() {
                   >
                     <Trash2 size={14} />
                   </button>
+                  {card.photos.length > 1 && <span className={styles.pageCountBadge}>{card.photos.length} pages</span>}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={card.imageUrl}
+                    src={card.photos[0]?.url}
                     alt={card.payee || 'Scanned receipt'}
                     className={styles.batchCardImg}
-                    style={card.rotation ? { transform: `rotate(${card.rotation}deg)` } : undefined}
+                    style={card.photos[0]?.rotation ? { transform: `rotate(${card.photos[0].rotation}deg)` } : undefined}
                     onError={(e) => {
                       const target = e.currentTarget;
                       if (target.src.includes('/uploads/') && !target.src.includes('/api/uploads/')) {

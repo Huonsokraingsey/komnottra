@@ -10,8 +10,9 @@ Where photos live is set by PHOTO_STORAGE:
   r2     the Cloudflare R2 bucket R2_PHOTOS_BUCKET, keys <workspace id>/<file name>. The server
          keeps no photos, so it can be replaced without losing any.
 Either way, photos are only ever handed out by GET /uploads/<name> after the workspace check.
-A photo is made only when a receipt is scanned, and never changes; deleting the receipt (or
-discarding the draft) deletes it, and deleting a workspace deletes all of its photos.
+A photo is made only when it's uploaded to someone's tray, and never changes. Removing it from
+the tray, deleting its receipt (or discarding the draft), or its uploader leaving the workspace
+while it's still in their tray deletes it; deleting a workspace deletes all of its photos.
 """
 import logging
 import mimetypes
@@ -166,6 +167,12 @@ def find_receipt_image(workspace_id: Optional[str], filename: str) -> Optional[P
     return Photo(data=data, content_type=_content_type(filename)) if data is not None else None
 
 
+def read_receipt_image(workspace_id: str, image_url: Optional[str]) -> Optional[Photo]:
+    """The bytes of a photo by its link (/uploads/receipt-<random>.jpg), for reading it with Gemini."""
+    filename = photo_filename(image_url)
+    return find_receipt_image(workspace_id, filename) if filename else None
+
+
 def photo_filename(image_url: Optional[str]) -> Optional[str]:
     """The file name in a receipt's photo link (/uploads/receipt-<random>.jpg), or None for anything else."""
     if not image_url or not image_url.startswith("/uploads/"):
@@ -176,9 +183,9 @@ def photo_filename(image_url: Optional[str]) -> Optional[str]:
 
 def delete_receipt_image(workspace_id: str, image_url: Optional[str]) -> None:
     """
-    Removes a deleted receipt's (or discarded draft's) photo from the workspace's folder.
+    Removes a photo whose row was deleted (removed from the tray, or its receipt deleted).
     Only a real receipt photo link is accepted, so nothing else can be reached. Called
-    after the receipt is already deleted, so a storage error is logged rather than raised:
+    after the row is already deleted, so a storage error is logged rather than raised:
     at worst one photo is left behind.
     """
     filename = photo_filename(image_url)

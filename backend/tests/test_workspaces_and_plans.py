@@ -4,12 +4,9 @@ a cap on how many workspaces, downgrades at the next billing date, and locked wo
 People can belong to several workspaces, with a role in each.
 (The billing rules themselves are tested in test_billing.py.)
 """
-import io
 from datetime import timedelta
-from unittest.mock import AsyncMock, patch
 
 import pytest
-from PIL import Image
 
 from app.config import settings
 from app.core.billing_dates import add_months, period_from, today_kh
@@ -18,27 +15,20 @@ from app.models.entities import Receipt, Workspace
 from app.services.billing import next_period_paid
 from app.services.payments import record_payment
 from app.services.subscriptions import get_subscription, set_plan_now
-from tests.conftest import auth_headers
+from tests.conftest import auth_headers, scan
 
 
-def _png() -> bytes:
-    buf = io.BytesIO()
-    Image.new("RGB", (8, 8), "white").save(buf, format="PNG")
-    return buf.getvalue()
-
-
-PNG = _png()
 GEMINI_OK = {"vendor": "Brown Coffee", "total": 4.5, "currency": "USD"}
 
 
 @pytest.fixture
 def gemini():
-    with patch("app.routers.scan.extract_receipt_with_gemini", new=AsyncMock(return_value=GEMINI_OK)) as mock:
-        yield mock
+    """Kept for the tests that ask for it: reads are always faked by tests.conftest.scan."""
+    yield
 
 
 def _scan(client, user):
-    return client.post("/api/scan", headers=auth_headers(user), files={"file": ("r.png", PNG, "image/png")})
+    return scan(client, user, GEMINI_OK)
 
 
 def _switch(client, user, workspace_id):
@@ -161,8 +151,7 @@ def test_scans_count_against_the_workspace_owners_plan_not_the_scanners(client, 
 def test_failed_scans_are_given_back(client, db, make_user, make_workspace):
     owner = make_user("owner@co.test")
     make_workspace("A", owner)
-    with patch("app.routers.scan.extract_receipt_with_gemini", new=AsyncMock(side_effect=RuntimeError("down"))):
-        assert _scan(client, owner).status_code == 502
+    assert scan(client, owner, error=RuntimeError("down")).status_code == 502
     from app.services.usage import scans_used
     assert scans_used(db, owner.id) == 0
 
@@ -177,8 +166,8 @@ def test_people_only_see_the_workspace_they_are_working_in(client, db, make_user
     a = make_workspace("A", owner)
     b = make_workspace("B", owner)
     db.add_all([
-        Receipt(workspace_id=a.id, claimant_id=owner.id, date="01/11/2026", payee="In A", image_url=""),
-        Receipt(workspace_id=b.id, claimant_id=owner.id, date="01/11/2026", payee="In B", image_url=""),
+        Receipt(workspace_id=a.id, claimant_id=owner.id, date="01/11/2026", payee="In A"),
+        Receipt(workspace_id=b.id, claimant_id=owner.id, date="01/11/2026", payee="In B"),
     ])
     db.commit()
 
@@ -207,7 +196,7 @@ def test_role_is_per_workspace(client, db, make_user, make_workspace):
     ws_b = make_workspace("B", sokha)
     from app.models.entities import WorkspaceMember
     db.add(WorkspaceMember(workspace_id=ws_b.id, user_id=dara.id, role="MEMBER"))  # Dara is a member in B
-    rec = Receipt(workspace_id=ws_b.id, claimant_id=sokha.id, date="01/11/2026", payee="X", image_url="")
+    rec = Receipt(workspace_id=ws_b.id, claimant_id=sokha.id, date="01/11/2026", payee="X")
     db.add(rec)
     db.commit()
 

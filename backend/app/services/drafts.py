@@ -1,6 +1,7 @@
 """
-Scanned receipts that haven't been submitted yet. A scan is saved straight away as a
-DRAFT receipt, so leaving the page, refreshing or switching device loses nothing.
+Read receipts that haven't been submitted yet. Reading a stack from the tray (see
+app/services/tray.py) saves it straight away as a DRAFT receipt, so leaving the page,
+refreshing or switching device loses nothing.
 
 Drafts belong to the person who scanned them: nobody else sees them (not even owners),
 and they're left out of receipt lists, counts, approvals and exports. Submitting turns
@@ -8,7 +9,8 @@ them into PENDING receipts in the Approvals queue.
 
 Extra details the receipt table has no columns for (line items, total quantity, the
 scan's warning, whether the person has checked it, photo rotation) live in
-raw_extracted_json, as they do for submitted receipts.
+raw_extracted_json, as they do for submitted receipts. Rotation is kept per photo, as
+{"rotations": {photo id: degrees}}.
 """
 import json
 from datetime import datetime
@@ -73,8 +75,11 @@ def _set_amounts(rec: Receipt, workspace: Workspace, total: float, currency: str
     rec.amount_excl_vat = max(0.0, calc["total"] - vat)
 
 
-def create_draft(db: Session, ctx: WorkspaceContext, scan: Dict[str, Any], image_url: str) -> Receipt:
-    """A draft from a scan result (or an empty one to fill in by hand when the scan read nothing)."""
+def new_draft(ctx: WorkspaceContext, scan: Dict[str, Any]) -> Receipt:
+    """
+    A draft from a read (or an empty one to fill in by hand when the read found nothing).
+    Not saved yet: the caller adds it and links its photos in the same commit.
+    """
     items = _clean_items(scan.get("items"))
     printed_total = _num(scan.get("total"))
     total = printed_total if printed_total > 0 else round(sum(_num(i["total"]) for i in items), 2)
@@ -96,16 +101,12 @@ def create_draft(db: Session, ctx: WorkspaceContext, scan: Dict[str, Any], image
         expense_code=scan.get("category") or "General",
         department=scan.get("department") or ctx.member.department or "General",
         type="EXPENSE",
-        image_url=image_url,
         raw_extracted_json=json.dumps({
-            "items": items, "qty": qty, "warning": warning, "reviewed": False, "rotation": 0,
+            "items": items, "qty": qty, "warning": warning, "reviewed": False, "rotations": {},
         }),
         created_at=datetime.utcnow(),
     )
     _set_amounts(rec, ctx.workspace, total, str(scan.get("currency") or "KHR"), _num(scan.get("vat")))
-    db.add(rec)
-    db.commit()
-    db.refresh(rec)
     return rec
 
 
@@ -156,8 +157,14 @@ def update_draft(rec: Receipt, workspace: Workspace, changes: Dict[str, Any]) ->
         extras["items"] = _clean_items(changes["items"])
     if "qty" in changes:
         extras["qty"] = changes["qty"]
-    if "rotation" in changes:
-        extras["rotation"] = int(_num(changes["rotation"])) % 360
+    if isinstance(changes.get("photos"), list):
+        # Only the rotation of the draft's own photos can change; the photos themselves can't.
+        own = {p.id for p in rec.photos}
+        rotations = dict(extras.get("rotations") or {})
+        for photo in changes["photos"]:
+            if isinstance(photo, dict) and photo.get("id") in own and "rotation" in photo:
+                rotations[photo["id"]] = int(_num(photo["rotation"])) % 360
+        extras["rotations"] = rotations
     if "isReviewed" in changes:
         extras["reviewed"] = bool(changes["isReviewed"])
     rec.raw_extracted_json = json.dumps(extras)
@@ -172,12 +179,20 @@ def submit_drafts(drafts: List[Receipt]) -> None:
         rec.vendor_tin = (rec.vendor_tin or "").strip() or "—"
 
 
+def photo_views(rec: Receipt) -> List[Dict[str, Any]]:
+    """A receipt's photos, page 1 first, with how each is turned."""
+    rotations = _extras(rec).get("rotations") or {}
+    if not isinstance(rotations, dict):
+        rotations = {}
+    return [{"id": p.id, "url": p.image_url, "rotation": int(_num(rotations.get(p.id))) % 360} for p in rec.photos]
+
+
 def draft_view(rec: Receipt) -> Dict[str, Any]:
     """A draft as the Scan page shows and edits it."""
     extras = _extras(rec)
     return {
         "id": rec.id,
-        "imageUrl": rec.image_url,
+        "photos": photo_views(rec),
         "payee": rec.payee or "",
         "receiptNo": rec.receipt_no or "",
         "date": _iso_date(rec.date),
@@ -192,7 +207,6 @@ def draft_view(rec: Receipt) -> Dict[str, Any]:
         "isReviewed": bool(extras.get("reviewed")),
         "qty": extras.get("qty") or 1,
         "items": extras.get("items") or [],
-        "rotation": int(_num(extras.get("rotation"))),
         "warning": extras.get("warning") or None,
         "scannedAt": rec.created_at.isoformat() + "Z" if rec.created_at else None,
     }

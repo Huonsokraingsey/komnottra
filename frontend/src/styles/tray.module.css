@@ -1,0 +1,353 @@
+/* Scan page tray: photos uploaded but not read yet (components/scan/ScanTray.tsx) */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.head > div:first-child {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.hint {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text-2);
+  line-height: 1.45;
+  max-width: 640px;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 18px 14px;
+}
+
+/* One stack: a photo (or the first page of a receipt) */
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-radius: 12px;
+  isolation: isolate; /* keeps the paper pile behind the photo, but in front of the tray */
+  /* Long-press on phones drags; don't open the image menu or select text */
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.thumb {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  border-radius: 10px;
+  background: var(--surface-muted);
+  border: 2px solid var(--border);
+  overflow: hidden;
+  cursor: grab;
+  touch-action: manipulation;
+  transition: border-color 0.12s ease, transform 0.12s ease;
+}
+
+.thumb:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  display: block;
+  pointer-events: none;
+}
+
+/* Several pages: sheets peeking out behind, like a pile of paper */
+.thumbStacked {
+  overflow: visible;
+}
+
+.thumbStacked img {
+  border-radius: 8px;
+}
+
+.thumbStacked::before,
+.thumbStacked::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  border: 2px solid var(--border-strong);
+  background: var(--surface);
+  z-index: -1;
+}
+
+.thumbStacked::before {
+  transform: translate(5px, 5px) rotate(2deg);
+}
+
+.thumbStacked::after {
+  transform: translate(9px, 8px) rotate(4deg);
+  z-index: -2;
+}
+
+.tileSelected .thumb {
+  border-color: var(--brand);
+}
+
+.tileDragging {
+  opacity: 0.35;
+}
+
+.tileDropOk .thumb {
+  border-color: var(--success);
+  transform: scale(1.04);
+}
+
+.tileDropFull .thumb {
+  border-color: var(--danger);
+}
+
+.overlay {
+  width: 140px;
+  transform: rotate(-3deg);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.25);
+  cursor: grabbing;
+}
+
+.check {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: rgba(31, 25, 22, 0.35);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1;
+}
+
+.checkOn {
+  background: var(--brand);
+  border-color: var(--brand);
+}
+
+.pagesBadge {
+  position: absolute;
+  left: 7px;
+  bottom: 7px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(31, 25, 22, 0.78);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  z-index: 1;
+}
+
+.dropHint {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 8px 6px;
+  text-align: center;
+  background: rgba(31, 25, 22, 0.82);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  z-index: 2;
+}
+
+.remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--danger);
+  cursor: pointer;
+  z-index: 3;
+}
+
+.remove:disabled,
+.openBtn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.openBtn {
+  align-self: flex-start;
+  border: none;
+  background: none;
+  padding: 2px 0;
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.openBtn:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+/* The stack's own popup */
+.dialog {
+  max-width: 880px;
+}
+
+.dialogBody {
+  padding: 20px 24px;
+  overflow-y: auto;
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(280px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.dialogViewer {
+  height: min(60vh, 520px);
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.pageList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pageRow {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  grid-template-areas:
+    'thumb name'
+    'thumb actions';
+  column-gap: 12px;
+  row-gap: 6px;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.pageRowOn {
+  border-color: var(--brand);
+  background: var(--brand-tint);
+}
+
+.pageThumb {
+  grid-area: thumb;
+  width: 56px;
+  height: 72px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface-muted);
+  cursor: pointer;
+}
+
+.pageThumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  display: block;
+}
+
+.pageName {
+  grid-area: name;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.pageActions {
+  grid-area: actions;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pageActions button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.danger {
+  color: var(--danger);
+}
+
+.footNote {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+@media (max-width: 760px) {
+  .dialogBody {
+    grid-template-columns: 1fr;
+    padding: 16px;
+  }
+
+  .dialogViewer {
+    height: 46vh;
+  }
+}
+
+@media (max-width: 640px) {
+  .section {
+    padding: 14px;
+  }
+
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 12px;
+  }
+
+  .toolbar {
+    width: 100%;
+  }
+
+  .toolbar > button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}

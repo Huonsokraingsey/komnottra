@@ -1,24 +1,14 @@
 """
-Scans are saved as drafts straight away: private to the person who scanned them, kept
+Read receipts are saved as drafts straight away: private to the person who read them, kept
 out of lists, approvals and exports, and sent to Approvals only when submitted.
 """
 import io
-from unittest.mock import AsyncMock, patch
 
 import pytest
-from PIL import Image
 
 from app.models.entities import Receipt
-from tests.conftest import auth_headers
+from tests.conftest import auth_headers, scan
 
-
-def _png() -> bytes:
-    buf = io.BytesIO()
-    Image.new("RGB", (8, 8), "white").save(buf, format="PNG")
-    return buf.getvalue()
-
-
-PNG = _png()
 READ = {
     "vendor": "Brown Coffee", "receiptNo": "A-17", "date": "18/11/2026", "total": 4.5, "currency": "USD",
     "vat": 0.41, "vendorTin": "K001-123", "category": "Meals", "department": "Sales",
@@ -35,8 +25,8 @@ def team(make_user, make_workspace):
 
 
 def _scan(client, user, result=READ):
-    with patch("app.routers.scan.extract_receipt_with_gemini", new=AsyncMock(return_value=result)):
-        res = client.post("/api/scan", headers=auth_headers(user), files={"file": ("r.png", PNG, "image/png")})
+    """Upload one photo and read it: returns the draft."""
+    res = scan(client, user, result)
     assert res.status_code == 200, res.text
     return res.json()["draft"]
 
@@ -56,7 +46,8 @@ def test_a_scan_is_saved_as_the_scanners_draft(client, team):
         ("Brown Coffee", "A-17", "2026-11-18", 4.5, "USD")
     assert (draft["category"], draft["department"], draft["vendorTin"], draft["qty"]) == ("Meals", "Sales", "K001-123", 2)
     assert draft["items"] == [{"name": "Latte", "qty": 2, "unitPrice": 2.25, "total": 4.5}]
-    assert draft["isReviewed"] is False and draft["imageUrl"].startswith("/uploads/")
+    assert draft["isReviewed"] is False
+    assert len(draft["photos"]) == 1 and draft["photos"][0]["url"].startswith("/uploads/")
 
     # Still there when the page is opened again (any device), and only for its scanner.
     assert [d["id"] for d in _drafts(client, member)] == [draft["id"]]
@@ -78,12 +69,15 @@ def test_edits_are_saved_and_amounts_recalculated(client, db, team):
     draft = _scan(client, member)
     res = client.patch(f"/api/receipts/drafts/{draft['id']}", headers=auth_headers(member), json={
         "payee": "Brown Coffee BKK", "total": 20500, "currency": "KHR", "vat": 0, "isReviewed": True,
-        "description": "Team coffee", "items": [{"name": "Latte", "qty": 1, "total": 20500}], "rotation": 450,
+        "description": "Team coffee", "items": [{"name": "Latte", "qty": 1, "total": 20500}],
+        "photos": [{"id": draft["photos"][0]["id"], "rotation": 450, "url": "/uploads/other.jpg"},
+                   {"id": "not-its-photo", "rotation": 90}],
     })
     assert res.status_code == 200, res.text
     saved = res.json()["draft"]
     assert (saved["payee"], saved["total"], saved["currency"], saved["isReviewed"]) == ("Brown Coffee BKK", 20500, "KHR", True)
-    assert (saved["description"], saved["rotation"], len(saved["items"])) == ("Team coffee", 90, 1)
+    assert (saved["description"], len(saved["items"])) == ("Team coffee", 1)
+    assert saved["photos"] == [{**draft["photos"][0], "rotation": 90}]  # turned; the photo itself can't change
     assert _drafts(client, member)[0]["payee"] == "Brown Coffee BKK"
 
 

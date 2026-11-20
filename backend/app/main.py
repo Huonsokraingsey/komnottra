@@ -8,7 +8,7 @@ from app.config import settings
 from app.core.dependencies import WorkspaceContext, get_workspace_context
 from app.core.rate_limit import limiter, rate_limit_exceeded_handler, global_rate_limit
 from app.core.uploads import find_receipt_image, photo_store
-from app.routers import auth, scan, receipts, workspace, export, plans, billing, admin
+from app.routers import auth, tray, receipts, workspace, export, plans, billing, admin
 from slowapi.errors import RateLimitExceeded
 
 # Configure structured logging
@@ -94,7 +94,7 @@ def serve_upload(filename: str, ctx: WorkspaceContext = Depends(get_workspace_co
 
 # 5. Register Routers
 app.include_router(auth.router)
-app.include_router(scan.router)
+app.include_router(tray.router)
 app.include_router(receipts.router)
 app.include_router(workspace.router)
 app.include_router(export.router)
