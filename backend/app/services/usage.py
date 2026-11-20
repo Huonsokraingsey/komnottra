@@ -1,16 +1,17 @@
 """
 Plan usage: scan counting per billing period, and team seat counting.
 
-Receipts are one allowance per owner account, shared by all their workspaces. Each scan
-is reserved before the Gemini call with one atomic statement on the owner's row, so two
-scans arriving together (even in different workspaces or server processes) can't both
-pass the last slot. A per-workspace count is kept alongside for the breakdown.
+Receipts are one allowance per owner account, shared by all their workspaces. Every photo
+read counts as one (a 3-page receipt uses 3). A read is reserved before the Gemini call with
+one atomic statement on the owner's row, so two reads arriving together (even in different
+workspaces or server processes) can't both pass the last slots. A per-workspace count is
+kept alongside for the breakdown.
 """
 from datetime import date, datetime
 from typing import List, Optional
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, or_, update
+from sqlalchemy import case, func, or_, update
 from sqlalchemy.orm import Session
 
 from app.core.billing_dates import today_kh
@@ -53,11 +54,12 @@ def workspace_scans(db: Session, workspace_id: str, period: date) -> int:
     return int(row.scans) if row else 0
 
 
-def reserve_scan(db: Session, workspace: Workspace) -> date:
+def reserve_scan(db: Session, workspace: Workspace, count: int = 1) -> date:
     """
-    Counts one scan in the owner's current billing period against their plan, if there's
-    room. Returns the period it was counted in (needed to refund it).
-    Raises 403 with a clear message when the limit is reached.
+    Counts `count` photos (the pages of one receipt) in the owner's current billing period
+    against their plan, all or nothing: if there isn't room for every page, nothing is counted.
+    Returns the period they were counted in (needed to refund them).
+    Raises 403 with a clear message when there isn't room.
     """
     sub = get_subscription(db, workspace.owner_id)
     period = sub.period_start
@@ -65,54 +67,64 @@ def reserve_scan(db: Session, workspace: Workspace) -> date:
     now = datetime.utcnow()
     insert = _insert(db)
 
-    if limit is not None and limit <= 0:
-        _raise_scan_limit(sub, 0)
+    if limit is not None and limit < count:
+        _raise_scan_limit(sub, limit, scans_used(db, workspace.owner_id, period), count)
 
-    stmt = insert(AccountUsage).values(user_id=workspace.owner_id, period_start=period, scans=1, updated_at=now)
+    stmt = insert(AccountUsage).values(user_id=workspace.owner_id, period_start=period, scans=count, updated_at=now)
     stmt = stmt.on_conflict_do_update(
         index_elements=[AccountUsage.user_id, AccountUsage.period_start],
-        set_={"scans": AccountUsage.scans + 1, "updated_at": now},
-        where=(AccountUsage.scans < limit) if limit is not None else None,
+        set_={"scans": AccountUsage.scans + count, "updated_at": now},
+        where=(AccountUsage.scans <= limit - count) if limit is not None else None,
     ).returning(AccountUsage.scans)
     counted = db.execute(stmt).scalar()
     if counted is None:
         db.rollback()
-        _raise_scan_limit(sub, limit or 0)
+        _raise_scan_limit(sub, limit or 0, scans_used(db, workspace.owner_id, period), count)
 
-    ws_stmt = insert(WorkspaceUsage).values(workspace_id=workspace.id, period_start=period, scans=1, updated_at=now)
+    ws_stmt = insert(WorkspaceUsage).values(workspace_id=workspace.id, period_start=period, scans=count, updated_at=now)
     ws_stmt = ws_stmt.on_conflict_do_update(
         index_elements=[WorkspaceUsage.workspace_id, WorkspaceUsage.period_start],
-        set_={"scans": WorkspaceUsage.scans + 1, "updated_at": now},
+        set_={"scans": WorkspaceUsage.scans + count, "updated_at": now},
     )
     db.execute(ws_stmt)
     db.commit()
     return period
 
 
-def refund_scan(db: Session, workspace: Workspace, period: date) -> None:
-    """Gives back a scan that failed, so it doesn't count toward the limit."""
+def refund_scan(db: Session, workspace: Workspace, period: date, count: int = 1) -> None:
+    """Gives back a read that failed (all its pages), so it doesn't count toward the limit."""
     now = datetime.utcnow()
     db.execute(
         update(AccountUsage)
-        .where(AccountUsage.user_id == workspace.owner_id, AccountUsage.period_start == period, AccountUsage.scans > 0)
-        .values(scans=AccountUsage.scans - 1, updated_at=now)
+        .where(AccountUsage.user_id == workspace.owner_id, AccountUsage.period_start == period)
+        .values(scans=case((AccountUsage.scans > count, AccountUsage.scans - count), else_=0), updated_at=now)
     )
     db.execute(
         update(WorkspaceUsage)
-        .where(WorkspaceUsage.workspace_id == workspace.id, WorkspaceUsage.period_start == period, WorkspaceUsage.scans > 0)
-        .values(scans=WorkspaceUsage.scans - 1, updated_at=now)
+        .where(WorkspaceUsage.workspace_id == workspace.id, WorkspaceUsage.period_start == period)
+        .values(scans=case((WorkspaceUsage.scans > count, WorkspaceUsage.scans - count), else_=0), updated_at=now)
     )
     db.commit()
 
 
-def _raise_scan_limit(sub: Subscription, limit: int) -> None:
+def _raise_scan_limit(sub: Subscription, limit: int, used: int = 0, count: int = 1) -> None:
     reset = _day_label(renews_on(sub))
-    raise HTTPException(
-        status_code=status.HTTP_403_FORBIDDEN,
-        detail=(
+    left = max(0, limit - used)
+    if count > 1 and left > 0:
+        # Some room, but not for every page of this receipt.
+        detail = (
+            f"This receipt has {count} pages, but only {left} receipt{'' if left == 1 else 's'} "
+            f"{'is' if left == 1 else 'are'} left on the {plan_name(sub)} plan this billing period, "
+            f"and every page counts. Remove a page, or the workspace owner can upgrade. It resets on {reset}."
+        )
+    else:
+        detail = (
             f"All {limit} receipts on the {plan_name(sub)} plan have been used this billing period. "
             f"The workspace owner can upgrade, or scanning resumes on {reset}."
-        ),
+        )
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail=detail,
         headers={"X-Komnottra-Error": PLAN_LIMIT_CODE},
     )
 

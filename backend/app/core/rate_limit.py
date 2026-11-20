@@ -30,7 +30,8 @@ logger = logging.getLogger("komnottra.ratelimit")
 
 # Limits (see the endpoint decorators). Kept here so they're easy to review and tune.
 GLOBAL_LIMIT = "120/minute"            # safety net: all endpoints combined, per user
-SCAN_LIMIT = "20/minute;200/hour"      # every scan is a paid Gemini call
+SCAN_LIMIT = "20/minute;200/hour"      # every read is a paid Gemini call
+UPLOAD_LIMIT = "60/minute;600/hour"    # photos into the tray (stored, not read)
 SIGN_IN_LIMIT = "30/minute"            # Google sign-in, per IP (offices / mobile carriers share IPs)
 INVITE_SEND_LIMIT = "20/hour"          # sends an email
 INVITE_RESEND_PER_INVITE = "1/2minutes;5/hour"  # cooldown per invite (sends an email)

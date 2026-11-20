@@ -114,3 +114,40 @@ def owner_with_invites(db, make_user, make_workspace):
         invites.append(inv)
     db.commit()
     return owner, [i.id for i in invites]
+
+
+# ---------------------------------------------------------------------------
+# Scanning: upload photos to the tray, then read them (Gemini is always faked)
+# ---------------------------------------------------------------------------
+
+def make_png(color: str = "white") -> bytes:
+    import io
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (8, 8), color).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+PNG = make_png()
+GEMINI_READ = {"vendor": "Brown Coffee", "total": 4.5, "currency": "USD"}
+
+
+def upload(client, user, png: bytes = PNG):
+    """Puts one photo in the user's tray. Returns the response."""
+    return client.post("/api/tray", headers=auth_headers(user), files={"file": ("r.png", png, "image/png")})
+
+
+def read(client, user, stack_id: str, result=GEMINI_READ, error: Exception | None = None):
+    """Reads a stack with Gemini faked (returning `result`, or raising `error`). Returns the response."""
+    from unittest.mock import AsyncMock, patch
+    fake = AsyncMock(side_effect=error) if error else AsyncMock(return_value=result)
+    with patch("app.services.tray.extract_receipt_with_gemini", new=fake):
+        return client.post(f"/api/tray/stacks/{stack_id}/read", headers=auth_headers(user))
+
+
+def scan(client, user, result=GEMINI_READ, error: Exception | None = None):
+    """Upload one photo and read it straight away: the old one-step scan. Returns the last response."""
+    up = upload(client, user)
+    if up.status_code != 200:
+        return up
+    return read(client, user, up.json()["stack"]["id"], result, error)

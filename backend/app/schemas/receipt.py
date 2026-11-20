@@ -20,9 +20,15 @@ class ReceiptUpdateRequest(BaseModel):
     vat: Optional[float] = None
     status: Optional[str] = None
     rejectionReason: Optional[str] = None
-    # No imageUrl: a receipt's photo is the one scanned for it and never changes.
+    # No photos: a receipt's photos are the ones read for it and never change.
     items: Optional[List[Dict[str, Any]]] = None
     qty: Optional[float] = None
+
+
+class ReceiptPhotoOut(BaseModel):
+    id: str
+    url: str
+    rotation: int = 0
 
 
 class UserBrief(BaseModel):
@@ -57,7 +63,7 @@ class ReceiptItemResponse(BaseModel):
     status: str
     approvedById: Optional[str] = None
     rejectionReason: Optional[str] = None
-    imageUrl: str
+    photos: List[ReceiptPhotoOut] = []  # page 1 first
     rawExtractedJson: Optional[str] = None
     # Line items, read out of rawExtractedJson so the frontend gets a ready list
     items: List[Dict[str, Any]] = []

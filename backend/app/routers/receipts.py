@@ -16,9 +16,9 @@ from app.schemas.receipt import (
     UserBrief,
 )
 from app.core.dependencies import WorkspaceContext, get_workspace_context, require_unlocked
-from app.core.uploads import delete_receipt_image
 from app.services.currency import calculate_receipt_amounts
-from app.services.drafts import DRAFT, draft_view, find_my_drafts, my_drafts, submit_drafts, update_draft
+from app.services.drafts import DRAFT, draft_view, find_my_drafts, my_drafts, photo_views, submit_drafts, update_draft
+from app.services.tray import delete_photo_files
 
 router = APIRouter(prefix="/api/receipts", tags=["Receipts & Ledger"])
 
@@ -190,7 +190,7 @@ def get_receipts(
                 status=r.status,
                 approvedById=r.approved_by_id,
                 rejectionReason=r.rejection_reason,
-                imageUrl=r.image_url,
+                photos=photo_views(r),
                 rawExtractedJson=r.raw_extracted_json,
                 **_line_items_from_raw(r.raw_extracted_json),
                 claimant=claimant_brief,
@@ -358,27 +358,15 @@ def delete_receipt(
 
     _require_can_change(rec, ctx, "delete")
 
-    image_url = rec.image_url
-    db.delete(rec)
+    urls = [p.image_url for p in rec.photos]
+    db.delete(rec)  # its photo rows go with it
     db.commit()
-    _forget_photos(db, ctx.workspace.id, [image_url])
+    delete_photo_files(db, ctx.workspace.id, urls)
     return {"success": True}
 
 
-def _forget_photos(db: Session, workspace_id: str, image_urls: List[str]) -> None:
-    """
-    Deletes the photos of receipts that were just deleted. Called after the commit, so a
-    receipt never points at a missing photo. A photo another receipt in the workspace still
-    uses is kept (photos aren't shared today, but nothing should ever lose its evidence).
-    """
-    for url in set(u for u in image_urls if u):
-        still_used = db.query(Receipt.id).filter(Receipt.workspace_id == workspace_id, Receipt.image_url == url).first()
-        if not still_used:
-            delete_receipt_image(workspace_id, url)
-
-
 # ---------------------------------------------------------------------------
-# Drafts: scanned but not submitted yet (app/services/drafts.py). Each person
+# Drafts: read but not submitted yet (app/services/drafts.py). Each person
 # only ever sees and changes their own.
 # ---------------------------------------------------------------------------
 
@@ -430,11 +418,11 @@ def discard_my_drafts(
     ctx: WorkspaceContext = Depends(get_workspace_context),
     db: Session = Depends(get_db),
 ):
-    """Deletes drafts and their photos (allowed in a locked workspace too: it's only clearing your own scans)."""
+    """Deletes drafts and all their photos (allowed in a locked workspace too: it's only clearing your own scans)."""
     drafts = find_my_drafts(db, ctx, payload.ids)
-    image_urls = [rec.image_url for rec in drafts]
+    urls = [p.image_url for rec in drafts for p in rec.photos]
     for rec in drafts:
         db.delete(rec)
     db.commit()
-    _forget_photos(db, ctx.workspace.id, image_urls)
+    delete_photo_files(db, ctx.workspace.id, urls)
     return {"success": True, "count": len(drafts)}

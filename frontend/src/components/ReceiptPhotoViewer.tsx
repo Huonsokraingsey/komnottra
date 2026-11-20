@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import styles from '@/styles/dashboard.module.css';
 
 const ZOOM = 2.5;
@@ -10,18 +11,23 @@ const ZOOM = 2.5;
  * while zoomed, moving the mouse pans around the receipt. Click again to zoom out.
  * `actions` (Rotate, Open Full Size, ...) float over the top of the photo and are
  * hidden while zoomed, so the zoomed photo uses the whole panel.
+ * A receipt with several pages passes `pages`: the bar then shows ‹ Page 1 of 2 › to flip
+ * between them (the caller passes the current page's `src`).
  */
 export function ReceiptPhotoViewer({
   src,
   alt,
   rotation = 0,
   actions,
+  pages,
 }: {
   src: string;
   alt: string;
   rotation?: number;
   actions?: React.ReactNode;
+  pages?: { index: number; count: number; onChange: (index: number) => void };
 }) {
+  const many = !!pages && pages.count > 1;
   const [zoomed, setZoomed] = useState(false);
   const [origin, setOrigin] = useState('50% 50%');
   // Zoom out whenever the photo or its rotation changes (adjusting state during render).
@@ -64,7 +70,7 @@ export function ReceiptPhotoViewer({
         <img
           src={src}
           alt={alt}
-          className={styles.photoViewerImg}
+          className={`${styles.photoViewerImg} ${rotation % 180 === 90 ? styles.photoViewerImgTurned : ''}`}
           style={{ transform: `rotate(${rotation}deg)` }}
           draggable={false}
           onError={(e) => {
@@ -78,7 +84,34 @@ export function ReceiptPhotoViewer({
 
       {!zoomed && (
         <div className={styles.photoViewerBar}>
-          <span className={styles.photoViewerLabel}>Receipt Document</span>
+          {many ? (
+            // Clicks on the page buttons must not toggle the zoom.
+            <div className={styles.photoPager} onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                className={styles.photoAction}
+                onClick={() => pages.onChange(pages.index - 1)}
+                disabled={pages.index === 0}
+                aria-label="Previous page"
+              >
+                <ChevronLeft size={12} />
+              </button>
+              <span className={styles.photoPagerLabel} aria-live="polite">
+                Page {pages.index + 1} of {pages.count}
+              </span>
+              <button
+                type="button"
+                className={styles.photoAction}
+                onClick={() => pages.onChange(pages.index + 1)}
+                disabled={pages.index === pages.count - 1}
+                aria-label="Next page"
+              >
+                <ChevronRight size={12} />
+              </button>
+            </div>
+          ) : (
+            <span className={styles.photoViewerLabel}>Receipt Document</span>
+          )}
           {actions && (
             // Clicks on the buttons must not toggle the zoom.
             <div className={styles.photoViewerActions} onClick={(e) => e.stopPropagation()} title="">

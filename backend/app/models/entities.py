@@ -64,6 +64,7 @@ class Workspace(Base):
     owner = relationship("User", foreign_keys=[owner_id])
     members = relationship("WorkspaceMember", back_populates="workspace", cascade="all, delete-orphan")
     receipts = relationship("Receipt", back_populates="workspace", cascade="all, delete-orphan")
+    photos = relationship("ReceiptPhoto", back_populates="workspace", cascade="all, delete-orphan")
     columns = relationship("WorkspaceColumn", back_populates="workspace", cascade="all, delete-orphan")
     invites = relationship("WorkspaceInvite", back_populates="workspace", cascade="all, delete-orphan")
 
@@ -286,10 +287,35 @@ class Receipt(Base):
     approved_by_id = Column(String, ForeignKey("users.id"), nullable=True)
     rejection_reason = Column(String, nullable=True)
 
-    image_url = Column(String, nullable=False)
     raw_extracted_json = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     workspace = relationship("Workspace", back_populates="receipts")
     claimant = relationship("User", foreign_keys=[claimant_id], back_populates="claimant_receipts")
     approved_by = relationship("User", foreign_keys=[approved_by_id], back_populates="approved_receipts")
+    # Its photos, page 1 first (see ReceiptPhoto). Deleting the receipt deletes their rows;
+    # the files themselves are deleted by the app after the commit.
+    photos = relationship("ReceiptPhoto", back_populates="receipt", cascade="all, delete-orphan",
+                          order_by="ReceiptPhoto.position", lazy="selectin")
+
+
+class ReceiptPhoto(Base):
+    """
+    One uploaded photo (one page of a receipt). While receipt_id is empty the photo is in
+    its uploader's tray: private to them, not read yet. Photos sharing a stack_id are the
+    pages of one receipt, in `position` order (1, 2, 3). Reading a stack makes the draft
+    receipt and fills in receipt_id on each of its photos.
+    """
+    __tablename__ = "receipt_photos"
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    workspace_id = Column(String, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    uploaded_by_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
+    image_url = Column(String, nullable=False)
+    stack_id = Column(String, nullable=False, index=True)
+    position = Column(Integer, nullable=False, default=1)
+    receipt_id = Column(String, ForeignKey("receipts.id", ondelete="CASCADE"), nullable=True, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    workspace = relationship("Workspace", back_populates="photos")
+    receipt = relationship("Receipt", back_populates="photos")

@@ -34,10 +34,16 @@ export function EditReceiptModal() {
   const decision = useReceiptDecision();
   const deleteReceipt = useDeleteReceipt();
   const [actionError, setActionError] = useState<string>('');
+  // Which page of the receipt's photos is shown (back to page 1 for another receipt).
+  const [page, setPage] = useState({ receiptId: '', index: 0 });
   const isSavingEdit = updateReceipt.isPending || decision.isPending;
   const isDeletingReceipt = deleteReceipt.isPending;
 
   if (!editingReceipt) return null;
+
+  const photos = editingReceipt.photos ?? [];
+  const pageIndex = page.receiptId === editingReceipt.id ? Math.min(page.index, Math.max(0, photos.length - 1)) : 0;
+  const photo = photos[pageIndex];
 
   // The form's values, in the shape the backend expects.
   const formChanges = () => ({
@@ -225,23 +231,29 @@ export function EditReceiptModal() {
         <div className={styles.modalBody}>
           {/* Block 1: Left Big Image */}
           <div className={styles.modalImageBlock}>
-            {editingReceipt.imageUrl ? (
+            {photo ? (
               <ReceiptPhotoViewer
-                src={editingReceipt.imageUrl}
+                src={photo.url}
                 alt={editFormData.payee || 'Receipt Image'}
+                rotation={photo.rotation || 0}
+                pages={{
+                  index: pageIndex,
+                  count: photos.length,
+                  onChange: (index) => setPage({ receiptId: editingReceipt.id, index }),
+                }}
                 actions={
                   <>
                     <button
                       type="button"
                       className={styles.photoAction}
                       onClick={() => {
-                        setFullscreenPhotoUrl(editingReceipt.imageUrl);
+                        setFullscreenPhotoUrl(photo.url);
                         setIsLightboxZoomed(false);
                       }}
                     >
                       <Maximize2 size={12} /> Full screen
                     </button>
-                    <a href={editingReceipt.imageUrl} target="_blank" rel="noopener noreferrer" className={styles.photoAction}>
+                    <a href={photo.url} target="_blank" rel="noopener noreferrer" className={styles.photoAction}>
                       <ExternalLink size={12} /> Open full size
                     </a>
                   </>

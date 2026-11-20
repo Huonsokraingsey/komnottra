@@ -5,6 +5,22 @@ export interface ReceiptLineItem {
   total?: number | null;
 }
 
+/** One page of a receipt (a photo), with how far it's turned. Page 1 comes first. */
+export interface ReceiptPhoto {
+  id: string;
+  url: string;
+  rotation?: number;
+}
+
+/**
+ * Photos uploaded on the Scan page but not read yet: private to the uploader. A stack is
+ * the pages of one receipt (at most 3), page 1 first; most stacks are a single photo.
+ */
+export interface TrayStack {
+  id: string;
+  photos: ReceiptPhoto[];
+}
+
 export interface ReceiptData {
   id: string;
   no?: number;
@@ -25,7 +41,7 @@ export interface ReceiptData {
   totalBaseEquiv: number;
   status: string;
   approvedById?: string | null;
-  imageUrl: string;
+  photos: ReceiptPhoto[]; // page 1 first
   rawExtractedJson?: string | null;
   claimant?: { name: string; email: string };
   approvedBy?: { name: string; email: string };
@@ -276,12 +292,12 @@ export interface WorkspaceMember {
 }
 
 /**
- * A scanned receipt that isn't submitted yet. Saved on the server as soon as it's scanned,
- * visible only to the person who scanned it. Dates are YYYY-MM-DD.
+ * A read receipt that isn't submitted yet. Saved on the server as soon as it's read,
+ * visible only to the person who read it. Dates are YYYY-MM-DD.
  */
 export interface DraftReceipt {
   id: string;
-  imageUrl: string;
+  photos: ReceiptPhoto[]; // page 1 first; only their rotation can be changed
   payee: string;
   receiptNo: string;
   date: string;
@@ -296,24 +312,8 @@ export interface DraftReceipt {
   isReviewed?: boolean;
   qty?: number | string;
   items?: ReceiptLineItem[];
-  rotation?: number;
   warning?: string | null; // from the scan, e.g. "We couldn't read the shop name or the total"
   scannedAt?: string | null;
-}
-
-/** A pending receipt as shown in the Approvals queue. */
-export interface ApprovalItem {
-  id: string;
-  vendor: string;
-  claimant: string;
-  date: string;
-  category: string;
-  total: number;
-  currency: string;
-  vat: number;
-  flag: string;
-  note: string;
-  imageUrl: string;
 }
 
 // ---------------------------------------------------------------------------
