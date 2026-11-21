@@ -9,6 +9,7 @@ import { useCurrentUser } from '@/hooks/useSession';
 import { useWorkspaceInfo } from '@/hooks/useWorkspaceSettings';
 import { toIsoDate, formatDisplayDate } from '@/lib/dateUtils';
 import { ReceiptRowList, statusLabel } from '@/components/ReceiptRowList';
+import { ShopName } from '@/components/ShopName';
 import styles from '@/styles/dashboard.module.css';
 
 const MONTH_NAMES = [
@@ -311,17 +312,19 @@ export default function ReportsPage() {
                     <tr key={r.id} className={styles.clickableRow} onClick={() => handleOpenEditReceipt(r)} title="Click to inspect photo and edit details">
                       <td style={{ whiteSpace: 'nowrap', color: 'var(--text-2)' }}>{formatDisplayDate(r.date)}</td>
                       <td>
-                        <div style={{ fontWeight: 700 }}>{r.payee}</div>
-                        <div style={{ fontSize: '11px', color: 'var(--text-3)' }}>
-                          #{r.receiptNo && r.receiptNo !== '—' ? r.receiptNo : '—'}
+                        <div style={{ fontWeight: 700 }}>
+                          <ShopName name={r.payee} />
                         </div>
+                        {r.receiptNo && (
+                          <div style={{ fontSize: '11px', color: 'var(--text-3)' }}>#{r.receiptNo}</div>
+                        )}
                       </td>
                       <td>
                         <span className={`${styles.tag} ${income ? styles.tagIncome : styles.tagExpense}`}>
                           {income ? 'Income' : 'Expense'}
                         </span>
                       </td>
-                      <td style={{ color: 'var(--text-2)', maxWidth: '280px' }}>{r.description || '—'}</td>
+                      <td style={{ color: 'var(--text-2)', maxWidth: '280px' }}>{r.description}</td>
                       <td>
                         <span className={`${styles.tag} ${styles.tagNeutral}`}>{r.expenseCode || 'General'}</span>
                       </td>

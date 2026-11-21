@@ -117,7 +117,7 @@ function CustomersList() {
               </span>
               <span className={styles.custCell} role="cell">
                 <span className={styles.cellLabel}>Renews</span>
-                {c.renewsOn ? day(c.renewsOn) : c.endedOn ? `ended ${day(c.endedOn)}` : '—'}
+                {c.renewsOn ? day(c.renewsOn) : c.endedOn ? `ended ${day(c.endedOn)}` : 'Never'}
               </span>
               <span className={styles.custCell} role="cell">
                 <span className={styles.cellLabel}>Receipts</span>

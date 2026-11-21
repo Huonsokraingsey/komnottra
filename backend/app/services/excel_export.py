@@ -25,7 +25,7 @@ def parse_receipt_date(value: Any) -> Optional[date]:
 def format_receipt_date(value: Any) -> str:
     """Shows every date the same way in reports: DD/MM/YYYY."""
     d = parse_receipt_date(value)
-    return d.strftime("%d/%m/%Y") if d else (str(value).strip() if value else "—")
+    return d.strftime("%d/%m/%Y") if d else (str(value).strip() if value else "")
 
 
 def _receipt_date_key(item: Any) -> date:
@@ -122,7 +122,7 @@ def gdt_description(user_desc: str, items: List[Dict[str, Any]], vendor: str, ca
     names = [n for n in names if n]
     if names:
         return ", ".join(names)
-    parts = [p.strip() for p in (vendor, category) if p and p.strip() not in ("", "—", "-", "General")]
+    parts = [p.strip() for p in (vendor, category) if p and p.strip() not in ("", "General")]
     return " – ".join(parts) or default
 
 
@@ -234,15 +234,15 @@ def generate_expense_ledger_excel(
             idx + 1,
             format_receipt_date(_ledger_field(r, "date", "date")),
             "Income" if is_income else "Expense",
-            sanitize_excel_cell(str(_ledger_field(r, "receipt_no", "receiptNo", "—"))),
-            sanitize_excel_cell(str(_ledger_field(r, "payee", "payee", "—"))),
-            sanitize_excel_cell(str(_ledger_field(r, "vendor_tin", "vendorTin", "—"))),
-            sanitize_excel_cell(str(_ledger_field(r, "description", "description", "—"))),
-            sanitize_excel_cell(_person_name(claimant) or "—"),
-            sanitize_excel_cell(str(_ledger_field(r, "department", "department", "—"))),
-            sanitize_excel_cell(str(_ledger_field(r, "project", "project", "—"))),
-            sanitize_excel_cell(str(_ledger_field(r, "expense_code", "expenseCode", "—"))),
-            sanitize_excel_cell(str(_ledger_field(r, "payment_method", "paymentMethod", "—"))),
+            sanitize_excel_cell(str(_ledger_field(r, "receipt_no", "receiptNo", ""))),
+            sanitize_excel_cell(str(_ledger_field(r, "payee", "payee", ""))),
+            sanitize_excel_cell(str(_ledger_field(r, "vendor_tin", "vendorTin", ""))),
+            sanitize_excel_cell(str(_ledger_field(r, "description", "description", ""))),
+            sanitize_excel_cell(_person_name(claimant) or ""),
+            sanitize_excel_cell(str(_ledger_field(r, "department", "department", ""))),
+            sanitize_excel_cell(str(_ledger_field(r, "project", "project", ""))),
+            sanitize_excel_cell(str(_ledger_field(r, "expense_code", "expenseCode", ""))),
+            sanitize_excel_cell(str(_ledger_field(r, "payment_method", "paymentMethod", ""))),
             currency_val,
             rate_val,
             excl_val,
@@ -250,7 +250,7 @@ def generate_expense_ledger_excel(
             total_val,
             base_val,
             status_val,
-            sanitize_excel_cell(_person_name(approver) or "—"),
+            sanitize_excel_cell(_person_name(approver) or ""),
         ]
 
         money_fmt = "$#,##0.00" if currency_val == "USD" else "#,##0"
@@ -517,17 +517,19 @@ def generate_gdt_sales_record_excel(
         # Provide 1 clean empty template row
         ws.row_dimensions[11].height = 24
         for c_idx in range(1, 14):
-            c_cell = ws.cell(row=11, column=c_idx, value="-" if c_idx >= 7 else "")
+            c_cell = ws.cell(row=11, column=c_idx, value=0 if c_idx >= 7 else "")
             c_cell.font = data_font
             c_cell.border = grid_border
             c_cell.alignment = Alignment(horizontal="center", vertical="center")
+            if c_idx >= 7:
+                c_cell.number_format = "#,##0.00"  # amounts: zero shows as 0.00
         current_row = 12
     else:
         for r in income_receipts:
             if isinstance(r, dict):
-                r_date = r.get("date", "—")
-                r_no = r.get("receiptNo") or r.get("receipt_no") or "—"
-                r_client = r.get("payee") or r.get("client") or "—"
+                r_date = r.get("date", "")
+                r_no = r.get("receiptNo") or r.get("receipt_no") or ""
+                r_client = r.get("payee") or r.get("client") or ""
                 r_tin = r.get("vendorTin") or r.get("vendor_tin") or ""
                 user_desc = str(r.get("description") or r.get("note") or "")
                 r_category = str(r.get("expenseCode") or r.get("category") or "")
@@ -537,9 +539,9 @@ def generate_gdt_sales_record_excel(
                 curr = (r.get("currency") or "USD").upper()
                 is_export = "export" in user_desc.lower() or "នាំចេញ" in user_desc
             else:
-                r_date = r.date or "—"
-                r_no = r.receipt_no or "—"
-                r_client = r.payee or "—"
+                r_date = r.date or ""
+                r_no = r.receipt_no or ""
+                r_client = r.payee or ""
                 r_tin = r.vendor_tin or ""
                 user_desc = r.description or ""
                 r_category = r.expense_code or ""
@@ -558,7 +560,7 @@ def generate_gdt_sales_record_excel(
                 vat_usd = raw_vat if raw_vat > 0 else 0.0
 
             taxable_usd = max(0.0, total_usd - vat_usd) if vat_usd > 0 else total_usd
-            has_tin = bool(r_tin and r_tin not in ("—", "-", ""))
+            has_tin = bool(str(r_tin).strip())
 
             # Extract any line items
             valid_items = extract_items_from_receipt(r)
@@ -674,14 +676,10 @@ def generate_gdt_sales_record_excel(
                     (13, row_tot),
                 ]
                 for c_idx, val in amt_cols:
-                    cell = ws.cell(row=current_row, column=c_idx)
-                    if val is not None and val > 0:
-                        cell.value = round(val, 2)
-                        cell.number_format = "#,##0.00"
-                        cell.alignment = Alignment(horizontal="right", vertical="center")
-                    else:
-                        cell.value = "-"
-                        cell.alignment = Alignment(horizontal="center", vertical="center")
+                    # Zero shows as 0.00, like every other amount.
+                    cell = ws.cell(row=current_row, column=c_idx, value=round(val, 2) if val and val > 0 else 0)
+                    cell.number_format = "#,##0.00"
+                    cell.alignment = Alignment(horizontal="right", vertical="center")
 
                 for c_idx in range(1, 14):
                     c_cell = ws.cell(row=current_row, column=c_idx)
@@ -1047,17 +1045,19 @@ def generate_gdt_purchase_record_excel(
         # Provide 1 clean empty template row
         ws.row_dimensions[14].height = 24
         for c_idx in range(1, 13):
-            c_cell = ws.cell(row=14, column=c_idx, value="-" if c_idx >= 7 else "")
+            c_cell = ws.cell(row=14, column=c_idx, value=0 if c_idx >= 7 else "")
             c_cell.font = data_font
             c_cell.border = grid_border
             c_cell.alignment = Alignment(horizontal="center", vertical="center")
+            if c_idx >= 7:
+                c_cell.number_format = "#,##0.00"  # amounts: zero shows as 0.00
         current_row = 15
     else:
         for r in expense_receipts:
             if isinstance(r, dict):
-                r_date = r.get("date", "—")
-                r_no = r.get("receiptNo") or r.get("receipt_no") or "—"
-                r_vendor = r.get("payee") or r.get("vendor") or "—"
+                r_date = r.get("date", "")
+                r_no = r.get("receiptNo") or r.get("receipt_no") or ""
+                r_vendor = r.get("payee") or r.get("vendor") or ""
                 r_tin = r.get("vendorTin") or r.get("vendor_tin") or ""
                 user_desc = str(r.get("description") or r.get("note") or "")
                 r_category = str(r.get("expenseCode") or r.get("category") or "")
@@ -1068,9 +1068,9 @@ def generate_gdt_purchase_record_excel(
                 curr = (r.get("currency") or "USD").upper()
                 is_import = "import" in user_desc.lower() or "នាំចូល" in user_desc
             else:
-                r_date = r.date or "—"
-                r_no = r.receipt_no or "—"
-                r_vendor = r.payee or "—"
+                r_date = r.date or ""
+                r_no = r.receipt_no or ""
+                r_vendor = r.payee or ""
                 r_tin = r.vendor_tin or ""
                 user_desc = r.description or ""
                 r_category = r.expense_code or ""
@@ -1091,7 +1091,7 @@ def generate_gdt_purchase_record_excel(
                 vat_usd = raw_vat
                 excl_usd = raw_excl if raw_excl > 0 else (total_usd - vat_usd)
 
-            has_valid_tin = bool(r_tin and len(str(r_tin).strip()) >= 5 and str(r_tin).strip() not in ("—", "-", ""))
+            has_valid_tin = len(str(r_tin or "").strip()) >= 5
 
             # Extract any line items
             valid_items = extract_items_from_receipt(r)
@@ -1204,14 +1204,10 @@ def generate_gdt_purchase_record_excel(
                     (12, row_tot),
                 ]
                 for c_idx, val in amt_cols:
-                    cell = ws.cell(row=current_row, column=c_idx)
-                    if val is not None and val > 0:
-                        cell.value = round(val, 2)
-                        cell.number_format = "#,##0.00"
-                        cell.alignment = Alignment(horizontal="right", vertical="center")
-                    else:
-                        cell.value = "-"
-                        cell.alignment = Alignment(horizontal="center", vertical="center")
+                    # Zero shows as 0.00, like every other amount.
+                    cell = ws.cell(row=current_row, column=c_idx, value=round(val, 2) if val and val > 0 else 0)
+                    cell.number_format = "#,##0.00"
+                    cell.alignment = Alignment(horizontal="right", vertical="center")
 
                 for c_idx in range(1, 13):
                     c_cell = ws.cell(row=current_row, column=c_idx)

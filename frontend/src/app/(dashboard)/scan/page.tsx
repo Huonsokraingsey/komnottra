@@ -31,6 +31,7 @@ import styles from '@/styles/dashboard.module.css';
 import { ItemsTotalCheck } from '@/components/ItemsTotalCheck';
 import { LineItemsEditor } from '@/components/LineItemsEditor';
 import { ReceiptPhotoViewer } from '@/components/ReceiptPhotoViewer';
+import { ShopName, shopLabel } from '@/components/ShopName';
 import pageStyles from '@/app/page.module.css';
 import { CONTACT_EMAIL } from '@/lib/contact';
 
@@ -200,12 +201,18 @@ function StagedCardEditModal({
         {/* Header */}
         <div className={styles.modalHeader}>
           <div className={styles.modalTitleBlock}>
-            <div className={styles.modalTitle}>{form.payee || 'Receipt'}</div>
+            <div className={styles.modalTitle}>
+              <ShopName name={form.payee} />
+            </div>
             <div className={styles.modalMeta}>
               <span className={isIncome ? styles.metaIncome : styles.metaExpense}>{isIncome ? 'Income' : 'Expense'}</span>
               <span>·</span>
-              <span>Receipt #{form.receiptNo || '—'}</span>
-              <span>·</span>
+              {form.receiptNo?.trim() && (
+                <>
+                  <span>Receipt #{form.receiptNo.trim()}</span>
+                  <span>·</span>
+                </>
+              )}
               <span>{formatDisplayDate(form.date)}</span>
               <span>·</span>
               <span className={styles.metaPending}>Not submitted yet</span>
@@ -228,7 +235,7 @@ function StagedCardEditModal({
             {photo ? (
               <ReceiptPhotoViewer
                 src={photo.url}
-                alt={form.payee || 'Receipt Image'}
+                alt={shopLabel(form.payee)}
                 rotation={photo.rotation || 0}
                 pages={{ index: Math.min(page, photos.length - 1), count: photos.length, onChange: setPage }}
                 actions={
@@ -885,7 +892,7 @@ function ScanContent() {
                     setActiveCardForModal(card);
                   }
                 }}
-                aria-label={`Review ${card.payee || 'untitled receipt'}`}
+                aria-label={`Review ${shopLabel(card.payee)}`}
               >
                 {/* Photo fills the top of the card */}
                 <div className={styles.batchCardImgWrapper}>
@@ -905,7 +912,7 @@ function ScanContent() {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={card.photos[0]?.url}
-                    alt={card.payee || 'Scanned receipt'}
+                    alt={shopLabel(card.payee)}
                     className={styles.batchCardImg}
                     style={card.photos[0]?.rotation ? { transform: `rotate(${card.photos[0].rotation}deg)` } : undefined}
                     onError={(e) => {
@@ -920,13 +927,16 @@ function ScanContent() {
                 {/* Name + amount, then plain details */}
                 <div className={styles.batchCardBody}>
                   <div className={styles.batchCardTop}>
-                    <span className={styles.batchCardName}>{card.payee || 'Untitled receipt'}</span>
+                    <span className={styles.batchCardName}>
+                      <ShopName name={card.payee} />
+                    </span>
                     <span className={isCardIncome ? styles.batchCardAmountIncome : styles.batchCardAmountExpense}>
                       {cardFormatted}
                     </span>
                   </div>
                   <div className={styles.batchCardMeta}>
-                    {formatDisplayDate(card.date)} · #{card.receiptNo || '—'}
+                    {formatDisplayDate(card.date)}
+                    {card.receiptNo?.trim() ? ` · #${card.receiptNo.trim()}` : ''}
                   </div>
                   <div className={styles.batchCardMeta}>
                     {[
@@ -934,7 +944,7 @@ function ScanContent() {
                         ? `${card.items.length} item${card.items.length === 1 ? '' : 's'}`
                         : null,
                       card.vat > 0 ? 'VAT' : null,
-                      card.vendorTin && card.vendorTin !== '—' ? 'TIN' : null,
+                      card.vendorTin?.trim() ? 'TIN' : null,
                     ]
                       .filter(Boolean)
                       .join(' · ')}

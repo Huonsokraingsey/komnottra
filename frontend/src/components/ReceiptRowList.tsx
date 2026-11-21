@@ -4,6 +4,7 @@ import React from 'react';
 import type { ReceiptData } from '@/types';
 import { formatDisplayDate } from '@/lib/dateUtils';
 import styles from '@/styles/dashboard.module.css';
+import { ShopName } from '@/components/ShopName';
 
 /** Tag class for a receipt status (Pending / Approved / Rejected). */
 export function statusTagClass(status: string): string {
@@ -47,7 +48,9 @@ export function ReceiptRowList({
           <li key={r.id}>
             <button type="button" className={styles.rowListItem} onClick={() => onOpen(r)}>
               <span className={styles.rowListTop}>
-                <span className={styles.rowListName}>{r.payee || 'Unknown vendor'}</span>
+                <span className={styles.rowListName}>
+                  <ShopName name={r.payee} />
+                </span>
                 <span className={isIncome ? styles.batchCardAmountIncome : styles.batchCardAmountExpense}>
                   {formatAmount(r)}
                 </span>

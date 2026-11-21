@@ -194,7 +194,7 @@ export default function LandingPage({ plans, onlinePayment }: { plans: Plan[] | 
             </div>
 
             <div className={styles.heroKhmerMotto}>
-              កំណត់ត្រា — ត្រឹមត្រូវ លឿន ស្រួល
+              កំណត់ត្រា៖ ត្រឹមត្រូវ លឿន ស្រួល
             </div>
           </div>
 

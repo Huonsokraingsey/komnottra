@@ -97,7 +97,7 @@ def new_draft(ctx: WorkspaceContext, scan: Dict[str, Any]) -> Receipt:
         date=_iso_date(scan.get("date")),
         payee=payee,
         receipt_no=str(scan.get("receiptNo") or "").strip(),  # never invented
-        vendor_tin="" if tin == "—" else tin,
+        vendor_tin=tin,  # empty when there's none (gemini_ocr turns "—", "n/a"... into "")
         expense_code=scan.get("category") or "General",
         department=scan.get("department") or ctx.member.department or "General",
         type="EXPENSE",
@@ -171,12 +171,15 @@ def update_draft(rec: Receipt, workspace: Workspace, changes: Dict[str, Any]) ->
 
 
 def submit_drafts(drafts: List[Receipt]) -> None:
-    """Into the Approvals queue. Blank fields get the same placeholders a submitted receipt always had."""
+    """
+    Into the Approvals queue. A field left blank stays empty (no stand-in like "—" or
+    "Unknown Vendor"): each screen and export decides how to show it.
+    """
     for rec in drafts:
         rec.status = "PENDING"
-        rec.payee = (rec.payee or "").strip() or "Unknown Vendor"
-        rec.receipt_no = (rec.receipt_no or "").strip() or "—"
-        rec.vendor_tin = (rec.vendor_tin or "").strip() or "—"
+        rec.payee = (rec.payee or "").strip()
+        rec.receipt_no = (rec.receipt_no or "").strip()
+        rec.vendor_tin = (rec.vendor_tin or "").strip()
 
 
 def photo_views(rec: Receipt) -> List[Dict[str, Any]]:

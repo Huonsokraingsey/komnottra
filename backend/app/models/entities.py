@@ -264,8 +264,8 @@ class Receipt(Base):
 
     date = Column(String, nullable=False)  # DD/MM/YYYY
     receipt_no = Column(String, nullable=True)
-    payee = Column(String, nullable=False)
-    vendor_tin = Column(String, nullable=True, default="—")
+    payee = Column(String, nullable=False)  # "" when the shop name isn't known (never a stand-in)
+    vendor_tin = Column(String, nullable=True, default="")
     description = Column(String, nullable=True)
     department = Column(String, nullable=True)
     project = Column(String, nullable=True)

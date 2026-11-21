@@ -1290,6 +1290,12 @@
   font-weight: 700;
 }
 
+/* A value that's empty, e.g. "No shop name": grey so it reads as missing, not as a name */
+.missingValue {
+  color: var(--text-4);
+  font-weight: 600;
+}
+
 /* A small icon sitting in a line of text */
 .inlineIcon {
   display: inline-block;
