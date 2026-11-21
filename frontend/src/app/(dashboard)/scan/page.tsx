@@ -938,7 +938,12 @@ function ScanContent() {
                     ]
                       .filter(Boolean)
                       .join(' · ')}
-                    {card.isReviewed && <span className={styles.batchCardReviewed}> · ✓ Reviewed</span>}
+                    {card.isReviewed && (
+                      <span className={styles.batchCardReviewed}>
+                        {' · '}
+                        <Check size={12} strokeWidth={3} className={styles.inlineIcon} aria-hidden="true" /> Reviewed
+                      </span>
+                    )}
                   </div>
 
                   {card.warning && !card.isReviewed && (
