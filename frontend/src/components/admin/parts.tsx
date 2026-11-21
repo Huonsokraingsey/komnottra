@@ -22,14 +22,14 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 /** "2026-12-19" -> "19 Dec 2026" (no time zone involved). */
 export function day(iso: string | null | undefined, withYear = true): string {
-  if (!iso) return '—';
+  if (!iso) return '';
   const [y, m, d] = iso.split('-').map(Number);
   return `${d} ${MONTHS[m - 1]}${withYear ? ` ${y}` : ''}`;
 }
 
 /** A UTC time, shown in Phnom Penh time: "19 Nov 2026, 14:02". */
 export function when(iso: string | null | undefined): string {
-  if (!iso) return '—';
+  if (!iso) return '';
   return new Date(iso).toLocaleString('en-GB', {
     timeZone: 'Asia/Phnom_Penh',
     day: 'numeric',

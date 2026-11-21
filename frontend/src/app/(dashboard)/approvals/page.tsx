@@ -11,6 +11,7 @@ import { useCurrentUser } from '@/hooks/useSession';
 import { useWorkspaceInfo } from '@/hooks/useWorkspaceSettings';
 import { useBatchDecision, useReceiptDecision } from '@/hooks/useReceiptActions';
 import styles from '@/styles/dashboard.module.css';
+import { ShopName } from '@/components/ShopName';
 
 export default function ApprovalsPage() {
   const { currentUser } = useCurrentUser();
@@ -155,13 +156,16 @@ export default function ApprovalsPage() {
             return (
               <div key={r.id} className={styles.queueRow}>
                 <div className={styles.queueMain}>
-                  <div className={styles.queueName}>{r.payee || 'Unknown vendor'}</div>
+                  <div className={styles.queueName}>
+                    <ShopName name={r.payee} />
+                  </div>
                   <div className={styles.queueMeta}>
                     <span className={isIncome ? styles.metaIncome : styles.metaExpense}>
                       {isIncome ? 'Income' : 'Expense'}
                     </span>
                     {' · '}
-                    {formatDisplayDate(r.date)} · #{r.receiptNo || '—'} · {r.expenseCode || 'General'}
+                    {formatDisplayDate(r.date)}
+                    {r.receiptNo ? ` · #${r.receiptNo}` : ''} · {r.expenseCode || 'General'}
                     {r.claimant?.email && <span className={styles.queueClaimant}>{r.claimant.email}</span>}
                   </div>
                 </div>

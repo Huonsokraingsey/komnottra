@@ -70,12 +70,12 @@ export function UIProvider({ children }: { children: ReactNode }) {
     setEditingReceipt(receipt);
     setEditFormData({
       payee: receipt.payee || '',
-      receiptNo: receipt.receiptNo && receipt.receiptNo !== '—' ? receipt.receiptNo : '',
+      receiptNo: receipt.receiptNo || '',
       date: toIsoDate(receipt.date) || new Date().toISOString().split('T')[0],
       total: String(Math.abs(receipt.total ?? 0)),
       currency: receipt.currency === 'USD' ? 'USD' : 'KHR',
       vat: String(receipt.vat ?? 0),
-      vendorTin: receipt.vendorTin && receipt.vendorTin !== '—' ? receipt.vendorTin : '',
+      vendorTin: receipt.vendorTin || '',
       expenseCode: receipt.expenseCode || workspaceSettings.expenseCodes[0] || 'General',
       department: receipt.department || currentUser?.department || workspaceSettings.departments[0] || 'General',
       description: receipt.description || '',

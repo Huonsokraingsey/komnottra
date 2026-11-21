@@ -119,7 +119,7 @@ def _email_invite(invite: WorkspaceInvite, sender: User) -> bool:
 
 def _sent_message(email: str, sent: bool, action: str) -> str:
     if sent:
-        return f"Invite {action} — we emailed {email}."
+        return f"Invite {action}. We emailed {email}."
     if email_enabled():
         return f"Invite {action}, but the email to {email} couldn't be sent. Copy the link and send it yourself."
     return f"Invite {action} for {email}. Copy the link and send it to them."

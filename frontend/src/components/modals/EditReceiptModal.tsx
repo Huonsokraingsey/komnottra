@@ -23,6 +23,7 @@ import styles from '@/styles/dashboard.module.css';
 import { ItemsTotalCheck } from '@/components/ItemsTotalCheck';
 import { LineItemsEditor } from '@/components/LineItemsEditor';
 import { ReceiptPhotoViewer } from '@/components/ReceiptPhotoViewer';
+import { ShopName } from '@/components/ShopName';
 
 export function EditReceiptModal() {
   const { currentUser } = useCurrentUser();
@@ -45,15 +46,15 @@ export function EditReceiptModal() {
   const pageIndex = page.receiptId === editingReceipt.id ? Math.min(page.index, Math.max(0, photos.length - 1)) : 0;
   const photo = photos[pageIndex];
 
-  // The form's values, in the shape the backend expects.
+  // The form's values, in the shape the backend expects. A blank box is saved empty.
   const formChanges = () => ({
-    payee: editFormData.payee.trim() || 'Unknown Vendor',
-    receiptNo: editFormData.receiptNo.trim() || '—',
+    payee: editFormData.payee.trim(),
+    receiptNo: editFormData.receiptNo.trim(),
     date: toIsoDate(editFormData.date) || editFormData.date || new Date().toISOString().split('T')[0],
     total: parseFloat(String(editFormData.total)) || 0,
     currency: editFormData.currency,
     vat: parseFloat(String(editFormData.vat)) || 0,
-    vendorTin: editFormData.vendorTin.trim() || '—',
+    vendorTin: editFormData.vendorTin.trim(),
     expenseCode: editFormData.expenseCode,
     department: editFormData.department,
     description: editFormData.description,
@@ -196,12 +197,18 @@ export function EditReceiptModal() {
         {/* Header */}
         <div className={styles.modalHeader}>
           <div className={styles.modalTitleBlock}>
-            <div className={styles.modalTitle}>{editFormData.payee || editingReceipt.payee || 'Receipt'}</div>
+            <div className={styles.modalTitle}>
+              <ShopName name={editFormData.payee} />
+            </div>
             <div className={styles.modalMeta}>
               <span className={isIncome ? styles.metaIncome : styles.metaExpense}>{isIncome ? 'Income' : 'Expense'}</span>
               <span>·</span>
-              <span>Receipt #{editFormData.receiptNo || '—'}</span>
-              <span>·</span>
+              {editFormData.receiptNo.trim() && (
+                <>
+                  <span>Receipt #{editFormData.receiptNo.trim()}</span>
+                  <span>·</span>
+                </>
+              )}
               <span>{formatDisplayDate(editFormData.date)}</span>
               <span>·</span>
               <span

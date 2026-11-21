@@ -108,7 +108,38 @@ def test_submitting_sends_drafts_to_approvals(client, db, team):
     pending = {r["id"]: r for r in _receipts(client, owner)}
     assert {r["status"] for r in pending.values()} == {"PENDING"}
     assert pending[first["id"]]["items"][0]["name"] == "Latte"
-    assert (pending[blank["id"]]["payee"], pending[blank["id"]]["receiptNo"]) == ("Unknown Vendor", "—")
+    # Blank stays blank: no "Unknown Vendor" or "—" stand-ins saved as if they were real values.
+    blank_rec = pending[blank["id"]]
+    assert (blank_rec["payee"], blank_rec["receiptNo"], blank_rec["vendorTin"]) == ("", "", "")
+
+
+def test_gemini_stand_ins_for_missing_values_become_empty():
+    from app.services.gemini_ocr import normalize_ocr_result
+    for stand_in in ("—", "-", "N/A", "none", "null", "Unknown", "  "):
+        out = normalize_ocr_result({"vendor": stand_in, "receiptNo": stand_in, "vendorTin": stand_in, "total": 5})
+        assert (out["vendor"], out["receiptNo"], out["vendorTin"]) == ("", "", ""), stand_in
+    out = normalize_ocr_result({"vendor": "Brown Coffee", "receiptNo": "A-17", "vendorTin": "K001-123456789", "total": 5})
+    assert (out["vendor"], out["receiptNo"], out["vendorTin"]) == ("Brown Coffee", "A-17", "K001-123456789")
+
+
+def test_exports_leave_missing_values_empty_and_show_zero_as_0_00(client, db, team):
+    from openpyxl import load_workbook
+    owner, member, _ = team
+    draft = _scan(client, member, {"vendor": "", "total": 10, "currency": "USD", "date": "18/11/2026"})
+    client.post("/api/receipts/drafts/submit", headers=auth_headers(member), json={"ids": [draft["id"]]})
+    client.patch("/api/receipts", headers=auth_headers(owner), json={"id": draft["id"], "status": "APPROVED"})
+
+    ledger = load_workbook(io.BytesIO(client.get("/api/export?template=ledger", headers=auth_headers(owner)).content)).active
+    cells = [c.value for row in ledger.iter_rows() for c in row]
+    assert "—" not in cells and "-" not in cells and "Unknown Vendor" not in cells
+
+    res = client.get("/api/export?template=purchase_record&month=2026-11", headers=auth_headers(owner))
+    assert res.status_code == 200, res.text
+    gdt = load_workbook(io.BytesIO(res.content)).active
+    values = [c.value for row in gdt.iter_rows() for c in row]
+    assert "—" not in values and "-" not in values  # zero amounts are 0 shown as 0.00, not "-"
+    zeros = [c for row in gdt.iter_rows() for c in row if c.value == 0 and c.number_format == "#,##0.00"]
+    assert zeros, "a zero amount (e.g. no VAT) should be 0 formatted as 0.00"
 
 
 def test_a_receipt_can_only_be_approved_or_rejected(client, team):

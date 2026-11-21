@@ -9,6 +9,7 @@ import { useUI } from '@/context/UIContext';
 import { useReceiptList } from '@/hooks/useReceipts';
 import styles from '@/styles/dashboard.module.css';
 import { formatDisplayDate } from '@/lib/dateUtils';
+import { ShopName, shopLabel } from '@/components/ShopName';
 
 export default function ArchivePage() {
   const receipts = useReceiptList();
@@ -53,7 +54,7 @@ export default function ArchivePage() {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={r.photos[0]?.url}
-                  alt={r.payee}
+                  alt={shopLabel(r.payee)}
                   loading="lazy"
                   onError={(e) => {
                     const target = e.currentTarget;
@@ -63,7 +64,9 @@ export default function ArchivePage() {
                   }}
                 />
               </div>
-              <div className={styles.photoTitle}>{r.payee}</div>
+              <div className={styles.photoTitle}>
+                <ShopName name={r.payee} />
+              </div>
               <div className={styles.photoMeta}>
                 {formatDisplayDate(r.date)} · {r.currency === 'USD' ? `$${Number(r.total).toFixed(2)}` : `${Math.round(r.total).toLocaleString()} ៛`}
               </div>

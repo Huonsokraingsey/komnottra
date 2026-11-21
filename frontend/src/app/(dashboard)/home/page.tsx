@@ -19,6 +19,7 @@ import { useUpdateWorkspace } from '@/hooks/useWorkspaceSettings';
 import styles from '@/styles/dashboard.module.css';
 import { formatDisplayDate } from '@/lib/dateUtils';
 import { ReceiptRowList, statusTagClass, statusLabel, formatAmount } from '@/components/ReceiptRowList';
+import { ShopName } from '@/components/ShopName';
 
 const usd = (n: number) =>
   `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -222,13 +223,15 @@ export default function DashboardHomePage() {
               ) : (
                 receipts.map((r) => {
                   const isIncome = r.type === 'INCOME';
-                  const hasTin = Boolean(r.vendorTin && r.vendorTin !== '—');
+                  const hasTin = Boolean(r.vendorTin?.trim());
                   return (
                     <tr key={r.id} className={styles.clickableRow} onClick={() => handleOpenEditReceipt(r)}>
                       <td className={styles.cellDate}>{formatDisplayDate(r.date)}</td>
                       <td>
-                        <div className={styles.cellStrong}>{r.payee}</div>
-                        <div className={styles.cellSub}>#{r.receiptNo || '—'}</div>
+                        <div className={styles.cellStrong}>
+                          <ShopName name={r.payee} />
+                        </div>
+                        {r.receiptNo && <div className={styles.cellSub}>#{r.receiptNo}</div>}
                       </td>
                       <td>
                         <span className={`${styles.tag} ${isIncome ? styles.tagIncome : styles.tagExpense}`}>

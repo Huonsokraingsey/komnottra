@@ -26,7 +26,7 @@ def build_ocr_prompt(categories: List[str], departments: List[str], pages: int =
 8. serviceCharge: Service charge amount, or 0 if none.
 9. amountExclVat: Amount before VAT if tax is explicitly itemized; otherwise equal to total.
 10. vat: Explicit VAT amount only if clearly printed as VAT, tax, or អាករ on the receipt. Otherwise 0.
-11. vendorTin: Cambodian Tax Identification Number starting with K or L (e.g. K001-100234567). If not found, return "—".
+11. vendorTin: Cambodian Tax Identification Number starting with K or L (e.g. K001-100234567). If not found, return "".
 12. category: Choose the best matching category from this company's approved list: [{categories_str}]. Always answer with one of these exactly: pick the closest if none fits well.
 13. department: Choose the best matching department for this expense from this company's list: [{departments_str}]. Always answer with one of these exactly: pick the closest if unclear.
 14. warning: A short warning if text is handwritten, faded, cut off or hard to read (e.g. "Partly handwritten: check amount"), or null if clear.
@@ -69,6 +69,16 @@ def _num(value: Any) -> float:
         return float(value or 0.0)
     except (ValueError, TypeError):
         return 0.0
+
+
+# What Gemini sometimes writes for "not on the receipt": stored as empty instead.
+_NOTHING = {"", "—", "–", "-", "n/a", "na", "none", "null", "unknown"}
+
+
+def _text(value: Any) -> str:
+    """A text field from Gemini, or "" when it's missing or a stand-in like "—"."""
+    text = str(value or "").strip()
+    return "" if text.lower() in _NOTHING else text
 
 
 def _money(amount: float, currency: str) -> str:
@@ -140,16 +150,12 @@ def normalize_ocr_result(parsed: Dict[str, Any]) -> Dict[str, Any]:
         else:
             warnings.append("Couldn't read the total. Please enter it.")
 
-    receipt_no = str(parsed.get("receiptNo") or "").strip()
-    if receipt_no.lower() in ("", "—", "-", "n/a", "none", "null"):
-        receipt_no = ""
-
     total_qty = sum(float(it["qty"]) for it in items) if items else 1.0
     amount_excl = _num(parsed.get("amountExclVat")) or max(0.0, total - vat)
 
     return {
-        "vendor": str(parsed.get("vendor") or "").strip(),
-        "receiptNo": receipt_no,
+        "vendor": _text(parsed.get("vendor")),
+        "receiptNo": _text(parsed.get("receiptNo")),
         "date": parsed.get("date") or "",
         "currency": currency,
         "total": total,
@@ -157,7 +163,7 @@ def normalize_ocr_result(parsed: Dict[str, Any]) -> Dict[str, Any]:
         "vat": vat,
         "discount": discount,
         "serviceCharge": service,
-        "vendorTin": str(parsed.get("vendorTin") or "—").strip() or "—",
+        "vendorTin": _text(parsed.get("vendorTin")),
         "category": str(parsed.get("category") or "General"),
         "department": str(parsed.get("department") or "General"),
         "warning": " ".join(warnings) or None,
