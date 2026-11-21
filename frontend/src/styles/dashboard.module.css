@@ -1290,6 +1290,12 @@
   font-weight: 700;
 }
 
+/* A small icon sitting in a line of text */
+.inlineIcon {
+  display: inline-block;
+  vertical-align: -1px;
+}
+
 .batchCardWarning {
   margin-top: 6px;
   font-size: 12px;

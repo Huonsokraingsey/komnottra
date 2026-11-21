@@ -2,6 +2,19 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import {
+  Banknote,
+  Building2,
+  Check,
+  Coffee,
+  FileSpreadsheet,
+  Fuel,
+  KeyRound,
+  Lock,
+  Receipt,
+  ShoppingCart,
+  Users,
+} from 'lucide-react';
 import { ReceiptIcon } from '@/components/ReceiptIcon';
 import type { Plan } from '@/types';
 import styles from './landing.module.css';
@@ -51,11 +64,11 @@ function PriceCard({ plan, onlinePayment, isLoggedIn }: { plan: Plan; onlinePaym
           )}
         </div>
         <ul className={styles.priceFeaturesList}>
-          <li className={styles.priceFeatureItem}>✓ {receiptsLine(plan)}</li>
-          <li className={styles.priceFeatureItem}>✓ {workspacesLine(plan)}</li>
-          <li className={styles.priceFeatureItem}>✓ {usersLine(plan)}</li>
+          <li className={styles.priceFeatureItem}><Check size={14} strokeWidth={3} className={styles.priceCheck} aria-hidden="true" /> <span>{receiptsLine(plan)}</span></li>
+          <li className={styles.priceFeatureItem}><Check size={14} strokeWidth={3} className={styles.priceCheck} aria-hidden="true" /> <span>{workspacesLine(plan)}</span></li>
+          <li className={styles.priceFeatureItem}><Check size={14} strokeWidth={3} className={styles.priceCheck} aria-hidden="true" /> <span>{usersLine(plan)}</span></li>
           {plan.features.map((feature) => (
-            <li key={feature} className={styles.priceFeatureItem}>✓ {feature}</li>
+            <li key={feature} className={styles.priceFeatureItem}><Check size={14} strokeWidth={3} className={styles.priceCheck} aria-hidden="true" /> <span>{feature}</span></li>
           ))}
         </ul>
       </div>
@@ -201,7 +214,7 @@ export default function LandingPage({ plans, onlinePayment }: { plans: Plan[] | 
                 {/* Item 1 */}
                 <div className={styles.previewReceiptItem}>
                   <div className={styles.previewItemLeft}>
-                    <div className={styles.previewIconBox}>☕</div>
+                    <div className={styles.previewIconBox}><Coffee size={16} aria-hidden="true" /></div>
                     <div>
                       <div className={styles.previewItemVendor}>Brown Coffee (BKK1)</div>
                       <div className={styles.previewItemDesc}>Coffee & Client Meeting · 10:14 AM</div>
@@ -216,7 +229,7 @@ export default function LandingPage({ plans, onlinePayment }: { plans: Plan[] | 
                 {/* Item 2 */}
                 <div className={styles.previewReceiptItem}>
                   <div className={styles.previewItemLeft}>
-                    <div className={styles.previewIconBox}>⛽</div>
+                    <div className={styles.previewIconBox}><Fuel size={16} aria-hidden="true" /></div>
                     <div>
                       <div className={styles.previewItemVendor}>TotalEnergies Monivong</div>
                       <div className={styles.previewItemDesc}>Fuel & Transport · Yesterday</div>
@@ -231,7 +244,7 @@ export default function LandingPage({ plans, onlinePayment }: { plans: Plan[] | 
                 {/* Item 3 */}
                 <div className={styles.previewReceiptItem}>
                   <div className={styles.previewItemLeft}>
-                    <div className={styles.previewIconBox}>🛒</div>
+                    <div className={styles.previewIconBox}><ShoppingCart size={16} aria-hidden="true" /></div>
                     <div>
                       <div className={styles.previewItemVendor}>Chip Mong Supermarket</div>
                       <div className={styles.previewItemDesc}>Office Pantry Supplies · 2d ago</div>
@@ -306,14 +319,14 @@ export default function LandingPage({ plans, onlinePayment }: { plans: Plan[] | 
             BUILT FOR CAMBODIAN SMES, CAFÉS, RESTAURANTS, LOGISTICS, NGOS & BOOKKEEPERS
           </div>
           <div className={styles.chipsRow}>
-            <span className={styles.chipItem}>☕ Restaurants & Cafés</span>
-            <span className={styles.chipItem}>🚚 Logistics & Couriers</span>
-            <span className={styles.chipItem}>🏬 Retail & Wholesale</span>
-            <span className={styles.chipItem}>🤝 NGOs & Non-Profits</span>
-            <span className={styles.chipItem}>📊 Bookkeeping Agencies</span>
+            <span className={styles.chipItem}>Restaurants & Cafés</span>
+            <span className={styles.chipItem}>Logistics & Couriers</span>
+            <span className={styles.chipItem}>Retail & Wholesale</span>
+            <span className={styles.chipItem}>NGOs & Non-Profits</span>
+            <span className={styles.chipItem}>Bookkeeping Agencies</span>
           </div>
           <div className={styles.hackathonNote}>
-            🇰🇭 Tailored for Cambodian GDT invoicing and tax practices
+            Tailored for Cambodian GDT invoicing and tax practices
           </div>
         </div>
       </section>
@@ -338,26 +351,26 @@ export default function LandingPage({ plans, onlinePayment }: { plans: Plan[] | 
             <div className={styles.featureContent}>
               <div className={styles.featureIndex}>01 · KHMER & ENGLISH AI READING</div>
               <h3 className={styles.featureTitle}>
-                Snap a photo, upload a PDF, or use your webcam
+                Snap a photo, upload from your gallery, or use your webcam
               </h3>
               <p className={styles.sectionDesc}>
                 AI reads Khmer, English and mixed receipts, including thermal slips, tax invoices and payment screenshots. You check the result before anything is saved.
               </p>
               <ul className={styles.featureList}>
                 <li className={styles.featureListItem}>
-                  <span className={styles.checkBullet}>✓</span>
+                  <span className={styles.checkBullet} aria-hidden="true"><Check size={12} strokeWidth={3.5} /></span>
                   <span>
                     <strong>Fields filled in for you:</strong> Vendor, date, receipt number, vendor TIN, VAT, total and every line item.
                   </span>
                 </li>
                 <li className={styles.featureListItem}>
-                  <span className={styles.checkBullet}>✓</span>
+                  <span className={styles.checkBullet} aria-hidden="true"><Check size={12} strokeWidth={3.5} /></span>
                   <span>
                     <strong>Many at once:</strong> Upload a whole batch of photos and review them one by one.
                   </span>
                 </li>
                 <li className={styles.featureListItem}>
-                  <span className={styles.checkBullet}>✓</span>
+                  <span className={styles.checkBullet} aria-hidden="true"><Check size={12} strokeWidth={3.5} /></span>
                   <span>
                     <strong>Works on your phone:</strong> Take the photo straight from your phone&apos;s camera.
                   </span>
@@ -408,19 +421,19 @@ export default function LandingPage({ plans, onlinePayment }: { plans: Plan[] | 
               </p>
               <ul className={styles.featureList}>
                 <li className={styles.featureListItem}>
-                  <span className={styles.checkBullet}>✓</span>
+                  <span className={styles.checkBullet} aria-hidden="true"><Check size={12} strokeWidth={3.5} /></span>
                   <span>
                     <strong>Your exchange rate:</strong> Set it once for your business and every receipt is converted with it.
                   </span>
                 </li>
                 <li className={styles.featureListItem}>
-                  <span className={styles.checkBullet}>✓</span>
+                  <span className={styles.checkBullet} aria-hidden="true"><Check size={12} strokeWidth={3.5} /></span>
                   <span>
                     <strong>Items check:</strong> Warns you when the line items don&apos;t add up to the receipt total.
                   </span>
                 </li>
                 <li className={styles.featureListItem}>
-                  <span className={styles.checkBullet}>✓</span>
+                  <span className={styles.checkBullet} aria-hidden="true"><Check size={12} strokeWidth={3.5} /></span>
                   <span>
                     <strong>Income too:</strong> Record sales as well as expenses, each in its own colour.
                   </span>
@@ -451,7 +464,7 @@ export default function LandingPage({ plans, onlinePayment }: { plans: Plan[] | 
               </div>
               <div className={styles.mockupRow}>
                 <span className={styles.mockupLabel}>Items check</span>
-                <span className={styles.mockupOk}>Items add up to the total ✓</span>
+                <span className={styles.mockupOk}><Check size={14} strokeWidth={3} aria-hidden="true" /> Items add up to the total</span>
               </div>
             </div>
           </div>
@@ -468,19 +481,19 @@ export default function LandingPage({ plans, onlinePayment }: { plans: Plan[] | 
               </p>
               <ul className={styles.featureList}>
                 <li className={styles.featureListItem}>
-                  <span className={styles.checkBullet}>✓</span>
+                  <span className={styles.checkBullet} aria-hidden="true"><Check size={12} strokeWidth={3.5} /></span>
                   <span>
                     <strong>Owner and member roles:</strong> Members submit receipts; owners approve them and manage the team.
                   </span>
                 </li>
                 <li className={styles.featureListItem}>
-                  <span className={styles.checkBullet}>✓</span>
+                  <span className={styles.checkBullet} aria-hidden="true"><Check size={12} strokeWidth={3.5} /></span>
                   <span>
                     <strong>Categories & departments:</strong> Use your own lists to sort spending the way your business does.
                   </span>
                 </li>
                 <li className={styles.featureListItem}>
-                  <span className={styles.checkBullet}>✓</span>
+                  <span className={styles.checkBullet} aria-hidden="true"><Check size={12} strokeWidth={3.5} /></span>
                   <span>
                     <strong>Who did what:</strong> Every receipt records who submitted it and who approved it.
                   </span>
@@ -526,19 +539,19 @@ export default function LandingPage({ plans, onlinePayment }: { plans: Plan[] | 
               </p>
               <ul className={styles.featureList}>
                 <li className={styles.featureListItem}>
-                  <span className={styles.checkBullet}>✓</span>
+                  <span className={styles.checkBullet} aria-hidden="true"><Check size={12} strokeWidth={3.5} /></span>
                   <span>
                     <strong>GDT monthly records:</strong> Purchase record for expenses, sales record for income.
                   </span>
                 </li>
                 <li className={styles.featureListItem}>
-                  <span className={styles.checkBullet}>✓</span>
+                  <span className={styles.checkBullet} aria-hidden="true"><Check size={12} strokeWidth={3.5} /></span>
                   <span>
                     <strong>Expense ledger:</strong> All receipts with VAT, both currencies, category and department.
                   </span>
                 </li>
                 <li className={styles.featureListItem}>
-                  <span className={styles.checkBullet}>✓</span>
+                  <span className={styles.checkBullet} aria-hidden="true"><Check size={12} strokeWidth={3.5} /></span>
                   <span>
                     <strong>Photo archive:</strong> The original photo of every receipt stays in Komnottra.
                   </span>
@@ -554,7 +567,7 @@ export default function LandingPage({ plans, onlinePayment }: { plans: Plan[] | 
               <div className={styles.exportList}>
                 <div className={`${styles.exportRow} ${styles.exportRowDefault}`}>
                   <div className={styles.exportRowMain}>
-                    <span className={styles.exportIcon}>📊</span>
+                    <span className={styles.exportIcon}><FileSpreadsheet size={18} aria-hidden="true" /></span>
                     <div>
                       <div className={styles.exportName}>Expense ledger</div>
                       <div className={styles.exportDesc}>Both currencies + VAT breakdown</div>
@@ -567,7 +580,7 @@ export default function LandingPage({ plans, onlinePayment }: { plans: Plan[] | 
 
                 <div className={styles.exportRow}>
                   <div className={styles.exportRowMain}>
-                    <span className={styles.exportIcon}>🧾</span>
+                    <span className={styles.exportIcon}><Receipt size={18} aria-hidden="true" /></span>
                     <div>
                       <div className={styles.exportName}>GDT Purchase Record</div>
                       <div className={styles.exportDesc}>Approved expenses for one month</div>
@@ -578,7 +591,7 @@ export default function LandingPage({ plans, onlinePayment }: { plans: Plan[] | 
 
                 <div className={styles.exportRow}>
                   <div className={styles.exportRowMain}>
-                    <span className={styles.exportIcon}>💵</span>
+                    <span className={styles.exportIcon}><Banknote size={18} aria-hidden="true" /></span>
                     <div>
                       <div className={styles.exportName}>GDT Sales Record</div>
                       <div className={styles.exportDesc}>Approved income for one month</div>
@@ -783,7 +796,7 @@ export default function LandingPage({ plans, onlinePayment }: { plans: Plan[] | 
 
           <div className={styles.securityGrid}>
             <div className={styles.securityCard}>
-              <div className={styles.securityIcon}>🔒</div>
+              <div className={styles.securityIcon}><Lock size={22} aria-hidden="true" /></div>
               <h4 className={styles.securityCardTitle}>Encrypted connection</h4>
               <p className={styles.securityCardDesc}>
                 Everything between your device and Komnottra travels over HTTPS.
@@ -791,7 +804,7 @@ export default function LandingPage({ plans, onlinePayment }: { plans: Plan[] | 
             </div>
 
             <div className={styles.securityCard}>
-              <div className={styles.securityIcon}>🏢</div>
+              <div className={styles.securityIcon}><Building2 size={22} aria-hidden="true" /></div>
               <h4 className={styles.securityCardTitle}>Private to your business</h4>
               <p className={styles.securityCardDesc}>
                 Each business has its own workspace. Only the people you invite can see its receipts.
@@ -799,7 +812,7 @@ export default function LandingPage({ plans, onlinePayment }: { plans: Plan[] | 
             </div>
 
             <div className={styles.securityCard}>
-              <div className={styles.securityIcon}>👥</div>
+              <div className={styles.securityIcon}><Users size={22} aria-hidden="true" /></div>
               <h4 className={styles.securityCardTitle}>Owner & member roles</h4>
               <p className={styles.securityCardDesc}>
                 Members submit receipts. Only owners approve them, change settings and manage the team.
@@ -807,7 +820,7 @@ export default function LandingPage({ plans, onlinePayment }: { plans: Plan[] | 
             </div>
 
             <div className={styles.securityCard}>
-              <div className={styles.securityIcon}>🔑</div>
+              <div className={styles.securityIcon}><KeyRound size={22} aria-hidden="true" /></div>
               <h4 className={styles.securityCardTitle}>Sign in with Google</h4>
               <p className={styles.securityCardDesc}>
                 No new password to remember, and Komnottra never stores one.

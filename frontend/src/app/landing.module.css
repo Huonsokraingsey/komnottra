@@ -822,6 +822,11 @@
   gap: 6px;
 }
 
+.priceCheck {
+  flex-shrink: 0;
+  color: #15803D;
+}
+
 .priceActionBtn {
   background: var(--surface);
   color: var(--brand);
@@ -1218,6 +1223,9 @@
 .mockupOk {
   color: #15803D;
   font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .currencyBox {
@@ -1303,7 +1311,15 @@
 }
 
 .exportIcon {
-  font-size: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--brand-tint);
+  color: var(--brand);
+  flex-shrink: 0;
 }
 
 .exportName {
@@ -1385,7 +1401,14 @@
 }
 
 .securityIcon {
-  font-size: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--brand-tint);
+  color: var(--brand);
   margin-bottom: 12px;
 }
 
