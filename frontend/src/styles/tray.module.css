@@ -238,6 +238,9 @@
 
 .dialogViewer {
   height: min(60vh, 520px);
+  /* The photo viewer fills this box (it needs a set height to size the photo) */
+  display: flex;
+  flex-direction: column;
   background: var(--surface-muted);
   border: 1px solid var(--border);
   border-radius: 12px;
