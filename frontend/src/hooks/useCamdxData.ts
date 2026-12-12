@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/queryClient';
 import { useWorkspaceId } from '@/hooks/useSession';
 import { sendJson } from '@/lib/sendJson';
-import type { VatResponse } from '@/components/camdx/types';
+import type { VatRefundBasis, VatResponse } from '@/components/camdx/types';
 
 async function load<T>(path: string): Promise<T> {
   const res = await fetch(`/api/camdx/${path}`, { cache: 'no-store' });
@@ -49,6 +49,15 @@ export function useWithdrawVat() {
   return useMutation({
     mutationFn: (period: string) =>
       sendJson(`/api/camdx/vat/${period}/withdraw`, 'POST') as Promise<{ message: string }>,
+    onSuccess: () => refresh(),
+  });
+}
+
+/** Exporter or QIP: may ask for a refund in any month with a credit. Null: after 3+ months. */
+export function useSetRefundBasis() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (basis: VatRefundBasis | null) => sendJson('/api/camdx/vat/basis', 'POST', { basis }),
     onSuccess: () => refresh(),
   });
 }

@@ -75,6 +75,7 @@ export interface VatResponse {
   period: string;
   periods: string[];
   dueDate: string;
+  paperDueDate: string;
   lines: VatLine[];
   sales: {
     declared: boolean;
@@ -97,6 +98,47 @@ export interface VatResponse {
     toPay: number;
   };
   filed: VatFiled | null;
+  refund: VatRefundEligibility;
+  bases: Record<VatRefundBasis, string>;
+  preReview: VatPreReview;
   reminders: { level: 'info' | 'warning' | 'urgent'; message: string }[];
   simulated: string[];
+}
+
+export type VatRefundBasis = 'EXPORTER' | 'QIP';
+
+/** May this month's return ask for a refund (box 17), or must the credit carry forward (box 18)? */
+export interface VatRefundEligibility {
+  eligible: boolean;
+  basis: VatRefundBasis | null;
+  creditMonths: number;
+  monthsNeeded: number;
+  creditSince: string | null;
+  eligibleFrom: string | null;
+  askBy: string | null;
+  late: boolean;
+  reason: string;
+}
+
+/** What GDT's desk review would check by hand, already done. */
+export interface VatPreReview {
+  claimed: number;
+  claimedVat: number;
+  matched: number;
+  manual: number;
+  checksRun: number;
+  heldBack: { count: number; vat: number; toFix: number; notCreditable: number };
+  items: {
+    ref: string;
+    date: string;
+    supplier: string;
+    tin: string;
+    gdtRef: string | null;
+    gdtDocumentId: string | null;
+    net: number;
+    vat: number;
+    evidence: Partial<Record<'tin' | 'invoice' | 'amounts' | 'declared' | 'patent', string>>;
+  }[];
+  sources: { service: string; requestId: string | null; summary: string }[];
+  leftForGdt: string[];
 }
