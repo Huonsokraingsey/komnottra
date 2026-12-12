@@ -41,4 +41,5 @@ export const queryKeys = {
   workspace: ['workspace'] as const,
   session: ['session'] as const,
   billing: ['billing'] as const, // payment options and history: the signed-in person's own account
+  camdx: ['camdx'] as const, // GDT e-invoices, fair-price check, credit passport (owners only)
 };

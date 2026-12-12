@@ -12,6 +12,7 @@ import {
   Home,
   Lock,
   LogOut,
+  Network,
   Settings,
   ShieldCheck,
   UserPlus,
@@ -32,6 +33,7 @@ export const PAGES = [
   { href: '/scan', label: 'Scan receipt', icon: Camera, group: 'main' },
   { href: '/approvals', label: 'Approvals', icon: CheckSquare, group: 'main' },
   { href: '/reports', label: 'Export', icon: FileSpreadsheet, group: 'main' },
+  { href: '/camdx', label: 'CamDX data', icon: Network, group: 'main', ownerOnly: true },
   { href: '/archive', label: 'Archive', icon: Archive, group: 'workspace' },
   { href: '/team', label: 'Team', icon: Users, group: 'workspace' },
   { href: '/settings', label: 'Settings', icon: Settings, group: 'workspace' },
@@ -117,7 +119,7 @@ export function AppSidebar({ currentUser, pendingCount, draftCount }: Props) {
 
       {/* Pages */}
       <nav className={styles.nav} aria-label="Main">
-        {PAGES.filter((p) => p.group === 'main').map(navLink)}
+        {PAGES.filter((p) => p.group === 'main' && (isOwner || !('ownerOnly' in p))).map(navLink)}
         <div className={styles.navGroupLabel}>Workspace</div>
         {PAGES.filter((p) => p.group === 'workspace').map(navLink)}
         {currentUser.isAdmin && (
