@@ -394,3 +394,28 @@ class DataGrant(Base):
     expires_at = Column(DateTime, nullable=False)
     revoked_at = Column(DateTime, nullable=True)
     last_used_at = Column(DateTime, nullable=True)
+
+
+class VatReturn(Base):
+    """
+    A month's VAT return as the owner filed it in Komnottra (app/services/vat_refund.py):
+    the VAT 200 boxes and the Box 20 lines at that moment, and the choice made with a
+    credit: carry it forward (box 18, next month's box 05) or ask for a refund (box 17).
+    A refund claim is submitted to GDT in simulation only (the CamDX sandbox is read-only):
+    its reference, the per-line result and the decision date are made up here.
+    """
+    __tablename__ = "vat_returns"
+    __table_args__ = (UniqueConstraint("workspace_id", "period", name="uq_vat_returns_period"),)
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    workspace_id = Column(String, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    period = Column(String, nullable=False)          # YYYY-MM
+    choice = Column(String, nullable=False)          # REFUND or CARRY_FORWARD
+    status = Column(String, nullable=False)          # FILED (carry forward) or SUBMITTED (refund asked)
+    boxes = Column(Text, nullable=False)             # JSON {"05": 0, "06": ..., "18": ...}
+    lines = Column(Text, nullable=False)             # JSON Box 20 lines, with the simulated result per line
+    result = Column(Text, nullable=True)             # JSON: held-back lines, amounts, message
+    reference = Column(String, nullable=True)        # simulated GDT reference for a refund claim
+    decision_due = Column(String, nullable=True)     # ISO date, 40 working days after submitting
+    filed_by_id = Column(String, ForeignKey("users.id"), nullable=False)
+    filed_at = Column(DateTime, default=datetime.utcnow, nullable=False)

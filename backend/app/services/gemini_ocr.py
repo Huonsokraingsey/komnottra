@@ -37,6 +37,8 @@ def build_ocr_prompt(categories: List[str], departments: List[str], pages: int =
     - "total": Line total as printed
     Do not include subtotal, discount, service charge, VAT or total lines as items.
     If there is no itemized list (e.g. a payment transfer slip), return [].
+16. documentType: "tax_invoice" if it is titled a tax invoice (វិក្កយបត្រអាករ / TAX INVOICE) and shows the seller's VAT TIN; "commercial_invoice" for an invoice that isn't a tax invoice; otherwise "receipt" (a till slip, payment slip or simple receipt).
+17. fixedAsset: true only if the purchase is clearly equipment or a long-lasting asset for the business (a printer, a machine, a vehicle, furniture, a computer), otherwise false.
 """
 
 
@@ -169,7 +171,14 @@ def normalize_ocr_result(parsed: Dict[str, Any]) -> Dict[str, Any]:
         "warning": " ".join(warnings) or None,
         "items": items,
         "totalQty": int(total_qty) if float(total_qty).is_integer() else total_qty,
+        "documentType": _doc_type(parsed.get("documentType")),
+        "fixedAsset": parsed.get("fixedAsset") is True,
     }
+
+
+def _doc_type(value: Any) -> str:
+    text = str(value or "").strip().lower()
+    return text if text in ("tax_invoice", "commercial_invoice", "receipt") else ""
 
 
 async def extract_receipt_with_gemini(

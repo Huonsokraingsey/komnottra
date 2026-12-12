@@ -138,6 +138,15 @@ The workspace's own company is found from its TIN (Settings) in the MEF tax regi
 - **Credit passport (Komnottra as provider):** identity, compliance (patent, MOT/MISTI licences), sales declared to GDT per month, e-invoice purchases per month, approved books and the share of spending with GDT-verified suppliers. The owner grants a lender (member id, sections, 1–90 days) and gets a key shown once (only its sha256 is stored, table `data_grants`). The lender calls `GET /camdx/provider/credit-passport?tin=` with `X-Road-Client` + `Authorization: Bearer <key>`; every attempt is logged as an incoming exchange and shown to the owner; revoke → 403. Not proxied by Next.js. Demo: `backend/scripts/lender_demo.py`.
 - Sandbox demo companies: TIN-0003 Phum Pir mini mart (room night paid +107% over the median, rattan basket recall), TIN-0001 Samdech Sothearos (4 invoices missing from its books, 10,000៛ VAT to claim).
 
+### F. VAT refund preparation (built: CamDX data → VAT refund tab, owners only)
+
+- **Per purchase line** (EXPENSE receipts, waiting or approved), checked through CamDX: (1) seller TIN active (MEF tax registrations), (2) registered name (MOC), (3) GDT holds the tax invoice and it's valid (MEF commercial documents; a payment receipt such as DOC-0139 points to its invoice), (4) net and VAT match, (5) the supplier declared the sale (MEF tax submissions, SALE: in production only GDT can run this), (6) supplier patent valid on the invoice date, (7) a tax invoice with VAT on it, (8) not claimed twice, (9) invoice in this return's month. A fail = ❌ not creditable (box 06), a warning = ⚠️ held back, all pass = ✅; only approved ✅ lines count.
+- **Form VAT 200** boxes 05–18 from the lines and our own SALE submissions (0% sales → box 13, 10% → 14/15). Box 05 = last month's box 18. Due the 20th of the next month.
+- **Filing** (`vat_returns` table): carry forward (box 18) or ask for a refund (box 17). A refund claim is **simulated** (the sandbox is read-only): reference `SIM-VAT-…`, per-line result, decision 40 working days later. Withdraw to change it. Reminders at 3, 6 and 12 months of carried credit.
+- **Refund pack** (Excel, laid out like Form VAT 200): VAT 200 page 1, Box 20 (fixed assets marked), Box 21 (exports: customs declarations to attach), Box 22, the checks, held-back lines, checklist (bank account, customs), cover letter.
+- The reader (Gemini) also returns `documentType` (tax invoice / commercial invoice / receipt) and a fixed-asset suggestion.
+- Sandbox demo: TIN-0001 Samdech Sothearos. Its 4 GDT purchases give 1 ✅ (10,000៛ VAT) and 3 ❌ (0% VAT); its sales are all 0%, so it has a 10,000៛ credit. A typed-in paper invoice not in GDT's records and the payment receipt DOC-0139 (3,300៛ against a 2,200៛ invoice) show ⚠️. Every sandbox invoice is declared by its supplier, so check 5 only fails in the tests.
+
 ### D. Nice-to-have (only if time)
 - CamDigiKey login
 - GDT e-filing ledger export format

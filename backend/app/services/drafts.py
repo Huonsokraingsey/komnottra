@@ -109,6 +109,7 @@ def new_draft(ctx: WorkspaceContext, scan: Dict[str, Any]) -> Receipt:
         type="EXPENSE",
         raw_extracted_json=json.dumps({
             "items": items, "qty": qty, "warning": warning, "reviewed": False, "rotations": {},
+            "documentType": str(scan.get("documentType") or ""), "fixedAsset": bool(scan.get("fixedAsset")),
         }),
         created_at=datetime.utcnow(),
     )
