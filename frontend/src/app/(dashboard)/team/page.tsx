@@ -13,12 +13,14 @@ import {
   Check,
   Clock,
   RotateCw,
+  Search,
 } from 'lucide-react';
 import { useCurrentUser } from '@/hooks/useSession';
 import { usePlanUsage } from '@/lib/usePlanUsage';
 import { useMembers, useRefreshTeam, useRemoveMember } from '@/hooks/useMembers';
 import type { PendingInvite, PlanUsage } from '@/types';
 import styles from '@/styles/dashboard.module.css';
+import t from '@/components/table/DataTable.module.css';
 import { CONTACT_EMAIL } from '@/lib/contact';
 
 type Notice = { kind: 'success' | 'error'; text: string } | null;
@@ -341,6 +343,15 @@ export default function TeamPage() {
   // Invites and cancellations change both the team and the seat count.
   const refreshTeam = useRefreshTeam();
   const removeMember = useRemoveMember();
+  const [query, setQuery] = useState('');
+  const q = query.trim().toLowerCase();
+  const shownMembers = q
+    ? members.filter((m) =>
+        [m.name, m.email, m.department, m.role === 'OWNER' ? 'owner' : 'member']
+          .filter(Boolean)
+          .some((v) => String(v).toLowerCase().includes(q)),
+      )
+    : members;
 
   const confirm = useConfirm();
   const handleRemove = async (memberId: string) => {
@@ -432,53 +443,102 @@ export default function TeamPage() {
                 : 'No members loaded. Click Refresh to try again.'}
           </div>
         ) : (
-          <div className={styles.listRows}>
-            {members.map((member) => {
-              const initials = member.name
-                ? member.name.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()
-                : member.email.slice(0, 2).toUpperCase();
-              const isSelf = member.id === currentUser?.userId;
-              const isMemberOwner = member.role === 'OWNER';
-
-              return (
-                <div key={member.id} className={styles.listRow}>
-                  <div className={styles.rowLeft}>
-                    <div className={styles.avatarCircle}>{initials}</div>
-                    <div style={{ minWidth: 0 }}>
-                      <div className={styles.rowName}>
-                        {member.name || member.email.split('@')[0]}
-                        {isSelf && <span className={styles.youBadge}>YOU</span>}
-                      </div>
-                      <div className={styles.rowSub}>
-                        {member.email}
-                        {member.department ? ` · ${member.department}` : ''}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className={styles.rowActions}>
-                    <span className={`${styles.tag} ${isMemberOwner ? styles.tagExpense : styles.tagNeutral}`}>
-                      {isMemberOwner ? <Shield size={11} /> : <User size={11} />}
-                      {isMemberOwner ? 'Owner' : 'Member'}
-                    </span>
-
-                    {/* The plan owner can't be removed: the workspace runs on their plan. */}
-                    {isOwner && !isSelf && !member.isPlanOwner && (
-                      <button
-                        type="button"
-                        className={styles.btnDanger}
-                        onClick={() => handleRemove(member.id)}
-                        disabled={removeMember.isPending}
-                        title="Remove user from workspace"
-                      >
-                        {removeMember.isPending && removeMember.variables === member.id ? 'Removing…' : 'Remove'}
-                      </button>
+          <>
+            {members.length > 5 && (
+              <div className={t.toolbar} style={{ marginBottom: '12px' }}>
+                <label className={t.search}>
+                  <Search size={15} aria-hidden />
+                  <input
+                    type="search"
+                    className={t.searchInput}
+                    placeholder="Search name, email or department"
+                    aria-label="Search members"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
+                </label>
+              </div>
+            )}
+            <div className={t.card}>
+              <div className={t.scroll}>
+                <table className={t.table}>
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th className={t.hideSmall}>Department</th>
+                      <th>Role</th>
+                      <th className={t.right}>
+                        <span className={t.srOnly}>Actions</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shownMembers.length === 0 ? (
+                      <tr>
+                        <td colSpan={4} className={t.empty}>
+                          Nobody matches &quot;{query}&quot;.
+                        </td>
+                      </tr>
+                    ) : (
+                      shownMembers.map((member) => {
+                        const initials = member.name
+                          ? member.name.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()
+                          : member.email.slice(0, 2).toUpperCase();
+                        const isSelf = member.id === currentUser?.userId;
+                        const isMemberOwner = member.role === 'OWNER';
+                        return (
+                          <tr key={member.id}>
+                            <td>
+                              <div className={t.primary}>
+                                <span className={t.avatar}>{initials}</span>
+                                <div style={{ minWidth: 0 }}>
+                                  <span className={t.name}>
+                                    {member.name || member.email.split('@')[0]}
+                                    {isSelf && <span className={styles.youBadge}>YOU</span>}
+                                  </span>
+                                  <span className={t.sub}>{member.email}</span>
+                                </div>
+                              </div>
+                            </td>
+                            <td className={t.hideSmall}>{member.department || <span className={t.sub}>—</span>}</td>
+                            <td>
+                              <span className={`${styles.tag} ${isMemberOwner ? styles.tagExpense : styles.tagNeutral}`}>
+                                {isMemberOwner ? <Shield size={11} /> : <User size={11} />}
+                                {isMemberOwner ? 'Owner' : 'Member'}
+                              </span>
+                            </td>
+                            <td>
+                              <div className={t.actions}>
+                                {/* The plan owner can't be removed: the workspace runs on their plan. */}
+                                {isOwner && !isSelf && !member.isPlanOwner && (
+                                  <button
+                                    type="button"
+                                    className={styles.btnDanger}
+                                    onClick={() => handleRemove(member.id)}
+                                    disabled={removeMember.isPending}
+                                    title="Remove user from workspace"
+                                  >
+                                    {removeMember.isPending && removeMember.variables === member.id ? 'Removing…' : 'Remove'}
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
                     )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                  </tbody>
+                </table>
+              </div>
+              <div className={t.footer}>
+                <span>
+                  {shownMembers.length === members.length
+                    ? `${members.length} ${members.length === 1 ? 'person' : 'people'}`
+                    : `${shownMembers.length} of ${members.length} people`}
+                </span>
+              </div>
+            </div>
+          </>
         )}
       </section>
     </div>

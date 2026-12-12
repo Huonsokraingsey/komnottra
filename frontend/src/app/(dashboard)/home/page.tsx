@@ -115,7 +115,7 @@ export default function DashboardHomePage() {
         </div>
 
         <div className={dash.toolbarRight}>
-          <div className={styles.currencyToggle} role="group" aria-label="Reporting currency">
+          <div className={`${styles.currencyToggle} ${dash.currencyCompact}`} role="group" aria-label="Reporting currency">
             <button
               type="button"
               onClick={() => setBaseCurrency('KHR')}
