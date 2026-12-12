@@ -362,3 +362,13 @@
   align-items: flex-start;
   gap: 3px;
 }
+
+/* Phones: the currency switch stays its own size next to the rate (not full width). */
+@media (max-width: 640px) {
+  .toolbarRight .currencyCompact {
+    width: auto;
+  }
+  .toolbarRight .currencyCompact button {
+    flex: 0 0 auto;
+  }
+}

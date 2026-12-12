@@ -1407,6 +1407,13 @@
   line-height: 1.5;
 }
 
+/* On desktop the top bar names the page (components/shell), so the page's own title goes. */
+@media (min-width: 769px) {
+  .pageTitle {
+    display: none;
+  }
+}
+
 .sectionCard {
   background: var(--surface);
   border-radius: 16px;
