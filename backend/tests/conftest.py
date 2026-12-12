@@ -33,6 +33,8 @@ os.environ.update({
     # CamDX off: tests that need it turn it on with a fake registry (test_supplier_check.py).
     "CAMDX_ENABLED": "false",
     "CAMDX_API_TOKEN": "",
+    # No live NBC rate: tests that need it use a fake source (test_fx_rate.py).
+    "FX_RATE_ENABLED": "false",
 })
 
 import pytest  # noqa: E402

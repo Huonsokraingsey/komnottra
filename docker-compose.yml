@@ -51,6 +51,9 @@ services:
       - CAMDX_ENABLED         # true = check receipt suppliers through CamDX
       - CAMDX_BASE_URL
       - CAMDX_API_TOKEN       # never commit it
+      - FX_RATE_ENABLED       # live NBC rate (default on)
+      - FX_RATE_URL
+      - FX_REFRESH_MINUTES
     volumes:
       - ./backend/uploads:/app/uploads
     depends_on:
