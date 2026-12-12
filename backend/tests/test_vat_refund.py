@@ -88,7 +88,13 @@ DATA = {
         {"id": "P-4", "company_single_id": US, "tin": "TIN-0001", "patent_year": 2026,
          "valid_until": "2026-12-31", "status": "ACTIVE"},
     ],
-    "/mop/open-api/v1/geo-areas": [{"id": "GEO-AREA-0003", "code": "AREA-0003", "name_en": "Tonle Basak"}],
+    "/mop/open-api/v1/geo-areas": [
+        {"id": "GEO-AREA-0003", "code": "AREA-0003", "level": "COMMUNE", "name_en": "Tonle Basak",
+         "parent_code": "AREA-0002"},
+        {"id": "GEO-AREA-0002", "code": "AREA-0002", "level": "DISTRICT", "name_en": "Chamkar Mon",
+         "parent_code": "AREA-0001"},
+        {"id": "GEO-AREA-0001", "code": "AREA-0001", "level": "PROVINCE", "name_en": "Phnom Penh"},
+    ],
 }
 
 
@@ -241,6 +247,8 @@ def test_vat_boxes_and_summary(client, camdx, team, books):
     assert "2026-11" in body["periods"] and body["filed"] is None
     assert body["enterprise"] == {"name": "Samdech Sothearos handicraft workshop", "activity": "Other manufacturing",
                                   "address": "No. 140, Preah Norodom Blvd, Tonle Basak",
+                                  "house": "140", "street": "Preah Norodom Blvd", "sangkat": "Tonle Basak",
+                                  "district": "Chamkar Mon", "municipality": "Phnom Penh",
                                   "phone": "+855 12 399 414", "email": "office@samdech.test"}
     assert any("due by 25 Dec 2026 on E-Filing" in r["message"] and "20 Dec 2026 if you file on paper" in r["message"]
                for r in body["reminders"])

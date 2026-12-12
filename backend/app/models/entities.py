@@ -337,6 +337,19 @@ class ReceiptPhoto(Base):
     receipt = relationship("Receipt", back_populates="photos")
 
 
+class VatFormEdit(Base):
+    """The owner's changes to a month's Form VAT 200 before filing: only what differs from Komnottra's figures."""
+    __tablename__ = "vat_form_edits"
+    __table_args__ = (UniqueConstraint("workspace_id", "period", name="uq_vat_form_edits_period"),)
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    workspace_id = Column(String, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    period = Column(String, nullable=False)          # YYYY-MM
+    fields = Column(Text, nullable=False, default="{}")   # JSON: field key -> text
+    updated_by_id = Column(String, ForeignKey("users.id"), nullable=True)
+    updated_at = Column(DateTime, default=datetime.utcnow)
+
+
 class ExchangeLog(Base):
     """
     Every call Komnottra makes to CamDX (outgoing) or answers through it (incoming): who,

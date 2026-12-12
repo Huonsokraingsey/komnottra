@@ -91,12 +91,17 @@ def tins_by_org(cx: CamdxClient, exchanges: List[Exchange]) -> Dict[str, str]:
             for r in cx.list_all(TAX_REGISTRATIONS, exchanges=exchanges) if r.get("organization_id")}
 
 
+def area_list(cx: CamdxClient, exchanges: List[Exchange]) -> List[Dict[str, Any]]:
+    """Every area record (commune, district, province…). Optional: empty if the geo service doesn't answer."""
+    try:
+        return cx.list_all(GEO_AREAS, exchanges=exchanges)
+    except CamdxError:
+        return []
+
+
 def area_names(cx: CamdxClient, exchanges: List[Exchange]) -> Dict[str, str]:
     """Area id → English name. Optional: an empty map if the geo service doesn't answer."""
-    try:
-        return {a.get("id"): a.get("name_en") or a.get("code") or "" for a in cx.list_all(GEO_AREAS, exchanges=exchanges)}
-    except CamdxError:
-        return {}
+    return {a.get("id"): a.get("name_en") or a.get("code") or "" for a in area_list(cx, exchanges)}
 
 
 # ---------------------------------------------------------------------------

@@ -142,3 +142,43 @@ export interface VatPreReview {
   sources: { service: string; requestId: string | null; summary: string }[];
   leftForGdt: string[];
 }
+
+/** One place on Form VAT 200: points from the top-left of a 612×792 page; y is the text baseline. */
+export interface VatFormField {
+  key: string;
+  label: string;
+  group: string;
+  page: number;
+  x: number;
+  y: number;
+  size: number;
+  font: 'r' | 'b' | 'i';
+  align: 'left' | 'right' | 'center' | 'cells';
+  maxW: number | null;
+  kind: 'text' | 'amount' | 'cells' | 'circle';
+  cells?: number[];
+}
+
+export interface VatFormCheck {
+  level: 'error' | 'warning' | 'info';
+  message: string;
+  field: string | null;
+}
+
+export interface VatForm {
+  period: string;
+  pages: number;
+  pageImages: string[];
+  size: { width: number; height: number };
+  ink: string;
+  layout: VatFormField[];
+  fields: Record<string, string>;
+  defaults: Record<string, string>;
+  edited: string[];
+  totals: Record<string, number>;
+  checks: VatFormCheck[];
+  locked: boolean;
+  choice: 'REFUND' | 'CARRY_FORWARD';
+  notes: { page1: string[]; annex: string[] };
+  filename: string;
+}
