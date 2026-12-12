@@ -71,6 +71,15 @@ class Settings(BaseSettings):
     # Exchange Rate Engine Defaults
     NBC_EXCHANGE_RATE: float = 4100.0
 
+    # CamDX (Cambodia Data Exchange): supplier checks against government registries
+    # (app/services/camdx_client.py, app/services/supplier_check.py). Off unless enabled
+    # and a token is set; receipts are saved either way, only unchecked.
+    CAMDX_ENABLED: bool = False
+    CAMDX_BASE_URL: str = "https://sbh-api.tsc.gov.kh"
+    CAMDX_API_TOKEN: Optional[str] = None
+    CAMDX_TIMEOUT_SECONDS: float = 5.0
+    CAMDX_CACHE_SECONDS: int = 3600  # how long a fetched registry is kept in memory
+
     model_config = SettingsConfigDict(
         env_file=(".env", "../.env"),
         env_file_encoding="utf-8",

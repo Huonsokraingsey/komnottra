@@ -65,6 +65,7 @@ class ReceiptItemResponse(BaseModel):
     rejectionReason: Optional[str] = None
     photos: List[ReceiptPhotoOut] = []  # page 1 first
     rawExtractedJson: Optional[str] = None
+    supplierCheck: Optional[Dict[str, Any]] = None  # CamDX supplier check; None = never checked
     # Line items, read out of rawExtractedJson so the frontend gets a ready list
     items: List[Dict[str, Any]] = []
     qty: Optional[float] = None

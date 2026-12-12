@@ -12,6 +12,7 @@ import { useWorkspaceInfo } from '@/hooks/useWorkspaceSettings';
 import { useBatchDecision, useReceiptDecision } from '@/hooks/useReceiptActions';
 import styles from '@/styles/dashboard.module.css';
 import { ShopName } from '@/components/ShopName';
+import { SupplierCheckTag } from '@/components/SupplierCheck';
 
 export default function ApprovalsPage() {
   const { currentUser } = useCurrentUser();
@@ -157,7 +158,7 @@ export default function ApprovalsPage() {
               <div key={r.id} className={styles.queueRow}>
                 <div className={styles.queueMain}>
                   <div className={styles.queueName}>
-                    <ShopName name={r.payee} />
+                    <ShopName name={r.payee} /> <SupplierCheckTag check={r.supplierCheck} />
                   </div>
                   <div className={styles.queueMeta}>
                     <span className={isIncome ? styles.metaIncome : styles.metaExpense}>

@@ -23,6 +23,7 @@ import styles from '@/styles/dashboard.module.css';
 import { ItemsTotalCheck } from '@/components/ItemsTotalCheck';
 import { LineItemsEditor } from '@/components/LineItemsEditor';
 import { ReceiptPhotoViewer } from '@/components/ReceiptPhotoViewer';
+import { SupplierCheckPanel } from '@/components/SupplierCheck';
 import { ShopName } from '@/components/ShopName';
 
 export function EditReceiptModal() {
@@ -386,6 +387,9 @@ export function EditReceiptModal() {
                 />
               </div>
             </div>
+
+            {/* Supplier check through CamDX (runs again when the TIN or shop name is saved) */}
+            <SupplierCheckPanel receiptId={editingReceipt.id} check={editingReceipt.supplierCheck} />
 
             {/* Category & Department */}
             <div className={styles.formRow}>

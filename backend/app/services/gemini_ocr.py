@@ -26,7 +26,7 @@ def build_ocr_prompt(categories: List[str], departments: List[str], pages: int =
 8. serviceCharge: Service charge amount, or 0 if none.
 9. amountExclVat: Amount before VAT if tax is explicitly itemized; otherwise equal to total.
 10. vat: Explicit VAT amount only if clearly printed as VAT, tax, or អាករ on the receipt. Otherwise 0.
-11. vendorTin: Cambodian Tax Identification Number starting with K or L (e.g. K001-100234567). If not found, return "".
+11. vendorTin: The seller's Tax Identification Number (TIN / VATTIN / លេខអត្តសញ្ញាណកម្មសារពើពន្ធ), copied exactly as printed, e.g. K001-100234567, L001-901234567 or TIN-0001. If not found, return "".
 12. category: Choose the best matching category from this company's approved list: [{categories_str}]. Always answer with one of these exactly: pick the closest if none fits well.
 13. department: Choose the best matching department for this expense from this company's list: [{departments_str}]. Always answer with one of these exactly: pick the closest if unclear.
 14. warning: A short warning if text is handwritten, faded, cut off or hard to read (e.g. "Partly handwritten: check amount"), or null if clear.
