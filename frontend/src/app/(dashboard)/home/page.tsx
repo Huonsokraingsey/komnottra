@@ -1,15 +1,17 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import {
   Camera,
   CheckCircle2,
-  AlertCircle,
+  Clock,
   ShieldCheck,
   Receipt,
   ArrowUpRight,
   ArrowDownLeft,
+  TrendingDown,
+  TrendingUp,
 } from 'lucide-react';
 import { useUI } from '@/context/UIContext';
 import { useReceiptList } from '@/hooks/useReceipts';
@@ -17,14 +19,37 @@ import { useCurrentUser } from '@/hooks/useSession';
 import { useWorkspaceInfo } from '@/hooks/useWorkspaceSettings';
 import { useUpdateWorkspace } from '@/hooks/useWorkspaceSettings';
 import styles from '@/styles/dashboard.module.css';
+import dash from '@/components/dashboard/Dashboard.module.css';
 import { formatDisplayDate } from '@/lib/dateUtils';
 import { ReceiptRowList, statusTagClass, statusLabel, formatAmount } from '@/components/ReceiptRowList';
 import { ShopName } from '@/components/ShopName';
+import { SupplierCheckTag } from '@/components/SupplierCheck';
 import ExchangeRateControl from '@/components/ExchangeRateControl';
+import { SpendingChart } from '@/components/dashboard/SpendingChart';
+import { change, expenseSeries, isoDay, periods, statsFor, type RangeDays } from '@/lib/dashboardStats';
 
 const usd = (n: number) =>
   `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const khr = (n: number) => `${Math.round(n).toLocaleString()} ៛`;
+
+const RANGES: { days: RangeDays; label: string }[] = [
+  { days: 7, label: 'Last 7 days' },
+  { days: 30, label: 'Last 30 days' },
+  { days: 90, label: 'Last 90 days' },
+];
+
+/** "+12%" or "-5%" against the previous period of the same length; nothing if there's none. */
+function Change({ pct }: { pct: number | null }) {
+  if (pct === null) return null;
+  const Icon = pct < 0 ? TrendingDown : TrendingUp;
+  return (
+    <span className={dash.statChange} title="Compared with the period before">
+      <Icon size={11} aria-hidden />
+      {pct > 0 ? '+' : ''}
+      {pct}%
+    </span>
+  );
+}
 
 export default function DashboardHomePage() {
   const { currentUser } = useCurrentUser();
@@ -34,39 +59,29 @@ export default function DashboardHomePage() {
   // Owner actions (approve, edit, change settings) are off in a locked workspace: view and export only.
   const isOwner = currentUser?.role === 'OWNER' && !currentUser?.workspaceLocked;
   const updateWorkspace = useUpdateWorkspace();
-
-  // Totals use approved receipts only, converted at the active rate
-  const approved = receipts.filter((r) => r.status === 'APPROVED');
-  const sumIn = (list: typeof receipts, target: 'KHR' | 'USD') =>
-    list.reduce((acc, r) => {
-      if (r.currency === target) return acc + r.total;
-      return acc + (target === 'KHR' ? r.total * exchangeRate : r.total / exchangeRate);
-    }, 0);
-  const expenses = approved.filter((r) => r.type !== 'INCOME');
-  const income = approved.filter((r) => r.type === 'INCOME');
-
-  const totalExpenseKhr = sumIn(expenses, 'KHR');
-  const totalExpenseUsd = sumIn(expenses, 'USD');
-  const totalIncomeKhr = sumIn(income, 'KHR');
-  const totalIncomeUsd = sumIn(income, 'USD');
-  const approvedCount = approved.length;
-  const pendingCount = receipts.filter((r) => r.status === 'PENDING').length;
-
-  const displayIncome = isBaseUsd ? usd(totalIncomeUsd) : khr(totalIncomeKhr);
-  const subIncome = isBaseUsd ? `≈ ${khr(totalIncomeKhr)}` : `≈ $${totalIncomeUsd.toFixed(2)}`;
-  const displayExpense = isBaseUsd ? usd(totalExpenseUsd) : khr(totalExpenseKhr);
-  const subExpense = isBaseUsd ? `≈ ${khr(totalExpenseKhr)}` : `≈ $${totalExpenseUsd.toFixed(2)}`;
-
-  // Workspace-level settings (unchanged behaviour from the previous Home page)
-  // Owners only (the backend enforces it); a refused change goes back automatically.
-  const onSaveError = (err: Error) => setSettingsNotice(err.message);
-
-  const setBaseCurrency = (currency: 'KHR' | 'USD') => {
-    if (!isOwner || currency === workspaceSettings.baseCurrency) return;
-    updateWorkspace.mutate({ baseCurrency: currency }, { onError: onSaveError });
-  };
+  const [range, setRange] = useState<RangeDays>(30);
 
   const baseCurrency = workspaceSettings.baseCurrency === 'USD' ? 'USD' : 'KHR';
+  const money = (n: number) => (isBaseUsd ? usd(n) : khr(n));
+  const moneyShort = (n: number) =>
+    isBaseUsd
+      ? `$${n.toLocaleString('en-US', { maximumFractionDigits: n >= 100 ? 0 : 2 })}`
+      : `${Math.round(n).toLocaleString()} ៛`;
+
+  // Totals use approved receipts only, in the base currency at the workspace rate.
+  const today = isoDay(new Date());
+  const { current, previous } = periods(range, today);
+  const now = statsFor(receipts, current, baseCurrency, exchangeRate);
+  const before = statsFor(receipts, previous, baseCurrency, exchangeRate);
+  const series = expenseSeries(receipts, range, today, baseCurrency, exchangeRate);
+  const pendingCount = receipts.filter((r) => r.status === 'PENDING').length;
+  const rangeLabel = RANGES.find((r) => r.days === range)!.label.toLowerCase();
+
+  // Owners only (the backend enforces it); a refused change goes back automatically.
+  const setBaseCurrency = (currency: 'KHR' | 'USD') => {
+    if (!isOwner || currency === workspaceSettings.baseCurrency) return;
+    updateWorkspace.mutate({ baseCurrency: currency }, { onError: (err: Error) => setSettingsNotice(err.message, 'error') });
+  };
 
   const emptyState = (
     <div className={styles.emptyState}>
@@ -83,90 +98,121 @@ export default function DashboardHomePage() {
 
   return (
     <div className={styles.homeContainer}>
-      {/* Header Controls: Currency Toggle & Exchange Rate */}
-      <div className={styles.exchangeRateCard}>
-        <div className={styles.exchangeRateTitle}>Exchange rate</div>
+      {/* Filters: the period on the left; currency and rate on the right */}
+      <div className={dash.toolbar}>
+        <div className={dash.segmented} role="group" aria-label="Period">
+          {RANGES.map(({ days, label }) => (
+            <button
+              key={days}
+              type="button"
+              className={`${dash.segment} ${range === days ? dash.segmentActive : ''}`}
+              aria-pressed={range === days}
+              onClick={() => setRange(days)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
 
-        <div className={styles.exchangeRateControls}>
-          {/* Currency Toggle */}
-          <div className={styles.currencyToggle}>
+        <div className={dash.toolbarRight}>
+          <div className={styles.currencyToggle} role="group" aria-label="Reporting currency">
             <button
               type="button"
               onClick={() => setBaseCurrency('KHR')}
               disabled={!isOwner}
+              aria-pressed={baseCurrency === 'KHR'}
               title={isOwner ? undefined : 'Only workspace owners can change this'}
               className={`${styles.currencyToggleBtn} ${baseCurrency === 'KHR' ? styles.currencyToggleBtnActive : ''}`}
             >
-              ៛ Khmer Riel
+              ៛ Riel
             </button>
             <button
               type="button"
               onClick={() => setBaseCurrency('USD')}
               disabled={!isOwner}
+              aria-pressed={baseCurrency === 'USD'}
               title={isOwner ? undefined : 'Only workspace owners can change this'}
               className={`${styles.currencyToggleBtn} ${baseCurrency === 'USD' ? styles.currencyToggleBtnActive : ''}`}
             >
-              $ US Dollar
+              $ Dollar
             </button>
           </div>
-
           {/* Rate: NBC live or the owner's own (saved straight away) */}
           <ExchangeRateControl canEdit={isOwner} onNotice={setSettingsNotice} />
         </div>
       </div>
 
-      {/* KPI Cards Grid */}
-      <div className={styles.kpiGrid}>
-        {/* Total Income */}
-        <div className={styles.kpiCard}>
-          <div className={styles.kpiHead}>
-            <span className={styles.kpiLabel}>Total Income</span>
-            <ArrowDownLeft size={16} color="#0F766E" />
+      {/* Stat strip: the period's approved totals, and what's waiting */}
+      <div className={dash.stats}>
+        <div className={dash.stat}>
+          <span className={`${dash.statIcon} ${dash.iconIncome}`}>
+            <ArrowDownLeft size={17} aria-hidden />
+          </span>
+          <span className={dash.statLabel}>Income</span>
+          <div className={dash.statValueRow}>
+            <span className={dash.statValue}>{money(now.income)}</span>
+            <Change pct={change(now.income, before.income)} />
           </div>
-          <div className={`${styles.kpiValue} ${styles.kpiValueIncome}`}>{displayIncome}</div>
-          <div className={styles.kpiSub}>{subIncome}</div>
         </div>
 
-        {/* Total Expenses */}
-        <div className={styles.kpiCard}>
-          <div className={styles.kpiHead}>
-            <span className={styles.kpiLabel}>Total Expenses</span>
-            <ArrowUpRight size={16} color="#7A222B" />
+        <div className={dash.stat}>
+          <span className={`${dash.statIcon} ${dash.iconExpense}`}>
+            <ArrowUpRight size={17} aria-hidden />
+          </span>
+          <span className={dash.statLabel}>Expenses</span>
+          <div className={dash.statValueRow}>
+            <span className={dash.statValue}>{money(now.expenses)}</span>
+            <Change pct={change(now.expenses, before.expenses)} />
           </div>
-          <div className={`${styles.kpiValue} ${styles.kpiValueExpense}`}>{displayExpense}</div>
-          <div className={styles.kpiSub}>{subExpense}</div>
         </div>
 
-        {/* Approved Receipts */}
-        <div className={styles.kpiCard}>
-          <div className={styles.kpiHead}>
-            <span className={styles.kpiLabel}>Approved Receipts</span>
-            <CheckCircle2 size={16} color="#137333" />
+        <div className={dash.stat}>
+          <span className={`${dash.statIcon} ${dash.iconApproved}`}>
+            <CheckCircle2 size={17} aria-hidden />
+          </span>
+          <span className={dash.statLabel}>Approved receipts</span>
+          <div className={dash.statValueRow}>
+            <span className={dash.statValue}>{now.approved}</span>
+            <Change pct={change(now.approved, before.approved)} />
           </div>
-          <div className={styles.kpiValue}>{approvedCount} Receipts</div>
         </div>
 
-        {/* Pending Approvals */}
-        <div className={styles.kpiCard}>
-          <div className={styles.kpiHead}>
-            <span className={styles.kpiLabel}>Pending Approvals</span>
-            <AlertCircle size={16} color="#F59E0B" />
+        <div className={dash.stat}>
+          <span className={`${dash.statIcon} ${dash.iconPending}`}>
+            <Clock size={17} aria-hidden />
+          </span>
+          <span className={dash.statLabel}>Waiting for approval</span>
+          <div className={dash.statValueRow}>
+            <span className={dash.statValue}>{pendingCount}</span>
           </div>
-          <div className={`${styles.kpiValue} ${pendingCount > 0 ? styles.kpiValueWarning : ''}`}>
-            {pendingCount} Pending
-          </div>
-          <div className={styles.kpiSub}>
-            <Link href="/approvals" className={styles.kpiLink}>
-              Review queue →
-            </Link>
-          </div>
+          {pendingCount > 0 && (
+            <span className={dash.statSub}>
+              <Link href="/approvals">Review them →</Link>
+            </span>
+          )}
         </div>
       </div>
+
+      {/* Spending over time */}
+      <section className={dash.chartCard} aria-labelledby="spending-title">
+        <div className={dash.chartHead}>
+          <h2 id="spending-title" className={dash.chartTitle}>Expenses</h2>
+          <div className={dash.chartTotal}>{money(now.expenses)}</div>
+          <div className={dash.chartNote}>
+            Approved, {rangeLabel}, {range === 90 ? 'per week' : 'per day'}
+          </div>
+        </div>
+        <SpendingChart
+          points={series}
+          format={moneyShort}
+          description={`Approved expenses ${range === 90 ? 'per week' : 'per day'}, ${rangeLabel}. Total ${money(now.expenses)}.`}
+        />
+      </section>
 
       {/* Transactions */}
       <div className={styles.dataCard}>
         <div className={styles.dataCardHead}>
-          <h2 className={styles.dataCardTitle}>Transactions</h2>
+          <h2 className={styles.dataCardTitle}>Receipts</h2>
           <div className={styles.dataCardSub}>Tap a receipt to see its photo, line items and VAT</div>
         </div>
 
@@ -211,9 +257,17 @@ export default function DashboardHomePage() {
                       </td>
                       <td>
                         {hasTin ? (
-                          <span className={styles.tinOk}>
-                            <ShieldCheck size={13} /> {r.vendorTin}
-                          </span>
+                          r.supplierCheck ? (
+                            // Checked through CamDX: the tax ID, and what GDT said about it.
+                            <div className={dash.tinCell}>
+                              <span className={styles.cellSub}>{r.vendorTin}</span>
+                              <SupplierCheckTag check={r.supplierCheck} />
+                            </div>
+                          ) : (
+                            <span className={styles.tinOk}>
+                              <ShieldCheck size={13} /> {r.vendorTin}
+                            </span>
+                          )
                         ) : (
                           <span className={styles.tinNone}>Unregistered</span>
                         )}
