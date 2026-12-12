@@ -242,8 +242,10 @@ def update_receipt(
         update_data = {}
         if new_status:
             update_data["status"] = new_status
-            if new_status == "APPROVED":
-                update_data["approved_by_id"] = current_user.id
+            # Who approved it, and why it was rejected, only while that's still its status.
+            update_data["approved_by_id"] = current_user.id if new_status == "APPROVED" else None
+            if new_status != "REJECTED":
+                update_data["rejection_reason"] = None
         if payload.rejectionReason is not None:
             update_data["rejection_reason"] = payload.rejectionReason
 
@@ -330,10 +332,13 @@ def update_receipt(
         rec.vat = payload.vat
         rec.amount_excl_vat = max(0.0, rec.total - payload.vat)
 
-    if new_status:
+    if new_status and new_status != rec.status:
+        # Decided again (or sent back to waiting): who approved it, and why it was rejected,
+        # only while that's still its status.
         rec.status = new_status
-        if new_status == "APPROVED":
-            rec.approved_by_id = current_user.id
+        rec.approved_by_id = current_user.id if new_status == "APPROVED" else None
+        if new_status != "REJECTED":
+            rec.rejection_reason = None
     if payload.rejectionReason is not None:
         rec.rejection_reason = payload.rejectionReason
 
