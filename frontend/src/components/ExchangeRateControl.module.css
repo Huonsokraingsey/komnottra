@@ -1,0 +1,91 @@
+/* The workspace exchange rate: NBC live or your own (Dashboard card and Settings). */
+
+.control {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.modes {
+  background: var(--surface-muted);
+  padding: 3px;
+  border-radius: 24px;
+  display: flex;
+  align-items: center;
+}
+
+.mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.mode:disabled {
+  cursor: not-allowed;
+}
+
+.modeActive {
+  background: var(--brand);
+  color: var(--surface);
+}
+
+.rateBox {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.rateBox:focus-within {
+  border-color: var(--brand);
+}
+
+.rateBoxLive {
+  background: var(--surface-muted);
+}
+
+.rateLabel {
+  color: var(--text-3);
+  font-weight: 700;
+}
+
+.rateInput {
+  width: 64px;
+  border: none;
+  background: transparent;
+  font-weight: 800;
+  font-size: 13px;
+  color: var(--brand);
+  text-align: right;
+  outline: none;
+}
+
+.rateInput:read-only {
+  cursor: default;
+}
+
+.caption {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-3);
+}

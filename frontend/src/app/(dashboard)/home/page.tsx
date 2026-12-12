@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import {
   Camera,
@@ -20,6 +20,7 @@ import styles from '@/styles/dashboard.module.css';
 import { formatDisplayDate } from '@/lib/dateUtils';
 import { ReceiptRowList, statusTagClass, statusLabel, formatAmount } from '@/components/ReceiptRowList';
 import { ShopName } from '@/components/ShopName';
+import ExchangeRateControl from '@/components/ExchangeRateControl';
 
 const usd = (n: number) =>
   `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -33,10 +34,6 @@ export default function DashboardHomePage() {
   // Owner actions (approve, edit, change settings) are off in a locked workspace: view and export only.
   const isOwner = currentUser?.role === 'OWNER' && !currentUser?.workspaceLocked;
   const updateWorkspace = useUpdateWorkspace();
-
-  // The rate box keeps what's typed and saves when you leave it or press Enter.
-  const [rateDraft, setRateDraft] = useState<string>(String(exchangeRate));
-  useEffect(() => setRateDraft(String(exchangeRate)), [exchangeRate]);
 
   // Totals use approved receipts only, converted at the active rate
   const approved = receipts.filter((r) => r.status === 'APPROVED');
@@ -67,16 +64,6 @@ export default function DashboardHomePage() {
   const setBaseCurrency = (currency: 'KHR' | 'USD') => {
     if (!isOwner || currency === workspaceSettings.baseCurrency) return;
     updateWorkspace.mutate({ baseCurrency: currency }, { onError: onSaveError });
-  };
-
-  const saveExchangeRate = () => {
-    const rate = parseFloat(rateDraft);
-    if (!Number.isFinite(rate) || rate < 1) {
-      setRateDraft(String(exchangeRate)); // not a valid rate: put the saved one back
-      return;
-    }
-    if (rate === exchangeRate) return;
-    updateWorkspace.mutate({ exchangeRate: rate, rateMode: 'MANUAL' }, { onError: onSaveError });
   };
 
   const baseCurrency = workspaceSettings.baseCurrency === 'USD' ? 'USD' : 'KHR';
@@ -123,25 +110,8 @@ export default function DashboardHomePage() {
             </button>
           </div>
 
-          {/* Live Rate Box */}
-          <div className={styles.liveRateBox}>
-            <span className={styles.rateLabel}>1$ =</span>
-            <input
-              type="number"
-              aria-label="Exchange rate in riel per US dollar"
-              inputMode="decimal"
-              value={rateDraft}
-              onChange={(e) => setRateDraft(e.target.value)}
-              onBlur={saveExchangeRate}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-              }}
-              disabled={!isOwner}
-              title={isOwner ? undefined : 'Only workspace owners can change this'}
-              className={styles.rateInput}
-            />
-            <span className={styles.rateSymbol}>៛</span>
-          </div>
+          {/* Rate: NBC live or the owner's own (saved straight away) */}
+          <ExchangeRateControl canEdit={isOwner} onNotice={setSettingsNotice} />
         </div>
       </div>
 

@@ -119,12 +119,22 @@ export interface MyInvite {
   expiresAt?: string | null;
 }
 
+/** The National Bank of Cambodia's official USD->KHR rate, as last fetched. */
+export interface NbcRate {
+  rate: number;
+  date: string; // YYYY-MM-DD: the day NBC set it for
+  source: string;
+  fetchedAt: string;
+}
+
 export interface WorkspaceSettings {
   id?: string;
   name: string;
   baseCurrency: 'KHR' | 'USD';
   exchangeRate: number;
-  rateMode: string;
+  /** NBC_AUTO: follows the NBC rate ("NBC live"). MANUAL: the owner's own rate. */
+  rateMode: 'NBC_AUTO' | 'MANUAL';
+  nbcRate?: NbcRate | null;
   flagMissingTin: boolean;
   // Company details printed on GDT reports
   companyTin?: string;

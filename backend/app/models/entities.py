@@ -347,3 +347,20 @@ class ExchangeLog(Base):
     ok = Column(Boolean, nullable=False, default=False)
     summary = Column(String, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+
+class FxRate(Base):
+    """
+    The NBC official exchange rate, one row per currency pair and day, as published.
+    Workspaces on "NBC live" (rate_mode NBC_AUTO) use the latest; kept so a day's rate
+    can be looked up later.
+    """
+    __tablename__ = "fx_rates"
+    __table_args__ = (UniqueConstraint("pair", "rate_date", name="uq_fx_rates_pair_date"),)
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    pair = Column(String, nullable=False)  # e.g. USD/KHR: riel per dollar
+    rate = Column(Float, nullable=False)
+    rate_date = Column(Date, nullable=False, index=True)  # the day NBC set this rate for
+    source = Column(String, nullable=False)  # who set it, e.g. NBC
+    fetched_at = Column(DateTime, default=datetime.utcnow, nullable=False)  # last confirmed
