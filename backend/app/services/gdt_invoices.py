@@ -225,6 +225,7 @@ def _receipt_from(ctx: WorkspaceContext, view: Dict[str, Any]) -> Receipt:
             "warning": None,
             "reviewed": True,
             "rotations": {},
+            "documentType": "tax_invoice",
             "source": {
                 "kind": "gdt_einvoice",
                 "documentId": view["id"],

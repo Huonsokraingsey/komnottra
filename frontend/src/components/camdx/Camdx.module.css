@@ -554,3 +554,274 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* VAT refund tab */
+
+.vatHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.monthPick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.monthPick select {
+  width: auto;
+  min-width: 130px;
+}
+
+.vatGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.vatSide {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.clickRow {
+  cursor: pointer;
+}
+
+.expand {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.expand:hover {
+  background: var(--surface-muted);
+}
+
+.detailRow td {
+  background: var(--surface-muted);
+}
+
+.vatChecks ul {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vatChecks li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: start;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.vatChecks li svg {
+  margin-top: 2px;
+}
+
+.vatChecks b {
+  margin-right: 4px;
+}
+
+.checkOk svg,
+svg.checkOk {
+  color: var(--success);
+}
+
+.checkWarn svg {
+  color: var(--warning);
+}
+
+.checkFail svg {
+  color: var(--danger);
+}
+
+.checkSource {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--brand);
+  background: var(--brand-tint);
+  border-radius: 999px;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+
+.vatFix {
+  margin: 8px 0 2px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.vatFix a {
+  color: var(--brand);
+  font-weight: 700;
+}
+
+.boxes {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.boxes thead th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-3);
+  padding: 10px 4px 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.boxes tbody th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--text-2);
+  padding: 6px 4px;
+}
+
+.boxes td {
+  padding: 6px 4px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.boxesResult th,
+.boxesResult td {
+  border-top: 1px dashed var(--border);
+}
+
+.boxCell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.boxNo {
+  font-size: 10px;
+  font-weight: 800;
+  color: #fff;
+  background: var(--brand);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+
+.boxAmount {
+  font-weight: 800;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.boxNil {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-3);
+  letter-spacing: 0.04em;
+}
+
+.fileButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.timeline li {
+  position: relative;
+  padding-left: 20px;
+}
+
+.timeline li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  background: var(--surface);
+}
+
+.timeline li.timelineDone::before {
+  border-color: var(--success);
+  background: var(--success);
+}
+
+.timeline b {
+  color: var(--ink);
+  margin-right: 4px;
+}
+
+.timeline code {
+  font-size: 11.5px;
+  background: var(--surface-muted);
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+
+.results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+}
+
+.results li {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.results li svg {
+  margin-top: 2px;
+  flex: none;
+}
+
+.disclaimer {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-3);
+  line-height: 1.5;
+}
+
+@media (max-width: 1100px) {
+  .vatGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

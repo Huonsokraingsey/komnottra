@@ -1,16 +1,18 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { BadgePercent, BookOpenCheck, IdCard, Lock } from 'lucide-react';
+import { BadgePercent, BookOpenCheck, IdCard, Lock, ReceiptText } from 'lucide-react';
 import { useCurrentUser } from '@/hooks/useSession';
 import styles from '@/styles/dashboard.module.css';
 import dash from '@/components/dashboard/Dashboard.module.css';
 import { InvoicesTab } from '@/components/camdx/InvoicesTab';
+import { VatTab } from '@/components/camdx/VatTab';
 import { PricesTab } from '@/components/camdx/PricesTab';
 import { PassportTab } from '@/components/camdx/PassportTab';
 import c from '@/components/camdx/Camdx.module.css';
 
 const TABS = [
+  { id: 'vat', label: 'VAT refund', icon: ReceiptText },
   { id: 'invoices', label: 'GDT invoices', icon: BookOpenCheck },
   { id: 'prices', label: 'Fair price', icon: BadgePercent },
   { id: 'passport', label: 'Credit passport', icon: IdCard },
@@ -21,11 +23,11 @@ const isTab = (v: string): v is Tab => TABS.some((t) => t.id === v);
 
 /**
  * CamDX data: government records put to work for the business. Owners only, since it's
- * the company's own tax record. The open tab follows the URL hash (#prices…).
+ * the company's own tax record. The open tab follows the URL hash (#vat, #prices…).
  */
 export default function CamdxPage() {
   const { currentUser } = useCurrentUser();
-  const [tab, setTab] = useState<Tab>('invoices');
+  const [tab, setTab] = useState<Tab>('vat');
 
   useEffect(() => {
     const fromHash = () => {
@@ -76,6 +78,7 @@ export default function CamdxPage() {
               </button>
             ))}
           </div>
+          {tab === 'vat' && <VatTab canEdit={canEdit} />}
           {tab === 'invoices' && <InvoicesTab canEdit={canEdit} />}
           {tab === 'prices' && <PricesTab />}
           {tab === 'passport' && <PassportTab canEdit={canEdit} />}
