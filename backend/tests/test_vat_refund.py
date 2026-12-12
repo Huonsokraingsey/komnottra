@@ -227,7 +227,7 @@ def test_vat_boxes_and_summary(client, camdx, team, books):
     body = get_vat(client, owner).json()
     b = body["boxes"]
     assert b["07"] == 20000 and b["08"] == 2000            # only the approved, clean line
-    assert b["13"] == 30000                                # 0% sales
+    assert b["12"] == 30000 and b["13"] == 0               # no-VAT sale to a local buyer: not an export
     assert b["14"] == 10000 and b["15"] == 1000            # 10% sales from our own SALE return
     assert b["11"] == 2000 and b["16"] == 0
     assert b["17"] == 0 and b["18"] == 1000                # not filed: shown as carried forward
@@ -360,7 +360,7 @@ def test_refund_pack(client, camdx, team, books):
     box20 = list(wb["Box 20"].iter_rows(min_row=5, values_only=True))
     assert box20[0][4] == "DOC-0201" and box20[0][7] == 2000
     box21 = list(wb["Box 21"].iter_rows(min_row=5, values_only=True))
-    assert box21[0][1] == "Lacquer box" and box21[0][6] == 30000
+    assert box21[0][1] == "Total" and box21[0][6] == 0     # no customs declarations in the sandbox
     box22 = list(wb["Box 22"].iter_rows(min_row=5, values_only=True))
     assert box22[0][4] == "DOC-0301" and box22[0][3] == 10000
 

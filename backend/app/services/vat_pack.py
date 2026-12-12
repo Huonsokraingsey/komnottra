@@ -197,15 +197,11 @@ def build_pack(view: Dict[str, Any], workspace_name: str, today: date) -> io.Byt
     # Box 21
     ws = wb.create_sheet("Box 21")
     ws["A1"], ws["A1"].font = "21  Goods or services exported on which zero rate is claimed", TITLE
-    ws["A2"], ws["A2"].font = ("Customs declarations aren't in the CamDX sandbox: attach them. "
-                               "Listed here: this month's 0% sales from your GDT sales return."), SMALL
-    zero = [d for d in sales if d.get("zeroRated")]
-    rows = [[i, ", ".join(l["description"] for l in d["lines"]) or d["ref"],
-             sum(l["qty"] for l in d["lines"]) or "", format_receipt_date(d["date"]), "Attach", "Attach", d["net"]]
-            for i, d in enumerate(zero, 1)]
+    ws["A2"], ws["A2"].font = ("Exports need customs declarations (GDCE), which aren't in the CamDX sandbox. "
+                               "Sales without VAT to buyers in Cambodia are in box 12, not here."), SMALL
     end = _table(ws, 4, ["No.", "Description of goods or services", "Quantity", "Date of export",
-                         "Customs declaration number", "Exit point", "Export value"], rows, money_cols=(7,))
-    _total(ws, end + 1, 2, {7: sum(d["net"] for d in zero)})
+                         "Customs declaration number", "Exit point", "Export value"], [], money_cols=(7,))
+    _total(ws, end + 1, 2, {7: 0})
     _widths(ws, [6, 36, 10, 14, 24, 14, 16])
 
     # Box 22
@@ -247,8 +243,8 @@ def build_pack(view: Dict[str, Any], workspace_name: str, today: date) -> io.Byt
         ["Company details up to date with MOC", "✅" if company.get("businessStatus") == "ACTIVE" else "Check",
          f"Registered as {company.get('name')} ({company.get('businessStatus')})"],
         ["Bank account in riel in the company's name", "Check", "Confirm it with GDT: Komnottra can't see it"],
-        ["Customs declarations (Box 21 exports, imports)", "Check" if zero else "–",
-         "Not in the CamDX sandbox: attach copies"],
+        ["Customs declarations (Box 21 exports, imports)", "–",
+         "Only if you export or import: not in the CamDX sandbox, attach copies"],
         ["Contracts for large purchases", "Check", "Attach if GDT asks"],
         ["Signed return and cover letter", "Check", "VAT 200 sheet and Cover letter sheet"],
     ]

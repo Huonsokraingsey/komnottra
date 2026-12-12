@@ -447,7 +447,9 @@ def boxes(lines: List[Dict[str, Any]], sales: Dict[str, Any], carried: float, ch
     b["07"] = sum(l["net"] for l in counted)
     b["08"] = sum(l["vat"] for l in counted)
     b["11"] = b["05"] + b["08"] + b["10"]
-    b["13"] = sales["zeroRated"]
+    # Sales with no VAT to buyers in Cambodia are non-taxable sales (box 12). Exports at 0%
+    # (box 13, Box 21) need customs declarations, which the CamDX sandbox doesn't have.
+    b["12"] = sales["zeroRated"]
     b["14"] = sales["taxedNet"]
     b["15"] = sales["taxedVat"]
     b["16"] = max(0.0, b["15"] - b["11"])
