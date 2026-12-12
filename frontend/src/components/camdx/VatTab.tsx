@@ -269,7 +269,7 @@ function Lines({
             {data.lines.length === 0 ? (
               <tr>
                 <td colSpan={6} className={t.empty}>
-                  No purchases this month. Scan receipts, or add invoices from the GDT invoices tab.
+                  No purchases this month. Scan your purchase receipts and tax invoices to check them.
                 </td>
               </tr>
             ) : (

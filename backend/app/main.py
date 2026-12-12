@@ -102,7 +102,6 @@ app.include_router(plans.router)
 app.include_router(billing.router)
 app.include_router(admin.router)
 app.include_router(camdx.router)
-app.include_router(camdx.provider)
 
 
 @app.get("/healthz")

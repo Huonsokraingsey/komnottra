@@ -298,9 +298,9 @@ class Receipt(Base):
     tin_request_id = Column(String, nullable=True)  # CamDX's id for the tax-registry answer
     supplier_check_json = Column(Text, nullable=True)  # the full result: message, supplier, notes
 
-    # Added from a GDT e-invoice through CamDX (app/services/gdt_invoices.py), not scanned:
-    # the MEF commercial document's id, e.g. COMMERCIAL-DOCUMENT-0018. One receipt per
-    # document per workspace, so adding it twice is impossible.
+    # The MEF commercial document (GDT e-invoice) this receipt is linked to, e.g.
+    # COMMERCIAL-DOCUMENT-0018: the VAT checks use it before matching by invoice number.
+    # One receipt per document per workspace.
     gdt_document_id = Column(String, nullable=True)
 
     workspace = relationship("Workspace", back_populates="receipts")
@@ -370,30 +370,6 @@ class FxRate(Base):
     rate_date = Column(Date, nullable=False, index=True)  # the day NBC set this rate for
     source = Column(String, nullable=False)  # who set it, e.g. NBC
     fetched_at = Column(DateTime, default=datetime.utcnow, nullable=False)  # last confirmed
-
-
-class DataGrant(Base):
-    """
-    An owner's consent for one outside organisation (a bank, a microfinance lender) to
-    read this workspace's credit passport through CamDX (app/services/credit_passport.py).
-    The consumer proves who it is with its CamDX member id and the grant's secret; only
-    a hash of the secret is kept. A grant ends at expires_at or when revoked, whichever
-    comes first, and is never deleted, so the access log keeps its meaning.
-    """
-    __tablename__ = "data_grants"
-
-    id = Column(String, primary_key=True, default=generate_uuid)
-    workspace_id = Column(String, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
-    consumer_id = Column(String, nullable=False)    # the consumer's CamDX member id, e.g. BANK-ACLEDA
-    consumer_name = Column(String, nullable=False)  # shown to the owner, e.g. ACLEDA Bank
-    scope = Column(Text, nullable=False)            # JSON list of sections, e.g. ["identity", "sales"]
-    purpose = Column(String, nullable=True)         # e.g. "Loan application"
-    secret_hash = Column(String, nullable=False, unique=True)  # sha256 of the secret
-    created_by_id = Column(String, ForeignKey("users.id"), nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    expires_at = Column(DateTime, nullable=False)
-    revoked_at = Column(DateTime, nullable=True)
-    last_used_at = Column(DateTime, nullable=True)
 
 
 class VatReturn(Base):
