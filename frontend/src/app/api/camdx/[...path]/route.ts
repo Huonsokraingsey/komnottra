@@ -11,6 +11,9 @@ import { isUuid } from '@/lib/appOrigin';
  *   POST /api/camdx/vat/<month>/withdraw
  *   POST /api/camdx/vat/lines/<receipt id>  { fixedAsset }
  *   POST /api/camdx/vat/basis               { basis }  exporter, QIP or neither
+ *   GET  /api/camdx/vat/<month>/form        Form VAT 200 filled in: fields, layout, checks
+ *   POST /api/camdx/vat/<month>/form        { fields }  the owner's changes before filing
+ *   GET  /api/camdx/vat/<month>/form/pdf    the filled form (PDF)
  */
 type Params = { params: Promise<{ path: string[] }> };
 
@@ -21,6 +24,9 @@ const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
 function postTarget(path: string[]): string | null {
   if (path.length === 2 && path[0] === 'vat' && path[1] === 'basis') return '/api/camdx/vat/basis';
+  if (path.length === 3 && path[0] === 'vat' && MONTH.test(path[1]) && path[2] === 'form') {
+    return `/api/camdx/vat/${path[1]}/form`;
+  }
   if (path.length === 3 && path[0] === 'vat' && MONTH.test(path[1]) && (path[2] === 'file' || path[2] === 'withdraw')) {
     return `/api/camdx/vat/${path[1]}/${path[2]}`;
   }
@@ -42,6 +48,18 @@ function failed(where: string, error: unknown, message: string) {
   return NextResponse.json({ success: false, error: message }, { status: 502 });
 }
 
+/** The filled Form VAT 200: a PDF, not JSON. */
+async function formPdf(period: string) {
+  const res = await fetchBackend(`/api/camdx/vat/${period}/form/pdf`, { method: 'GET' });
+  if (!res.ok) return pass(res, 'Could not build the form.');
+  const headers = new Headers({ 'Content-Type': 'application/pdf', 'Cache-Control': 'no-store' });
+  headers.set(
+    'Content-Disposition',
+    res.headers.get('content-disposition') || `attachment; filename="Form_VAT200_${period}.pdf"`
+  );
+  return new NextResponse(await res.blob(), { status: 200, headers });
+}
+
 /** The refund pack: a file, not JSON. */
 async function pack(period: string) {
   const res = await fetchBackend(`/api/camdx/vat/${period}/pack`, { method: 'GET' });
@@ -61,6 +79,20 @@ export async function GET(req: NextRequest, { params }: Params) {
       return await pack(path[1]);
     } catch (error) {
       return failed('GET /camdx/vat pack', error, 'Could not build the refund pack.');
+    }
+  }
+  if (path.length === 4 && path[0] === 'vat' && MONTH.test(path[1]) && path[2] === 'form' && path[3] === 'pdf') {
+    try {
+      return await formPdf(path[1]);
+    } catch (error) {
+      return failed('GET /camdx/vat form pdf', error, 'Could not build the form.');
+    }
+  }
+  if (path.length === 3 && path[0] === 'vat' && MONTH.test(path[1]) && path[2] === 'form') {
+    try {
+      return await pass(await fetchBackend(`/api/camdx/vat/${path[1]}/form`, { method: 'GET' }), 'Could not reach CamDX.');
+    } catch (error) {
+      return failed('GET /camdx/vat form', error, 'Could not reach CamDX.');
     }
   }
   if (path.length !== 1 || !GETS.has(path[0])) return notFound();

@@ -2,12 +2,12 @@
 VAT refund preparation from CamDX data, for workspace owners (it's the company's own tax
 record): the month's purchase lines checked against MEF and MOC records, the Form VAT 200
 boxes, filing (carry forward or a simulated refund claim) and the refund pack.
-See app/services/vat_refund.py and vat_pack.py.
+See app/services/vat_refund.py, vat_form.py and vat_pack.py.
 """
-from typing import Optional
+from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -15,7 +15,7 @@ from app.core.dependencies import WorkspaceContext, require_owner, require_unloc
 from app.core.rate_limit import CAMDX_DATA_LIMIT, limiter
 from app.database import get_db
 from app.core.billing_dates import today_kh
-from app.services import vat_pack, vat_refund
+from app.services import vat_form, vat_pack, vat_refund
 from app.services.camdx_client import CamdxError
 from app.services.camdx_records import CompanyNotFound, log_calls, require_enabled
 
@@ -122,6 +122,63 @@ def set_vat_line(receipt_id: str, body: FixedAsset, ctx: WorkspaceContext = Depe
     except vat_refund.VatError as e:
         _vat_error(e)
     return {"success": True}
+
+
+# Form VAT 200: preview, edits, PDF (app/services/vat_form.py)
+
+def _month(db: Session, ctx: WorkspaceContext, period: str, purpose: str):
+    _enabled()
+    try:
+        view, exchanges = vat_refund.month_view(db, ctx.workspace, vat_refund.valid_period(period))
+    except vat_refund.VatError as e:
+        _vat_error(e)
+    except (CompanyNotFound, CamdxError) as e:
+        _unavailable(e)
+    log_calls(db, ctx.workspace.id, exchanges, purpose)
+    db.commit()
+    return view
+
+
+@router.get("/vat/{period}/form")
+@limiter.limit(CAMDX_DATA_LIMIT)
+def vat_form_view(request: Request, period: str, ctx: WorkspaceContext = Depends(require_owner),
+                  db: Session = Depends(get_db)):
+    """The month's Form VAT 200, filled in: fields, where they go, and what to check."""
+    view = _month(db, ctx, period, "VAT form")
+    return {"success": True, **vat_form.form_view(db, ctx.workspace.id, view)}
+
+
+class FormEdits(BaseModel):
+    fields: Dict[str, Any] = Field(default_factory=dict)
+
+
+@router.post("/vat/{period}/form")
+@limiter.limit(CAMDX_DATA_LIMIT)
+def save_vat_form(request: Request, period: str, body: FormEdits,
+                  ctx: WorkspaceContext = Depends(require_unlocked_owner), db: Session = Depends(get_db)):
+    """Keep the owner's changes to the form (only what differs from Komnottra's figures)."""
+    if len(body.fields) > 2000:
+        raise HTTPException(status_code=400, detail="Too many fields.")
+    view = _month(db, ctx, period, "VAT form")
+    try:
+        edits = vat_form.save_edits(db, ctx, view, body.fields)
+    except vat_refund.VatError as e:
+        db.rollback()
+        _vat_error(e)
+    return {"success": True, "message": f"Saved. {len(edits)} field(s) differ from Komnottra's figures."
+            if edits else "Back to Komnottra's figures.", **vat_form.form_view(db, ctx.workspace.id, view)}
+
+
+@router.get("/vat/{period}/form/pdf")
+@limiter.limit(CAMDX_DATA_LIMIT)
+def vat_form_pdf(request: Request, period: str, ctx: WorkspaceContext = Depends(require_owner),
+                 db: Session = Depends(get_db)):
+    view = _month(db, ctx, period, "VAT form PDF")
+    form = vat_form.form_view(db, ctx.workspace.id, view)
+    pdf = vat_form.build_pdf(form)
+    return Response(content=pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="{form["filename"]}"',
+                             "Cache-Control": "no-store"})
 
 
 @router.get("/vat/{period}/pack")

@@ -47,7 +47,7 @@ from app.core.dependencies import WorkspaceContext
 from app.models.entities import ExchangeLog, Receipt, ReceiptPhoto, VatReturn
 from app.services.camdx_client import CamdxClient, Exchange
 from app.services.camdx_records import (
-    COMMERCIAL_DOCUMENTS, PATENTS, TAX_REGISTRATIONS, TAX_SUBMISSIONS, area_names, client, money, organisations,
+    COMMERCIAL_DOCUMENTS, PATENTS, TAX_REGISTRATIONS, TAX_SUBMISSIONS, area_list, client, money, organisations,
     own_company, parse_day,
 )
 from app.services.excel_export import parse_receipt_date
@@ -180,7 +180,7 @@ class Records:
         self.by_ref: Dict[str, List[Dict[str, Any]]] = {}
         for d in self.bought:
             self.by_ref.setdefault(_ref_key(d.get("document_ref")), []).append(d)
-        self.enterprise = _enterprise(self.orgs.get(org_id) or {}, self.company, area_names(cx, exchanges))
+        self.enterprise = _enterprise(self.orgs.get(org_id) or {}, self.company, area_list(cx, exchanges))
         self.declared: Dict[str, Dict[str, Any]] = {}
         for sub in self.submissions:
             if str(sub.get("direction") or "").upper() == "SALE":
@@ -220,10 +220,27 @@ class Records:
         return None
 
 
-def _enterprise(org: Dict[str, Any], company: Dict[str, Any], areas: Dict[str, str]) -> Dict[str, str]:
-    """Box 03 of the return, from the MOC company record (business data only, no owner details)."""
+AREA_LEVELS = {"COMMUNE": "sangkat", "DISTRICT": "district", "PROVINCE": "municipality"}
+
+
+def _enterprise(org: Dict[str, Any], company: Dict[str, Any], areas: List[Dict[str, Any]]) -> Dict[str, str]:
+    """
+    Box 03 of the return, from the MOC company record (business data only, no owner details).
+    The address's sangkat, district and municipality come from the MOP area records: the
+    company's area and its parents.
+    """
     addr = org.get("company_address") if isinstance(org.get("company_address"), dict) else {}
-    area = areas.get(org.get("area_id")) or addr.get("region_code") or ""
+    by_id = {a.get("id"): a for a in areas}
+    by_code = {a.get("code"): a for a in areas}
+    chain: Dict[str, str] = {}
+    a, steps = by_id.get(org.get("area_id")), 0
+    while a and steps < 6:
+        key = AREA_LEVELS.get(str(a.get("level") or "").upper())
+        if key and key not in chain:
+            chain[key] = a.get("name_en") or ""
+        a, steps = by_code.get(a.get("parent_code")), steps + 1
+    first = by_id.get(org.get("area_id"))
+    area = (first or {}).get("name_en") or addr.get("region_code") or ""
     parts = [f"No. {addr['house']}" if addr.get("house") else "", addr.get("street") or "", area]
     activity = org.get("main_business_activity")
     activity = activity.get("description_en") if isinstance(activity, dict) else (activity or "")
@@ -231,6 +248,11 @@ def _enterprise(org: Dict[str, Any], company: Dict[str, Any], areas: Dict[str, s
         "name": org.get("legal_name") or company.get("name") or "",
         "activity": str(activity or ""),
         "address": ", ".join(p for p in parts if p),
+        "house": str(addr.get("house") or ""),
+        "street": str(addr.get("street") or ""),
+        "sangkat": chain.get("sangkat") or (area if first and not chain else ""),
+        "district": chain.get("district", ""),
+        "municipality": chain.get("municipality", ""),
         "phone": org.get("company_telephone_number") or "",
         "email": org.get("company_email") or "",
     }

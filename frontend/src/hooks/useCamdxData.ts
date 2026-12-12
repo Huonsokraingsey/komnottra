@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/queryClient';
 import { useWorkspaceId } from '@/hooks/useSession';
 import { sendJson } from '@/lib/sendJson';
-import type { VatRefundBasis, VatResponse } from '@/components/camdx/types';
+import type { VatForm, VatRefundBasis, VatResponse } from '@/components/camdx/types';
 
 async function load<T>(path: string): Promise<T> {
   const res = await fetch(`/api/camdx/${path}`, { cache: 'no-store' });
@@ -22,6 +22,28 @@ export function useVat(period: string | null) {
     enabled: !!workspaceId,
     staleTime: 60_000,
     retry: false,
+  });
+}
+
+/** The month's Form VAT 200, filled in, with the owner's saved changes and what to check. */
+export function useVatForm(period: string) {
+  const workspaceId = useWorkspaceId();
+  return useQuery({
+    queryKey: [...queryKeys.camdx, 'vat-form', workspaceId, period],
+    queryFn: () => load<VatForm & { success: boolean }>(`vat/${period}/form`),
+    enabled: !!workspaceId,
+    staleTime: 30_000,
+    retry: false,
+  });
+}
+
+export function useSaveVatForm(period: string) {
+  const queryClient = useQueryClient();
+  const workspaceId = useWorkspaceId();
+  return useMutation({
+    mutationFn: (fields: Record<string, string>) =>
+      sendJson(`/api/camdx/vat/${period}/form`, 'POST', { fields }) as Promise<VatForm & { message: string }>,
+    onSuccess: (data) => queryClient.setQueryData([...queryKeys.camdx, 'vat-form', workspaceId, period], data),
   });
 }
 

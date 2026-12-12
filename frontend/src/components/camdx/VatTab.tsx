@@ -11,6 +11,7 @@ import {
   CircleSlash,
   Download,
   FileCheck2,
+  FileText,
   Hourglass,
   Landmark,
   Loader2,
@@ -26,6 +27,7 @@ import dash from '@/components/dashboard/Dashboard.module.css';
 import t from '@/components/table/DataTable.module.css';
 import c from './Camdx.module.css';
 import { day, month, Problem, riel, stamp } from './format';
+import { FormPreview } from './FormPreview';
 import type { VatBox, VatCheck, VatLine, VatRefundBasis, VatResponse } from './types';
 
 const STATUS = {
@@ -64,6 +66,7 @@ export function VatTab({ canEdit }: { canEdit: boolean }) {
   const { data, error, isLoading, isFetching } = useVat(period);
   const [open, setOpen] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [showForm, setShowForm] = useState(false);
   const fileVat = useFileVat();
   const withdraw = useWithdrawVat();
   const setFixed = useSetFixedAsset();
@@ -150,100 +153,107 @@ export function VatTab({ canEdit }: { canEdit: boolean }) {
         </label>
       </div>
 
-      {data.reminders.length > 0 && (
-        <div className={c.alerts}>
-          {data.reminders.map((r) => (
-            <div key={r.message} className={`${c.alert} ${r.level === 'info' ? c.alertInfo : ''}`} role="status">
-              <BellRing size={16} aria-hidden />
-              <div>{r.message}</div>
+      {showForm ? (
+        <FormPreview period={data.period} canEdit={canEdit} onClose={() => setShowForm(false)} />
+      ) : (
+        <>
+          {data.reminders.length > 0 && (
+            <div className={c.alerts}>
+              {data.reminders.map((r) => (
+                <div key={r.message} className={`${c.alert} ${r.level === 'info' ? c.alertInfo : ''}`} role="status">
+                  <BellRing size={16} aria-hidden />
+                  <div>{r.message}</div>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          )}
+
+          <div className={dash.stats}>
+            <div className={dash.stat}>
+              <span className={dash.statLabel}>Input VAT you can claim</span>
+              <div className={dash.statValueRow}>
+                <span className={`${dash.statValue} ${s.claimable ? c.statGood : ''}`}>{riel(s.claimable)}</span>
+              </div>
+              <span className={dash.statSub}>
+                box 08 · {s.lines.ok} line{s.lines.ok === 1 ? '' : 's'} passed every check
+                {s.waitingApproval ? ` · ${riel(s.waitingApproval)} waiting for approval` : ''}
+              </span>
+            </div>
+            <div className={dash.stat}>
+              <span className={dash.statLabel}>Needs fixing</span>
+              <div className={dash.statValueRow}>
+                <span className={`${dash.statValue} ${s.toFix ? c.statWarn : ''}`}>{riel(s.toFix)}</span>
+              </div>
+              <span className={dash.statSub}>
+                {s.lines.fix} line{s.lines.fix === 1 ? '' : 's'} held back · {riel(s.notCreditable)} not creditable
+              </span>
+            </div>
+            <div className={dash.stat}>
+              <span className={dash.statLabel}>Output VAT on sales</span>
+              <div className={dash.statValueRow}>
+                <span className={dash.statValue}>{riel(s.outputVat)}</span>
+              </div>
+              <span className={dash.statSub}>
+                box 15 · {data.sales.declared ? `${data.sales.invoices} invoices in your GDT sales return` : 'no sales return found'}
+              </span>
+            </div>
+            <div className={dash.stat}>
+              <span className={dash.statLabel}>{s.credit > 0 ? 'VAT credit' : 'VAT to pay'}</span>
+              <div className={dash.statValueRow}>
+                <span className={`${dash.statValue} ${s.credit > 0 ? c.statGood : s.toPay ? c.statBad : ''}`}>
+                  {riel(s.credit > 0 ? s.credit : s.toPay)}
+                </span>
+              </div>
+              <span className={dash.statSub}>
+                {s.credit > 0
+                  ? data.refund.eligible
+                    ? 'box 11 − box 15: you can ask for a refund'
+                    : `carries forward (box 18)${data.refund.eligibleFrom ? ` · refund from ${month(data.refund.eligibleFrom)}` : ''}`
+                  : 'box 15 − box 11'}{' '}
+                · due {day(data.dueDate)} on E-Filing
+              </span>
+            </div>
+          </div>
+
+          {notice && (
+            <div className={`${styles.noticeBox} ${notice.ok ? styles.noticeBoxSuccess : styles.noticeBoxError}`} role="status">
+              {notice.text}
+            </div>
+          )}
+
+          <div className={c.vatGrid}>
+            <Lines
+              data={data}
+              open={open}
+              setOpen={setOpen}
+              editable={editable}
+              onFixed={(receiptId, fixedAsset) => setFixed.mutate({ receiptId, fixedAsset })}
+            />
+
+            <div className={c.vatSide}>
+              <FormBoxes data={data} />
+              <Filing
+                data={data}
+                canEdit={canEdit}
+                busy={fileVat.isPending || withdraw.isPending}
+                onSubmit={submit}
+                onWithdraw={undo}
+                onPreview={() => setShowForm(true)}
+                basisBusy={setBasis.isPending}
+                onBasis={(basis) =>
+                  setBasis.mutate(basis, { onError: (e) => setNotice({ ok: false, text: (e as Error).message }) })
+                }
+              />
+              <PreReview data={data} />
+            </div>
+          </div>
+
+          <p className={c.disclaimer}>
+            Komnottra identifies potential VAT credits and prepares supporting records; GDT remains responsible for
+            eligibility and approval. {data.simulated.join(' ')}
+          </p>
+        </>
       )}
-
-      <div className={dash.stats}>
-        <div className={dash.stat}>
-          <span className={dash.statLabel}>Input VAT you can claim</span>
-          <div className={dash.statValueRow}>
-            <span className={`${dash.statValue} ${s.claimable ? c.statGood : ''}`}>{riel(s.claimable)}</span>
-          </div>
-          <span className={dash.statSub}>
-            box 08 · {s.lines.ok} line{s.lines.ok === 1 ? '' : 's'} passed every check
-            {s.waitingApproval ? ` · ${riel(s.waitingApproval)} waiting for approval` : ''}
-          </span>
-        </div>
-        <div className={dash.stat}>
-          <span className={dash.statLabel}>Needs fixing</span>
-          <div className={dash.statValueRow}>
-            <span className={`${dash.statValue} ${s.toFix ? c.statWarn : ''}`}>{riel(s.toFix)}</span>
-          </div>
-          <span className={dash.statSub}>
-            {s.lines.fix} line{s.lines.fix === 1 ? '' : 's'} held back · {riel(s.notCreditable)} not creditable
-          </span>
-        </div>
-        <div className={dash.stat}>
-          <span className={dash.statLabel}>Output VAT on sales</span>
-          <div className={dash.statValueRow}>
-            <span className={dash.statValue}>{riel(s.outputVat)}</span>
-          </div>
-          <span className={dash.statSub}>
-            box 15 · {data.sales.declared ? `${data.sales.invoices} invoices in your GDT sales return` : 'no sales return found'}
-          </span>
-        </div>
-        <div className={dash.stat}>
-          <span className={dash.statLabel}>{s.credit > 0 ? 'VAT credit' : 'VAT to pay'}</span>
-          <div className={dash.statValueRow}>
-            <span className={`${dash.statValue} ${s.credit > 0 ? c.statGood : s.toPay ? c.statBad : ''}`}>
-              {riel(s.credit > 0 ? s.credit : s.toPay)}
-            </span>
-          </div>
-          <span className={dash.statSub}>
-            {s.credit > 0
-              ? data.refund.eligible
-                ? 'box 11 − box 15: you can ask for a refund'
-                : `carries forward (box 18)${data.refund.eligibleFrom ? ` · refund from ${month(data.refund.eligibleFrom)}` : ''}`
-              : 'box 15 − box 11'}{' '}
-            · due {day(data.dueDate)} on E-Filing
-          </span>
-        </div>
-      </div>
-
-      {notice && (
-        <div className={`${styles.noticeBox} ${notice.ok ? styles.noticeBoxSuccess : styles.noticeBoxError}`} role="status">
-          {notice.text}
-        </div>
-      )}
-
-      <div className={c.vatGrid}>
-        <Lines
-          data={data}
-          open={open}
-          setOpen={setOpen}
-          editable={editable}
-          onFixed={(receiptId, fixedAsset) => setFixed.mutate({ receiptId, fixedAsset })}
-        />
-
-        <div className={c.vatSide}>
-          <FormBoxes data={data} />
-          <Filing
-            data={data}
-            canEdit={canEdit}
-            busy={fileVat.isPending || withdraw.isPending}
-            onSubmit={submit}
-            onWithdraw={undo}
-            basisBusy={setBasis.isPending}
-            onBasis={(basis) =>
-              setBasis.mutate(basis, { onError: (e) => setNotice({ ok: false, text: (e as Error).message }) })
-            }
-          />
-          <PreReview data={data} />
-        </div>
-      </div>
-
-      <p className={c.disclaimer}>
-        Komnottra identifies potential VAT credits and prepares supporting records; GDT remains responsible for
-        eligibility and approval. {data.simulated.join(' ')}
-      </p>
     </>
   );
 }
@@ -494,6 +504,7 @@ function Filing({
   onWithdraw,
   basisBusy,
   onBasis,
+  onPreview,
 }: {
   data: VatResponse;
   canEdit: boolean;
@@ -502,14 +513,20 @@ function Filing({
   onWithdraw: () => void;
   basisBusy: boolean;
   onBasis: (basis: VatRefundBasis | null) => void;
+  onPreview: () => void;
 }) {
   const s = data.summary;
   const r = data.refund;
   const f = data.filed;
   const pack = (
-    <a className={styles.btnSecondary} href={`/api/camdx/vat/${data.period}/pack`} download>
-      <Download size={14} aria-hidden /> Refund pack (Excel)
-    </a>
+    <div className={c.fileButtons}>
+      <button type="button" className={styles.btnSecondary} onClick={onPreview}>
+        <FileText size={14} aria-hidden /> Form VAT 200 (PDF)
+      </button>
+      <a className={styles.btnSecondary} href={`/api/camdx/vat/${data.period}/pack`} download>
+        <Download size={14} aria-hidden /> Refund pack (Excel)
+      </a>
+    </div>
   );
 
   if (!f) {
