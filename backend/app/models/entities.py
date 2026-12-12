@@ -58,6 +58,9 @@ class Workspace(Base):
     departments = Column(Text, default=DEFAULT_DEPARTMENTS_JSON)
     expense_codes = Column(Text, default=DEFAULT_CATEGORIES_JSON)
     projects = Column(Text, default='["GA-2026 General admin", "TRN-09 Staff training", "BD-2026 Business dev"]')
+    # Why this business may ask for a VAT refund in any month with a credit: EXPORTER or QIP.
+    # Empty: only after more than three months of credit in a row (Instruction 018, 2023).
+    vat_refund_basis = Column(String, nullable=True)
 
     created_at = Column(DateTime, default=datetime.utcnow)
 

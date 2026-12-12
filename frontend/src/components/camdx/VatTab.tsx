@@ -15,17 +15,18 @@ import {
   Landmark,
   Loader2,
   Send,
+  ShieldCheck,
   Undo2,
   Wrench,
 } from 'lucide-react';
-import { useFileVat, useSetFixedAsset, useVat, useWithdrawVat } from '@/hooks/useCamdxData';
+import { useFileVat, useSetFixedAsset, useSetRefundBasis, useVat, useWithdrawVat } from '@/hooks/useCamdxData';
 import { useConfirm } from '@/context/ConfirmContext';
 import styles from '@/styles/dashboard.module.css';
 import dash from '@/components/dashboard/Dashboard.module.css';
 import t from '@/components/table/DataTable.module.css';
 import c from './Camdx.module.css';
 import { day, month, Problem, riel, stamp } from './format';
-import type { VatBox, VatCheck, VatLine, VatResponse } from './types';
+import type { VatBox, VatCheck, VatLine, VatRefundBasis, VatResponse } from './types';
 
 const STATUS = {
   ok: { label: 'Claimable', chip: c.chipOk, icon: CheckCircle2 },
@@ -66,6 +67,7 @@ export function VatTab({ canEdit }: { canEdit: boolean }) {
   const fileVat = useFileVat();
   const withdraw = useWithdrawVat();
   const setFixed = useSetFixedAsset();
+  const setBasis = useSetRefundBasis();
   const confirm = useConfirm();
 
   if (isLoading) {
@@ -86,7 +88,7 @@ export function VatTab({ canEdit }: { canEdit: boolean }) {
     const ok = await confirm({
       title: refund ? `Ask GDT to refund ${riel(s.credit)}?` : `File the ${month(data.period)} return?`,
       message: refund
-        ? `${s.lines.ok} checked line(s) go in Box 20. Lines that need fixing are held back. This is a simulation: nothing is sent to GDT.`
+        ? `${data.preReview.claimed} invoice(s) go in Box 20, each already matched to GDT's records (see the pre-review). Lines that need fixing are held back. This is a simulation: nothing is sent to GDT.`
         : s.credit > 0
           ? `${riel(s.credit)} of credit carries to next month's box 05.`
           : `${riel(s.toPay)} of VAT to pay (box 16).`,
@@ -196,7 +198,12 @@ export function VatTab({ canEdit }: { canEdit: boolean }) {
             </span>
           </div>
           <span className={dash.statSub}>
-            {s.credit > 0 ? 'box 11 − box 15: refund or carry forward' : 'box 15 − box 11'} · due {day(data.dueDate)}
+            {s.credit > 0
+              ? data.refund.eligible
+                ? 'box 11 − box 15: you can ask for a refund'
+                : `carries forward (box 18)${data.refund.eligibleFrom ? ` · refund from ${month(data.refund.eligibleFrom)}` : ''}`
+              : 'box 15 − box 11'}{' '}
+            · due {day(data.dueDate)} on E-Filing
           </span>
         </div>
       </div>
@@ -224,7 +231,12 @@ export function VatTab({ canEdit }: { canEdit: boolean }) {
             busy={fileVat.isPending || withdraw.isPending}
             onSubmit={submit}
             onWithdraw={undo}
+            basisBusy={setBasis.isPending}
+            onBasis={(basis) =>
+              setBasis.mutate(basis, { onError: (e) => setNotice({ ok: false, text: (e as Error).message }) })
+            }
           />
+          <PreReview data={data} />
         </div>
       </div>
 
@@ -480,14 +492,19 @@ function Filing({
   busy,
   onSubmit,
   onWithdraw,
+  basisBusy,
+  onBasis,
 }: {
   data: VatResponse;
   canEdit: boolean;
   busy: boolean;
   onSubmit: (choice: 'REFUND' | 'CARRY_FORWARD') => void;
   onWithdraw: () => void;
+  basisBusy: boolean;
+  onBasis: (basis: VatRefundBasis | null) => void;
 }) {
   const s = data.summary;
+  const r = data.refund;
   const f = data.filed;
   const pack = (
     <a className={styles.btnSecondary} href={`/api/camdx/vat/${data.period}/pack`} download>
@@ -499,26 +516,36 @@ function Filing({
     return (
       <section className={c.panel} aria-label="File the return">
         <div>
-          <h2 className={c.panelTitle}>{s.credit > 0 ? 'Refund or carry forward' : 'File the return'}</h2>
+          <h2 className={c.panelTitle}>
+            {s.credit <= 0 ? 'File the return' : r.eligible ? 'Refund or carry forward' : 'Carry the credit forward'}
+          </h2>
           <p className={c.panelNote}>
             {s.credit > 0
-              ? `Box 11 exceeds box 15 by ${riel(s.credit)}. Ask for a refund, or keep it as credit for next month.`
+              ? r.eligible
+                ? `Box 11 exceeds box 15 by ${riel(s.credit)}. Ask for a refund, or keep it as credit for next month.`
+                : `Box 11 exceeds box 15 by ${riel(s.credit)}. It goes in box 18 and carries to next month's box 05.`
               : s.toPay > 0
                 ? `${riel(s.toPay)} of VAT to pay this month.`
                 : 'Nothing to pay or claim this month.'}
           </p>
         </div>
+        {s.credit > 0 && <RefundRule data={data} canEdit={canEdit} busy={basisBusy} onBasis={onBasis} />}
         {canEdit && (
           <div className={c.fileButtons}>
-            {s.credit > 0 && (
+            {s.credit > 0 && r.eligible && (
               <button type="button" className={styles.btnPrimary} disabled={busy} onClick={() => onSubmit('REFUND')}>
                 {busy ? <Loader2 size={14} className={styles.spin} aria-hidden /> : <Send size={14} aria-hidden />}
                 Ask for a refund · {riel(s.credit)}
               </button>
             )}
-            <button type="button" className={styles.btnSecondary} disabled={busy} onClick={() => onSubmit('CARRY_FORWARD')}>
+            <button
+              type="button"
+              className={s.credit > 0 && r.eligible ? styles.btnSecondary : styles.btnPrimary}
+              disabled={busy}
+              onClick={() => onSubmit('CARRY_FORWARD')}
+            >
               <FileCheck2 size={14} aria-hidden />
-              {s.credit > 0 ? 'Carry forward' : 'File return'}
+              {s.credit > 0 ? (r.eligible ? 'Carry forward' : `File return · carry ${riel(s.credit)} forward`) : 'File return'}
             </button>
           </div>
         )}
@@ -581,6 +608,119 @@ function Filing({
           </button>
         )}
       </div>
+    </section>
+  );
+}
+
+/** When the business may ask for a refund: exporters and QIPs any month, others after 3+ months of credit. */
+function RefundRule({
+  data,
+  canEdit,
+  busy,
+  onBasis,
+}: {
+  data: VatResponse;
+  canEdit: boolean;
+  busy: boolean;
+  onBasis: (basis: VatRefundBasis | null) => void;
+}) {
+  const r = data.refund;
+  const months = Array.from({ length: r.monthsNeeded }, (_, i) => i + 1);
+  return (
+    <div className={c.refundRule}>
+      {!r.basis && (
+        <div className={c.monthDots} aria-label={`Credit month ${r.creditMonths} of ${r.monthsNeeded}`}>
+          {months.map((m) => (
+            <span key={m} className={`${c.monthDot} ${m <= r.creditMonths ? c.monthDotOn : ''}`} />
+          ))}
+          <span className={c.monthDotsLabel}>
+            {Math.min(r.creditMonths, 99)} month{r.creditMonths === 1 ? '' : 's'} of credit in a row
+          </span>
+        </div>
+      )}
+      <p className={`${c.panelNote} ${r.eligible ? c.ruleOk : ''}`}>{r.reason}</p>
+      <label className={c.basisPick}>
+        May ask for a refund any month as
+        <select
+          className={c.input}
+          value={r.basis ?? ''}
+          disabled={!canEdit || busy || !!data.filed}
+          onChange={(e) => onBasis((e.target.value || null) as VatRefundBasis | null)}
+        >
+          <option value="">Neither: after 3+ months of credit</option>
+          {(Object.keys(data.bases) as VatRefundBasis[]).map((k) => (
+            <option key={k} value={k}>
+              {data.bases[k]}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
+  );
+}
+
+const EVIDENCE = [
+  ['tin', 'TIN active'],
+  ['invoice', 'e-invoice'],
+  ['amounts', 'amounts'],
+  ['declared', 'supplier declared'],
+  ['patent', 'patent'],
+] as const;
+
+/** For GDT's officer: what Komnottra already matched, so the desk review only has what's left. */
+function PreReview({ data }: { data: VatResponse }) {
+  const p = data.preReview;
+  return (
+    <section className={c.panel} aria-label="Pre-review for GDT">
+      <div>
+        <h2 className={c.panelTitle}>
+          <ShieldCheck size={16} aria-hidden className={c.checkOk} /> Pre-review for GDT
+        </h2>
+        <p className={c.panelNote}>
+          What GDT&apos;s officer would check by hand, already matched against GDT&apos;s own records. It goes in the
+          refund pack.
+        </p>
+      </div>
+      <div className={c.reviewStats}>
+        <div>
+          <b>
+            {p.matched} of {p.claimed}
+          </b>
+          <span>claimed invoices matched on all five checks</span>
+        </div>
+        <div>
+          <b>{p.manual}</b>
+          <span>left for manual review</span>
+        </div>
+        <div>
+          <b>{p.heldBack.count}</b>
+          <span>stopped before filing ({riel(p.heldBack.vat)} VAT)</span>
+        </div>
+      </div>
+      {p.items.length > 0 && (
+        <ul className={c.results}>
+          {p.items.map((i) => (
+            <li key={i.ref}>
+              <CheckCircle2 size={13} aria-hidden className={c.checkOk} />
+              <span>
+                <b>{i.ref}</b> {i.supplier} ({i.tin}) · {riel(i.vat)}
+                <span className={c.evidence}>
+                  {EVIDENCE.filter(([k]) => i.evidence[k]).map(([k, label]) => (
+                    <span key={k} title={i.evidence[k]}>
+                      ✓ {label}
+                    </span>
+                  ))}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className={c.panelNote}>
+        {p.checksRun} checks from {p.sources.length} CamDX source{p.sources.length === 1 ? '' : 's'}, each with its
+        request ID in the pack so GDT can re-run it. Left for GDT: the refund bank account, and customs papers for
+        imports or exports.
+      </p>
     </section>
   );
 }

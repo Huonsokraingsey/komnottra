@@ -95,6 +95,21 @@ def withdraw_vat_return(period: str, ctx: WorkspaceContext = Depends(require_unl
     return {"success": True, "message": "Withdrawn. You can change the lines and file again."}
 
 
+class RefundBasis(BaseModel):
+    basis: Optional[str] = Field(None, pattern="^(EXPORTER|QIP)$")
+
+
+@router.post("/vat/basis")
+def set_refund_basis(body: RefundBasis, ctx: WorkspaceContext = Depends(require_unlocked_owner),
+                     db: Session = Depends(get_db)):
+    """Exporter or QIP: may ask for a VAT refund in any month with a credit. None: after 3+ months."""
+    try:
+        vat_refund.set_basis(db, ctx, body.basis)
+    except vat_refund.VatError as e:
+        _vat_error(e)
+    return {"success": True, "basis": body.basis}
+
+
 class FixedAsset(BaseModel):
     fixedAsset: bool
 

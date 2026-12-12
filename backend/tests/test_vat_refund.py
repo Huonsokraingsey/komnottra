@@ -236,12 +236,23 @@ def test_vat_boxes_and_summary(client, camdx, team, books):
     s = body["summary"]
     assert s["credit"] == 1000 and s["claimable"] == 2000 and s["waitingApproval"] == 600
     assert s["lines"] == {"ok": 2, "fix": 5, "no": 6}
-    assert body["sales"]["invoices"] == 2 and body["dueDate"] == "2026-12-20"
+    assert body["sales"]["invoices"] == 2
+    assert body["dueDate"] == "2026-12-25" and body["paperDueDate"] == "2026-12-20"   # E-Filing; paper
     assert "2026-11" in body["periods"] and body["filed"] is None
     assert body["enterprise"] == {"name": "Samdech Sothearos handicraft workshop", "activity": "Other manufacturing",
                                   "address": "No. 140, Preah Norodom Blvd, Tonle Basak",
                                   "phone": "+855 12 399 414", "email": "office@samdech.test"}
-    assert any("due by 20 Dec 2026" in r["message"] for r in body["reminders"])
+    assert any("due by 25 Dec 2026 on E-Filing" in r["message"] and "20 Dec 2026 if you file on paper" in r["message"]
+               for r in body["reminders"])
+    # One month of credit, not an exporter: no refund yet, the credit carries forward
+    refund = body["refund"]
+    assert refund["eligible"] is False and refund["creditMonths"] == 1 and refund["eligibleFrom"] == "2027-02"
+    assert "more than three months in a row" in refund["reason"]
+    # The pre-review for GDT's officer: the one claimed line is matched on all five GDT checks
+    pr = body["preReview"]
+    assert pr["claimed"] == 1 and pr["matched"] == 1 and pr["manual"] == 0 and pr["claimedVat"] == 2000
+    assert set(pr["items"][0]["evidence"]) == {"tin", "invoice", "amounts", "declared", "patent"}
+    assert pr["heldBack"]["count"] == 12 and pr["sources"]
 
 
 def test_checks_are_logged(client, db, camdx, team, books):
@@ -249,6 +260,9 @@ def test_checks_are_logged(client, db, camdx, team, books):
     get_vat(client, owner)
     logs = db.query(ExchangeLog).filter(ExchangeLog.workspace_id == ws.id).all()
     assert logs and all(l.summary.startswith("VAT checks") for l in logs)
+    # A later view answered from CamDX's cache makes no request: the logged ones stand in
+    sources = vat_refund._sources(db, ws.id, [])
+    assert {x["service"] for x in sources} == {l.service for l in logs if l.ok}
 
 
 def test_owner_only_and_needs_company_tin(client, db, camdx, team):
@@ -281,9 +295,41 @@ def file(client, user, choice, period="2026-11"):
     return client.post(f"/api/camdx/vat/{period}/file", headers=auth_headers(user), json={"choice": choice})
 
 
+def set_basis(client, user, basis):
+    return client.post("/api/camdx/vat/basis", headers=auth_headers(user), json={"basis": basis})
+
+
+def test_no_refund_before_it_is_allowed(client, db, camdx, team, books):
+    owner, member, ws = team
+    res = file(client, owner, "REFUND")      # first month of credit, not an exporter
+    assert res.status_code == 400 and "Credit month 1 of 4" in res.json()["detail"]
+    assert db.query(VatReturn).count() == 0
+    assert set_basis(client, member, "EXPORTER").status_code == 403
+    assert set_basis(client, owner, "SHOP").status_code == 422
+    assert set_basis(client, owner, "QIP").status_code == 200
+    refund = get_vat(client, owner).json()["refund"]
+    assert refund["eligible"] is True and refund["basis"] == "QIP"
+    assert set_basis(client, owner, None).status_code == 200
+    assert get_vat(client, owner).json()["refund"]["eligible"] is False
+
+
+def test_refund_after_more_than_three_months_of_credit(client, db, camdx, team, books):
+    owner, _, ws = team
+    for p in ("2026-08", "2026-09", "2026-10"):
+        db.add(VatReturn(workspace_id=ws.id, period=p, choice="CARRY_FORWARD", status="FILED",
+                         boxes=json.dumps({"18": 500}), lines="[]", filed_by_id=owner.id))
+    db.commit()
+    refund = get_vat(client, owner).json()["refund"]
+    assert refund["eligible"] and refund["creditMonths"] == 4 and refund["creditSince"] == "2026-08"
+    assert refund["eligibleFrom"] == "2026-11" and refund["askBy"] == "2027-10"
+    res = file(client, owner, "REFUND")
+    assert res.status_code == 200 and res.json()["filed"]["boxes"]["17"] == 1500    # 500 carried in + 1,000
+
+
 def test_refund_claim_is_submitted_simulated(client, db, camdx, team, books):
     owner, member, ws = team
     assert file(client, member, "REFUND").status_code == 403
+    set_basis(client, owner, "EXPORTER")
     res = file(client, owner, "REFUND")
     assert res.status_code == 200, res.text
     filed = res.json()["filed"]
@@ -328,7 +374,7 @@ def test_reminder_after_months_of_credit(client, db, camdx, team, books):
     db.commit()
     body = get_vat(client, owner).json()
     assert body["boxes"]["05"] == 500
-    assert any("4 months" in r["message"] for r in body["reminders"])
+    assert any("4 months in a row: you can ask GDT for a refund" in r["message"] for r in body["reminders"])
 
 
 def test_fixed_asset_flag(client, camdx, team, books):
@@ -344,12 +390,13 @@ def test_fixed_asset_flag(client, camdx, team, books):
 
 def test_refund_pack(client, camdx, team, books):
     owner, _, _ = team
+    set_basis(client, owner, "EXPORTER")
     file(client, owner, "REFUND")
     res = client.get("/api/camdx/vat/2026-11/pack", headers=auth_headers(owner))
     assert res.status_code == 200
     assert "VAT_refund_pack_2026-11" in res.headers["content-disposition"]
     wb = load_workbook(io.BytesIO(res.content))
-    assert wb.sheetnames == ["VAT 200", "Box 20", "Box 21", "Box 22", "Checks", "Held back", "Checklist",
+    assert wb.sheetnames == ["VAT 200", "GDT pre-review", "Box 20", "Box 21", "Box 22", "Checks", "Held back", "Checklist",
                              "Cover letter"]
     form = {r[1]: r[2] for r in wb["VAT 200"].iter_rows(values_only=True) if r[1]}
     assert form["TIN"] == "TIN-0001" and form["Period covered by this return"] == "From 01/11/2026 to 30/11/2026"
@@ -363,6 +410,22 @@ def test_refund_pack(client, camdx, team, books):
     assert box21[0][1] == "Total" and box21[0][6] == 0     # no customs declarations in the sandbox
     box22 = list(wb["Box 22"].iter_rows(min_row=5, values_only=True))
     assert box22[0][4] == "DOC-0301" and box22[0][3] == 10000
+    review = [r for r in wb["GDT pre-review"].iter_rows(values_only=True)]
+    facts = {r[0]: r[1] for r in review if r[0]}
+    assert facts["Matched on all five GDT checks"] == "1 of 1" and facts["Left for manual review"] == 0
+    row = next(r for r in review if r[0] == "DOC-0201")
+    assert row[2] == "TIN-0002" and all(str(c).startswith("✅") for c in row[6:11])
+    letter = " ".join(str(r[0]) for r in wb["Cover letter"].iter_rows(values_only=True) if r[0])
+    assert "as an exporter" in letter and "1,000 riel" in letter
+
+
+def test_pack_without_refund_request(client, camdx, team, books):
+    owner, _, _ = team
+    wb = load_workbook(io.BytesIO(client.get("/api/camdx/vat/2026-11/pack", headers=auth_headers(owner)).content))
+    letter = " ".join(str(r[0]) for r in wb["Cover letter"].iter_rows(values_only=True) if r[0])
+    assert letter.startswith("No refund request this month") and "carried forward (box 18): 1,000 riel" in letter
+    amounts = {r[3]: r[4] for r in wb["VAT 200"].iter_rows(values_only=True) if r[3]}
+    assert amounts["17"] == "NIL" and amounts["18"] == 1000
 
 
 # ---------------------------------------------------------------------------
@@ -372,7 +435,20 @@ def test_refund_pack(client, camdx, team, books):
 def test_period_and_working_days():
     assert vat_refund.shift_period("2026-12", 1) == "2027-01"
     assert vat_refund.shift_period("2026-01", -1) == "2025-12"
-    assert vat_refund.due_date("2026-12") == date(2027, 1, 20)
+    assert vat_refund.due_date("2026-12") == date(2027, 1, 25)
+    assert vat_refund.due_date("2026-12", efiling=False) == date(2027, 1, 20)
+
+
+def test_refund_eligibility_rules():
+    e = vat_refund.refund_eligibility
+    assert e("2026-11", 0, 0, None, 0)["eligible"] is False                    # no credit
+    assert e("2026-11", 100, 2, None, 0)["eligible"] is False                  # month 3 of 4
+    assert e("2026-11", 100, 3, None, 0)["eligible"] is True                   # more than three months
+    assert e("2026-11", 100, 0, "EXPORTER", 0)["eligible"] is True
+    assert e("2026-11", 100, 0, None, 5000)["basis"] == "EXPORTER"            # exports this month
+    late = e("2026-11", 100, 16, None, 0)                                     # eligible since 2025-10
+    assert late["eligible"] and late["late"] and late["askBy"] == "2026-09"
+    assert e("2026-11", 100, 36, None, 0)["eligible"] is False                 # older than three years
     assert vat_refund.add_working_days(date(2026, 12, 11), 1) == date(2026, 12, 14)   # Friday → Monday
 
 

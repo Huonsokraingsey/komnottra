@@ -3,13 +3,15 @@ The refund pack: one Excel workbook laid out like GDT's Form VAT 200 (Return for
 Added Tax), plus the evidence behind it, built from the month view (vat_refund.py).
 
   VAT 200       page 1: boxes 01–18, "NIL" where a box is empty, as the form asks
+  GDT pre-review  for GDT's officer: every claimed invoice already matched (TIN, e-invoice,
+                amounts, supplier's declaration, patent) and the CamDX requests behind it
   Box 20        goods or services purchased on which a credit is claimed (fixed assets marked)
   Box 21        exports at 0% (customs declarations aren't in the CamDX sandbox)
   Box 22        goods and services supplied locally at the standard rate
   Checks        every CamDX check behind every purchase line, with its source
   Held back     purchases not claimed this month, and why
   Checklist     documents GDT asks for that Komnottra can't fetch (bank account…)
-  Cover letter  a template to sign
+  Cover letter  the refund request to sign, when the business may ask for one
 
 Komnottra prepares the records; GDT decides what is refunded. Submission is simulated.
 """
@@ -23,7 +25,7 @@ from openpyxl.utils import get_column_letter
 
 from app.core.sanitize import sanitize_excel_cell
 from app.services.excel_export import format_receipt_date
-from app.services.vat_refund import BOXES
+from app.services.vat_refund import BOXES, GDT_CHECKS
 
 BRAND = "7A222B"
 HEAD = Font(bold=True, color="FFFFFF")
@@ -77,6 +79,57 @@ def _month_range(period: str) -> str:
     nxt = date(y + (m == 12), m % 12 + 1, 1)
     last = (nxt - date.resolution).day
     return f"From 01/{m:02d}/{y} to {last:02d}/{m:02d}/{y}"
+
+
+def _dmy(iso: Any) -> str:
+    if not iso:
+        return "–"
+    y, m, d = str(iso)[:10].split("-")
+    return f"{d}/{m}/{y}"
+
+
+CHECK_NAMES = {"tin": "TIN active", "invoice": "e-invoice verified", "amounts": "Amounts match",
+               "declared": "Supplier declared it", "patent": "Supplier patent valid"}
+
+
+def _pre_review(wb: Workbook, view: Dict[str, Any]) -> None:
+    pr = view.get("preReview") or {}
+    ws = wb.create_sheet("GDT pre-review", 1)
+    ws["A1"], ws["A1"].font = "Pre-review for GDT: what's already checked", TITLE
+    ws["A2"], ws["A2"].font = ("Each claimed invoice was matched through CamDX against GDT's own records before "
+                               "filing. Re-run any check with the request IDs below."), SMALL
+    held = pr.get("heldBack") or {}
+    facts = [
+        ("Invoices claimed (Box 20)", pr.get("claimed", 0)),
+        ("VAT claimed", pr.get("claimedVat", 0)),
+        ("Matched on all five GDT checks", f"{pr.get('matched', 0)} of {pr.get('claimed', 0)}"),
+        ("Left for manual review", pr.get("manual", 0)),
+        ("Checks run this month", pr.get("checksRun", 0)),
+        ("Stopped before filing", f"{held.get('count', 0)} purchase(s), {round(held.get('vat', 0)):,} riel VAT "
+                                  f"({held.get('toFix', 0)} to fix, {held.get('notCreditable', 0)} not creditable)"),
+    ]
+    r = 3
+    for k, v in facts:
+        r += 1
+        ws.cell(row=r, column=1, value=k).font = BOLD
+        cell = ws.cell(row=r, column=2, value=_t(v))
+        if k == "VAT claimed":
+            cell.number_format = RIEL
+    rows = [[i["ref"], i["supplier"], i["tin"], i["gdtRef"] or "", i["net"], i["vat"],
+             *[("✅ " + i["evidence"][c]) if c in i["evidence"] else "–" for c in GDT_CHECKS]]
+            for i in pr.get("items") or []]
+    end = _table(ws, r + 2, ["Invoice no.", "Supplier", "TIN", "GDT e-invoice", "Value excl. VAT", "VAT",
+                             *[CHECK_NAMES[c] for c in GDT_CHECKS]], rows, money_cols=(5, 6))
+    r = end + 2
+    ws.cell(row=r, column=1, value="CamDX requests behind these checks").font = BOLD
+    end = _table(ws, r + 1, ["Source", "Request ID", "Result"],
+                 [[x["service"], x["requestId"] or "", x["summary"]] for x in pr.get("sources") or []])
+    r = end + 2
+    ws.cell(row=r, column=1, value="Left for GDT").font = BOLD
+    for item in pr.get("leftForGdt") or []:
+        r += 1
+        ws.cell(row=r, column=1, value=_t("• " + item))
+    _widths(ws, [30, 34, 14, 16, 16, 14, 30, 30, 34, 34, 34])
 
 
 def _form_page(wb: Workbook, view: Dict[str, Any], b: Dict[str, float], filed, today: date) -> None:
@@ -154,7 +207,8 @@ def _form_page(wb: Workbook, view: Dict[str, Any], b: Dict[str, float], filed, t
             (filed or {}).get("choice"), "Not filed yet")),
         ("Reference No.", (filed or {}).get("reference") or "–"),
         ("Decision expected by", (filed or {}).get("decisionDue") or "–"),
-        ("Return due by", view.get("dueDate")),
+        ("Return due by", f"{_dmy(view.get('dueDate'))} on E-Filing; {_dmy(view.get('paperDueDate'))} on paper"),
+        ("Refund", (view.get("refund") or {}).get("reason") or "–"),
         ("Prepared on", today.isoformat()),
     ]
     for k, v in official:
@@ -175,10 +229,12 @@ def build_pack(view: Dict[str, Any], workspace_name: str, today: date) -> io.Byt
     company, period, filed = view["company"], view["period"], view.get("filed")
     b = filed["boxes"] if filed else view["boxes"]
     claimed = [l for l in view["lines"] if l["counts"]]
+    refund = view.get("refund") or {}
     held = [l for l in view["lines"] if not l["counts"]]
     sales = view["sales"]["documents"]
     wb = Workbook()
     _form_page(wb, view, b, filed, today)
+    _pre_review(wb, view)
 
     # Box 20
     ws = wb.create_sheet("Box 20")
@@ -245,27 +301,45 @@ def build_pack(view: Dict[str, Any], workspace_name: str, today: date) -> io.Byt
         ["Bank account in riel in the company's name", "Check", "Confirm it with GDT: Komnottra can't see it"],
         ["Customs declarations (Box 21 exports, imports)", "–",
          "Only if you export or import: not in the CamDX sandbox, attach copies"],
+        ["Purchase and sales journals for the credit months", "✅", "Box 20 and Box 22 sheets; full books in Komnottra"],
+        ["VAT returns for every month of the credit", "Check",
+         f"Credit since {refund.get('creditSince') or period}: attach those months' returns"],
         ["Contracts for large purchases", "Check", "Attach if GDT asks"],
-        ["Signed return and cover letter", "Check", "VAT 200 sheet and Cover letter sheet"],
+        ["Signed and stamped return and refund request", "Check" if refund.get("eligible") else "–",
+         "VAT 200 sheet and Cover letter sheet" if refund.get("eligible") else "No refund request this month"],
     ]
     _table(ws, 3, ["Document", "Status", "Note"], rows)
     _widths(ws, [46, 10, 70])
 
-    # Cover letter
+    # Cover letter: only a refund request when the business may ask for one
     ws = wb.create_sheet("Cover letter")
-    amount = b.get("17") or b.get("18") or 0
-    letter = [
-        "To: The Director General, General Department of Taxation",
-        f"Subject: Request for VAT refund, period {period}",
-        "",
-        f"{company.get('name') or workspace_name} (TIN {company.get('tin')}) requests the refund of "
-        f"{round(amount):,} riel of input tax credit for {period}, as declared in box 17 of Form VAT 200.",
-        f"The {len(claimed)} purchase invoice(s) claimed are listed in Box 20, each checked against GDT's "
-        "e-invoice records and the suppliers' declarations.",
-        "Supporting documents are attached as listed in the checklist.",
-        "",
-        "Signed: ______________________   Name: ______________________   Date: ____________",
-    ]
+    amount = b.get("17") or (view["summary"]["credit"] if refund.get("eligible") else 0)
+    basis = {"EXPORTER": "as an exporter", "QIP": "as a qualified investment project"}.get(refund.get("basis"),
+             f"having carried an input tax credit for {refund.get('creditMonths')} consecutive months")
+    if not refund.get("eligible"):
+        letter = [
+            "No refund request this month.",
+            "",
+            refund.get("reason") or "",
+            "",
+            f"File the {period} return with the credit carried forward (box 18): "
+            f"{round(b.get('18') or 0):,} riel.",
+        ]
+    else:
+        letter = [
+            "To: The Director General, General Department of Taxation",
+            f"Subject: Request for VAT refund, period {period}",
+            "",
+            f"{company.get('name') or workspace_name} (TIN {company.get('tin')}), {basis}, requests the refund of "
+            f"{round(amount):,} riel of input tax credit for {period}, as declared in box 17 of Form VAT 200, "
+            "under Prakas 576 MEF.Prk (19 June 2018) and Instruction 018 (8 August 2023).",
+            f"The {len(claimed)} purchase invoice(s) claimed are listed in Box 20. Each has been matched to GDT's "
+            "e-invoice records and the supplier's own sales declaration: see the GDT pre-review sheet.",
+            "Please pay the refund into the company's riel bank account registered with GDT.",
+            "Supporting documents are attached as listed in the checklist.",
+            "",
+            "Signed: ______________________   Name: ______________________   Date: ____________   (company seal)",
+        ]
     for i, line in enumerate(letter, 1):
         ws.cell(row=i, column=1, value=_t(line)).alignment = Alignment(wrap_text=True)
     _widths(ws, [110])

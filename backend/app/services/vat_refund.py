@@ -23,6 +23,15 @@ makes it "fix" (held back until someone fixes it), and a line that passes everyt
 Check 5 reads other companies' sales returns. Only GDT can do that in real life: the demo
 runs it on the sandbox's synthetic data, and the page says "in production, GDT runs this".
 
+When a refund may be asked (Instruction 018 MEF.GDT, 8 Aug 2023; Prakas 576, 19 Jun 2018):
+exporters and qualified investment projects (QIP) in any month with a credit; everyone else
+once the credit has lasted more than three months in a row. Ask within 3–6 months of that,
+and within a year, or GDT's 40-working-day timeline no longer applies. Before then the credit
+is carried forward (box 18), so the return never asks for what the rules don't allow.
+
+The pre-review (pre_review) is for GDT's officer: what Komnottra already matched for every
+claimed invoice, and the CamDX requests behind it, so the desk review only has what's left.
+
 This prepares records; GDT decides what is refunded.
 """
 import json
@@ -35,7 +44,7 @@ from sqlalchemy.orm import Session
 
 from app.core.billing_dates import today_kh
 from app.core.dependencies import WorkspaceContext
-from app.models.entities import Receipt, ReceiptPhoto, VatReturn
+from app.models.entities import ExchangeLog, Receipt, ReceiptPhoto, VatReturn
 from app.services.camdx_client import CamdxClient, Exchange
 from app.services.camdx_records import (
     COMMERCIAL_DOCUMENTS, PATENTS, TAX_REGISTRATIONS, TAX_SUBMISSIONS, area_names, client, money, organisations,
@@ -47,8 +56,17 @@ from app.services.supplier_check import names_match, normalize_tin
 OK, FIX, NO = "ok", "fix", "no"
 LINE_STATUSES = ("PENDING", "APPROVED")   # drafts are private to the scanner; rejected ones are out
 REFUND, CARRY_FORWARD = "REFUND", "CARRY_FORWARD"
-WORKING_DAYS_TO_DECIDE = 40               # GDT's target when a claim is complete
-DUE_DAY = 20                              # the return is due by the 20th of the next month
+WORKING_DAYS_TO_DECIDE = 40               # GDT's target when a claim is complete (Prakas 576)
+DUE_DAY_EFILING = 25                      # monthly return filed on E-Filing (and paid online): the 25th
+DUE_DAY_PAPER = 20                        # on paper: the 20th of the next month
+CREDIT_MONTHS_TO_ASK = 4                  # "input VAT credits for more than three consecutive months"
+ASK_WITHIN_MONTHS = 12                    # after that, GDT's refund timeline no longer applies
+CREDIT_EXPIRES_MONTHS = 36                # credits older than three years (N-3) aren't refunded
+BASES = {
+    "EXPORTER": "Exporter (main activity is exports)",
+    "QIP": "Qualified investment project (QIP)",
+}
+GDT_CHECKS = ("tin", "invoice", "amounts", "declared", "patent")   # what GDT's desk review verifies
 VAT_RATE = 0.10
 
 # Box meanings as printed on GDT's Form VAT 200 (Return for Value Added Tax).
@@ -99,9 +117,10 @@ def shift_period(period: str, months: int) -> str:
     return f"{n // 12:04d}-{n % 12 + 1:02d}"
 
 
-def due_date(period: str) -> date:
+def due_date(period: str, efiling: bool = True) -> date:
+    """Komnottra prepares the return for E-Filing, so the 25th; on paper it's the 20th."""
     nxt = shift_period(period, 1)
-    return date(int(nxt[:4]), int(nxt[5:7]), DUE_DAY)
+    return date(int(nxt[:4]), int(nxt[5:7]), DUE_DAY_EFILING if efiling else DUE_DAY_PAPER)
 
 
 def add_working_days(start: date, days: int) -> date:
@@ -479,27 +498,120 @@ def _long(d: date) -> str:
     return f"{d.day} {d.strftime('%b %Y')}"
 
 
-def _reminders(period: str, credit: float, months_carried: int, filed: Optional[VatReturn], today: date):
+def refund_eligibility(period: str, credit: float, months_carried: int, basis: Optional[str],
+                       exports: float) -> Dict[str, Any]:
+    """May this month's return ask for a refund (box 17), or must the credit carry forward (box 18)?"""
+    months = months_carried + 1 if credit > 0 else 0
+    first = shift_period(period, -months_carried) if credit > 0 else None
+    if exports > 0 and basis not in BASES:
+        basis = "EXPORTER"
+    out = {"eligible": False, "basis": basis if basis in BASES else None, "creditMonths": months,
+           "monthsNeeded": CREDIT_MONTHS_TO_ASK, "creditSince": first, "eligibleFrom": None, "askBy": None,
+           "late": False, "reason": ""}
+    if credit <= 0:
+        out["reason"] = "No VAT credit this month, so there's nothing to refund."
+        return out
+    if months > CREDIT_EXPIRES_MONTHS:
+        out["reason"] = ("This credit is more than three years old. GDT doesn't refund credits older than "
+                         "three years.")
+        return out
+    if basis in BASES:
+        out.update(eligible=True, eligibleFrom=period,
+                   reason=f"As an {'exporter' if basis == 'EXPORTER' else 'approved investment project (QIP)'}, "
+                          "you can ask for a refund in any month with a VAT credit.")
+        return out
+    eligible_from = shift_period(first, CREDIT_MONTHS_TO_ASK - 1)
+    ask_by = shift_period(eligible_from, ASK_WITHIN_MONTHS - 1)
+    out.update(eligibleFrom=eligible_from, askBy=ask_by)
+    if months < CREDIT_MONTHS_TO_ASK:
+        out["reason"] = (f"Credit month {months} of {CREDIT_MONTHS_TO_ASK}. You can ask for a refund once you've had "
+                         f"a VAT credit for more than three months in a row: from the {eligible_from} return, if "
+                         "the credit is still there. Until then it carries forward (box 18).")
+    elif period > ask_by:
+        out.update(eligible=True, late=True,
+                   reason=f"You've had a VAT credit for {months} months in a row. You can still ask, but after a "
+                          f"year GDT's {WORKING_DAYS_TO_DECIDE}-working-day timeline no longer applies.")
+    else:
+        out.update(eligible=True,
+                   reason=f"You've had a VAT credit for {months} months in a row, so you can ask for a refund. "
+                          f"Ask by the {ask_by} return to keep GDT's {WORKING_DAYS_TO_DECIDE}-working-day timeline.")
+    return out
+
+
+def _sources(db: Session, workspace_id: str, exchanges: List[Exchange]) -> List[Dict[str, Any]]:
+    """
+    The CamDX request behind each source: this call's, or (when CamDX answered from the cache,
+    so no request was made) the latest one logged for these VAT checks.
+    """
+    out: Dict[str, Dict[str, Any]] = {}
+    for e in exchanges:
+        if e.ok and e.service not in out:
+            out[e.service] = {"service": e.service, "requestId": e.request_id, "summary": e.summary, "at": None}
+    logged = (db.query(ExchangeLog)
+              .filter(ExchangeLog.workspace_id == workspace_id, ExchangeLog.ok.is_(True),
+                      ExchangeLog.direction == "outgoing", ExchangeLog.summary.like("VAT %"))
+              .order_by(ExchangeLog.created_at.desc()).limit(200).all())
+    for row in logged:
+        if row.service not in out:
+            out[row.service] = {"service": row.service, "requestId": row.request_id,
+                                "summary": row.summary.split(": ", 1)[-1],
+                                "at": row.created_at.isoformat() + "Z" if row.created_at else None}
+    return sorted(out.values(), key=lambda x: x["service"])
+
+
+def pre_review(lines: List[Dict[str, Any]], sources: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """What GDT's desk review would check by hand, already done: for GDT's officer."""
+    def level(line, code):
+        return next((c["level"] for c in line["checks"] if c["code"] == code), None)
+
+    claimed = [l for l in lines if l["counts"]]
+    matched = [l for l in claimed if all(level(l, code) == "ok" for code in GDT_CHECKS)]
+    held = [l for l in lines if not l["counts"]]
+    return {
+        "claimed": len(claimed),
+        "claimedVat": sum(l["vat"] for l in claimed),
+        "matched": len(matched),
+        "manual": len(claimed) - len(matched),
+        "checksRun": sum(len(l["checks"]) for l in lines),
+        "heldBack": {"count": len(held), "vat": sum(l["vat"] for l in held),
+                     "toFix": sum(1 for l in held if l["status"] == FIX),
+                     "notCreditable": sum(1 for l in held if l["status"] == NO)},
+        "items": [{
+            "ref": l["ref"], "date": l["date"], "supplier": l["supplier"]["officialName"] or l["supplier"]["name"],
+            "tin": l["supplier"]["tin"], "gdtRef": l["gdtRef"], "gdtDocumentId": l["gdtDocumentId"],
+            "net": l["net"], "vat": l["vat"],
+            "evidence": {c["code"]: c["message"] for c in l["checks"] if c["code"] in GDT_CHECKS},
+        } for l in claimed],
+        "sources": sources,
+        "leftForGdt": [
+            "Confirm the refund bank account (in riel, in the company's name) is registered with GDT.",
+            "Ask for original tax invoices only if needed: every claimed invoice is already matched above.",
+            "Imports and exports: check customs declarations (not in CamDX).",
+        ],
+    }
+
+
+def _reminders(period: str, credit: float, eligibility: Dict[str, Any], filed: Optional[VatReturn], today: date):
     out = []
     due = due_date(period)
     if filed is None:
         days = (due - today).days
+        paper = _long(due_date(period, efiling=False))
         if days >= 0:
             out.append({"level": "info" if days > 5 else "warning",
-                        "message": f"This return is due by {_long(due)} ({days} day{'s' if days != 1 else ''} left)."})
+                        "message": f"This return is due by {_long(due)} on E-Filing ({days} day{'s' if days != 1 else ''} "
+                                   f"left); {paper} if you file on paper."})
         else:
-            out.append({"level": "warning", "message": f"This return was due on {_long(due)}."})
-    if credit > 0 and (filed is None or filed.choice == CARRY_FORWARD):
-        held = months_carried + 1
-        if held >= 12:
-            out.append({"level": "urgent", "message": "Your VAT credit is a year old: ask for the refund now. "
-                                                      "After 12 months the refund timelines no longer apply."})
-        elif held >= 6:
-            out.append({"level": "warning", "message": f"You've carried VAT credit for {held} months. "
-                                                       "Prepare your refund pack."})
-        elif held >= 3:
-            out.append({"level": "info", "message": f"You've carried VAT credit for {held} months. "
-                                                    "Consider asking for a refund."})
+            out.append({"level": "warning", "message": f"This return was due on {_long(due)} ({paper} on paper)."})
+    if credit > 0 and (filed is None or filed.choice == CARRY_FORWARD) and not eligibility["basis"]:
+        held = eligibility["creditMonths"]
+        if eligibility["late"]:
+            out.append({"level": "urgent", "message": "Your VAT credit has been waiting over a year since you could "
+                                                      "ask for it: ask for the refund now."})
+        elif eligibility["eligible"]:
+            out.append({"level": "warning" if held >= CREDIT_MONTHS_TO_ASK + 3 else "info",
+                        "message": f"You've had a VAT credit for {held} months in a row: you can ask GDT for a refund. "
+                                   f"Ask by the {eligibility['askBy']} return."})
     return out
 
 
@@ -537,6 +649,8 @@ def month_view(db: Session, workspace, period: Optional[str] = None, cx: Optiona
     live = boxes(lines, sales, carried, filed.choice if filed else None)
     credit = max(0.0, live["11"] - live["15"])
 
+    eligibility = refund_eligibility(period, credit, _credit_months(db, workspace.id, period),
+                                     getattr(workspace, "vat_refund_basis", None), live["13"])
     summary = {
         "claimable": live["08"],
         "waitingApproval": sum(l["vat"] for l in lines if l["status"] == OK and not l["counts"]),
@@ -553,13 +667,17 @@ def month_view(db: Session, workspace, period: Optional[str] = None, cx: Optiona
         "period": period,
         "periods": periods,
         "dueDate": due_date(period).isoformat(),
+        "paperDueDate": due_date(period, efiling=False).isoformat(),
         "lines": lines,
         "sales": sales,
         "boxes": live,
         "boxLabels": BOXES,
         "summary": summary,
         "filed": return_view(filed),
-        "reminders": _reminders(period, credit, _credit_months(db, workspace.id, period), filed, today),
+        "refund": eligibility,
+        "bases": BASES,
+        "preReview": pre_review(lines, _sources(db, workspace.id, exchanges)),
+        "reminders": _reminders(period, credit, eligibility, filed, today),
         "simulated": ["Imports (boxes 09/10) and exports need customs declarations, which aren't in the CamDX sandbox.",
                       "Submitting to GDT is simulated: the CamDX sandbox is read-only."],
     }
@@ -602,6 +720,8 @@ def file_return(db: Session, ctx: WorkspaceContext, period: str, choice: str,
     credit = view["summary"]["credit"]
     if choice == REFUND and credit <= 0:
         raise VatError("There's no VAT credit this month, so there's nothing to refund.")
+    if choice == REFUND and not view["refund"]["eligible"]:
+        raise VatError(view["refund"]["reason"])
 
     b = boxes(view["lines"], view["sales"], view["boxes"]["05"], choice)
     submitted = choice == REFUND
@@ -656,6 +776,13 @@ def withdraw(db: Session, ctx: WorkspaceContext, period: str) -> None:
     if later is not None and rec.choice == CARRY_FORWARD:
         raise VatError(f"The {later.period} return uses this month's credit. Withdraw that one first.", 409)
     db.delete(rec)
+    db.commit()
+
+
+def set_basis(db: Session, ctx: WorkspaceContext, basis: Optional[str]) -> None:
+    if basis is not None and basis not in BASES:
+        raise VatError("Choose exporter, QIP, or neither.")
+    ctx.workspace.vat_refund_basis = basis
     db.commit()
 
 

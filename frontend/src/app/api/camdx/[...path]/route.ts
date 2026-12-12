@@ -10,6 +10,7 @@ import { isUuid } from '@/lib/appOrigin';
  *   POST /api/camdx/vat/<month>/file        { choice }  carry forward or ask for a refund (simulated)
  *   POST /api/camdx/vat/<month>/withdraw
  *   POST /api/camdx/vat/lines/<receipt id>  { fixedAsset }
+ *   POST /api/camdx/vat/basis               { basis }  exporter, QIP or neither
  */
 type Params = { params: Promise<{ path: string[] }> };
 
@@ -19,6 +20,7 @@ const MONTH = /^\d{4}-\d{2}$/;
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 function postTarget(path: string[]): string | null {
+  if (path.length === 2 && path[0] === 'vat' && path[1] === 'basis') return '/api/camdx/vat/basis';
   if (path.length === 3 && path[0] === 'vat' && MONTH.test(path[1]) && (path[2] === 'file' || path[2] === 'withdraw')) {
     return `/api/camdx/vat/${path[1]}/${path[2]}`;
   }
