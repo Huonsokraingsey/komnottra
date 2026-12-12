@@ -1,18 +1,14 @@
 """
-Shared pieces for the features that use CamDX data beyond the supplier check: books from
-GDT e-invoices (gdt_invoices.py), the fair-price check (market_prices.py) and the credit
-passport (credit_passport.py).
+Shared pieces for VAT refund preparation (vat_refund.py), which uses CamDX data beyond the
+supplier check.
 
-All of them start from the workspace's own company: its TIN (Settings → company details)
+It starts from the workspace's own company: its TIN (Settings → company details)
 is looked up in the MEF tax registry to find its organisation id, which is how the other
 registries name it. Every CamDX call goes through camdx_client and is written to the
 exchange log here.
 
-Data minimisation, as in supplier_check.py: only business, tax, product and licence
-records are used, never personal records.
+Data minimisation, as in supplier_check.py: only business and tax records are used, never personal records.
 """
-import re
-import statistics
 from datetime import date
 from typing import Any, Dict, Iterable, List, Optional
 
@@ -28,10 +24,6 @@ ORGANIZATIONS = "/moc/open-api/v1/organizations"
 COMMERCIAL_DOCUMENTS = "/mef/open-api/v1/commercial-documents"
 TAX_SUBMISSIONS = "/mef/open-api/v1/tax-submissions"
 PATENTS = "/mef/open-api/v1/patents"
-PRODUCTS = "/misti/open-api/v1/products"
-INSPECTION_NOTICES = "/misti/open-api/v1/inspection-notices"
-MISTI_LICENCES = "/misti/open-api/v1/licenses"
-TOURISM_LICENCES = "/mot/open-api/v1/licenses"
 GEO_AREAS = "/mop/open-api/v1/geo-areas"
 
 
@@ -124,29 +116,3 @@ def parse_day(value: Any) -> Optional[date]:
         return date.fromisoformat(str(value)[:10])
     except (TypeError, ValueError):
         return None
-
-
-def item_key(name: Any) -> str:
-    """
-    How two line items are recognised as the same product: lower case, letters and digits
-    only, and a plural "s" dropped ("Rattan baskets" = "rattan basket"). Pack sizes stay
-    part of the name, since a wholesale lot and a single basket don't cost the same.
-    """
-    words = re.sub(r"[^a-z0-9ក-៿]+", " ", str(name or "").lower()).split()
-    return " ".join(_singular(w) for w in words)
-
-
-def _singular(w: str) -> str:
-    if len(w) <= 3 or not w.endswith("s") or w.endswith("ss"):
-        return w
-    if w.endswith("ies"):
-        return w[:-3] + "y"           # batteries → battery
-    if w.endswith(("xes", "ches", "shes", "sses")):
-        return w[:-2]                 # boxes → box, brushes → brush
-    if w.endswith("ves"):
-        return w[:-3] + "f"           # scarves → scarf
-    return w[:-1]                     # baskets → basket
-
-
-def median(values: List[float]) -> Optional[float]:
-    return statistics.median(values) if values else None
