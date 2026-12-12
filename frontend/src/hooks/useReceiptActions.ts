@@ -21,6 +21,15 @@ export interface ReceiptChanges {
   status?: 'PENDING' | 'APPROVED' | 'REJECTED';
 }
 
+/** What an owner can do with a receipt's status: decide it, or send it back to waiting. */
+export type DecisionAction = 'approve' | 'reject' | 'pending';
+
+const STATUS_FOR: Record<DecisionAction, 'APPROVED' | 'REJECTED' | 'PENDING'> = {
+  approve: 'APPROVED',
+  reject: 'REJECTED',
+  pending: 'PENDING',
+};
+
 async function send(method: 'PATCH' | 'DELETE', url: string, body?: unknown) {
   const res = await fetch(url, {
     method,
@@ -49,22 +58,22 @@ export function useUpdateReceipt() {
   });
 }
 
-/** Approve or reject one receipt (owners only). */
+/** Approve, reject or send back to waiting one receipt (owners only), whatever its status now. */
 export function useReceiptDecision() {
   const refresh = useRefreshAfterChange();
   return useMutation({
-    mutationFn: ({ id, action }: { id: string; action: 'approve' | 'reject' }) =>
-      send('PATCH', '/api/receipts', { id, status: action === 'approve' ? 'APPROVED' : 'REJECTED' }),
+    mutationFn: ({ id, action }: { id: string; action: DecisionAction }) =>
+      send('PATCH', '/api/receipts', { id, status: STATUS_FOR[action] }),
     onSuccess: () => refresh(),
   });
 }
 
-/** Approve or reject several receipts at once (owners only). */
+/** Approve, reject or send back to waiting several receipts at once (owners only). */
 export function useBatchDecision() {
   const refresh = useRefreshAfterChange();
   return useMutation({
-    mutationFn: ({ ids, action }: { ids: string[]; action: 'approve' | 'reject' }) =>
-      send('PATCH', '/api/receipts', { ids, status: action === 'approve' ? 'APPROVED' : 'REJECTED' }),
+    mutationFn: ({ ids, action }: { ids: string[]; action: DecisionAction }) =>
+      send('PATCH', '/api/receipts', { ids, status: STATUS_FOR[action] }),
     onSuccess: () => refresh(),
   });
 }
