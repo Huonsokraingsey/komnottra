@@ -290,6 +290,13 @@ class Receipt(Base):
     raw_extracted_json = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
+    # Supplier check through CamDX (app/services/supplier_check.py). Empty = never checked.
+    # tin_status: verified, mismatch, inactive, not_found or unverified.
+    tin_status = Column(String, nullable=True)
+    tin_checked_at = Column(DateTime, nullable=True)
+    tin_request_id = Column(String, nullable=True)  # CamDX's id for the tax-registry answer
+    supplier_check_json = Column(Text, nullable=True)  # the full result: message, supplier, notes
+
     workspace = relationship("Workspace", back_populates="receipts")
     claimant = relationship("User", foreign_keys=[claimant_id], back_populates="claimant_receipts")
     approved_by = relationship("User", foreign_keys=[approved_by_id], back_populates="approved_receipts")
@@ -319,3 +326,24 @@ class ReceiptPhoto(Base):
 
     workspace = relationship("Workspace", back_populates="photos")
     receipt = relationship("Receipt", back_populates="photos")
+
+
+class ExchangeLog(Base):
+    """
+    Every call Komnottra makes to CamDX (outgoing) or answers through it (incoming): who,
+    which service, when, the result and CamDX's request id. Never the data itself, never
+    personal data or images. Never edited or deleted.
+    """
+    __tablename__ = "exchange_log"
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    direction = Column(String, nullable=False)  # outgoing or incoming
+    # The workspace the call was made for (kept as text if the workspace is deleted).
+    workspace_id = Column(String, nullable=True, index=True)
+    counterparty = Column(String, nullable=False)  # e.g. MEF, MOC, MOT (or a consumer's member id)
+    service = Column(String, nullable=False)  # the route, e.g. /mef/open-api/v1/tax-registrations
+    request_id = Column(String, nullable=True)
+    status_code = Column(Integer, nullable=True)  # empty when there was no answer (timeout)
+    ok = Column(Boolean, nullable=False, default=False)
+    summary = Column(String, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)

@@ -30,6 +30,9 @@ os.environ.update({
     "CUTLUY_API_KEY": "",
     "CUTLUY_WEBHOOK_SECRET": "",
     "ADMIN_EMAILS": "",
+    # CamDX off: tests that need it turn it on with a fake registry (test_supplier_check.py).
+    "CAMDX_ENABLED": "false",
+    "CAMDX_API_TOKEN": "",
 })
 
 import pytest  # noqa: E402

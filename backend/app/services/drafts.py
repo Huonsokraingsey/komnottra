@@ -23,6 +23,7 @@ from app.core.dependencies import WorkspaceContext
 from app.models.entities import Receipt, Workspace
 from app.services.currency import calculate_receipt_amounts
 from app.services.excel_export import parse_receipt_date
+from app.services.supplier_check import result_view
 
 DRAFT = "DRAFT"
 
@@ -211,5 +212,6 @@ def draft_view(rec: Receipt) -> Dict[str, Any]:
         "qty": extras.get("qty") or 1,
         "items": extras.get("items") or [],
         "warning": extras.get("warning") or None,
+        "supplierCheck": result_view(rec),
         "scannedAt": rec.created_at.isoformat() + "Z" if rec.created_at else None,
     }
