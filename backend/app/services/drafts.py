@@ -76,6 +76,11 @@ def _set_amounts(rec: Receipt, workspace: Workspace, total: float, currency: str
     rec.amount_excl_vat = max(0.0, calc["total"] - vat)
 
 
+# Shared with gdt_invoices.py, which makes receipts from e-invoices.
+set_amounts = _set_amounts
+clean_items = _clean_items
+
+
 def new_draft(ctx: WorkspaceContext, scan: Dict[str, Any]) -> Receipt:
     """
     A draft from a read (or an empty one to fill in by hand when the read found nothing).

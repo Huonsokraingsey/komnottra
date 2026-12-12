@@ -66,6 +66,7 @@ class ReceiptItemResponse(BaseModel):
     photos: List[ReceiptPhotoOut] = []  # page 1 first
     rawExtractedJson: Optional[str] = None
     supplierCheck: Optional[Dict[str, Any]] = None  # CamDX supplier check; None = never checked
+    gdtDocumentId: Optional[str] = None  # added from this GDT e-invoice (MEF commercial document), not scanned
     # Line items, read out of rawExtractedJson so the frontend gets a ready list
     items: List[Dict[str, Any]] = []
     qty: Optional[float] = None

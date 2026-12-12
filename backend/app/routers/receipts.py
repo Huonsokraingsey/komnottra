@@ -196,6 +196,7 @@ def get_receipts(
                 photos=photo_views(r),
                 rawExtractedJson=r.raw_extracted_json,
                 supplierCheck=result_view(r),
+                gdtDocumentId=r.gdt_document_id,
                 **_line_items_from_raw(r.raw_extracted_json),
                 claimant=claimant_brief,
                 approvedBy=approved_brief,

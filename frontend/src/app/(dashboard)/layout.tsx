@@ -18,6 +18,7 @@ import {
   AlertTriangle,
   Lock,
   ShieldCheck,
+  Network,
 } from 'lucide-react';
 import { CameraProvider } from '@/context/CameraContext';
 import { ConfirmProvider } from '@/context/ConfirmContext';
@@ -48,6 +49,7 @@ const MAIN_NAV = [
 ] as const;
 
 const MORE_NAV = [
+  { href: '/camdx', label: 'CamDX data', icon: Network },
   { href: '/team', label: 'Team', icon: Users },
   { href: '/archive', label: 'Archive', icon: Archive },
 ] as const;
@@ -110,7 +112,7 @@ function ProfileMenu() {
           <WorkspaceSwitcher currentUser={currentUser} onDone={() => setOpen(false)} />
 
           <div className={styles.profileSection}>
-            {MORE_NAV.map(({ href, label, icon: Icon }) => (
+            {MORE_NAV.filter(({ href }) => href !== '/camdx' || currentUser.role === 'OWNER').map(({ href, label, icon: Icon }) => (
               <Link
                 key={href}
                 href={href}

@@ -41,6 +41,8 @@ INVITE_ACCEPT_LIMIT = "10/minute"
 WORKSPACE_CREATE_LIMIT = "5/hour"
 VERIFY_LIMIT = "30/minute"               # supplier check through CamDX
 CHECKOUT_LIMIT = "10/minute;60/hour"     # each one asks the payment provider for a QR
+CAMDX_DATA_LIMIT = "30/minute"           # e-invoices, prices, passport: each one asks CamDX
+PROVIDER_LIMIT = "30/minute"             # a lender reading a credit passport, per caller IP
 
 
 def client_ip(request: Request) -> str:
