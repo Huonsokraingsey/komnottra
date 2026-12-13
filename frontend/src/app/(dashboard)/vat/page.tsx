@@ -21,7 +21,7 @@ export default function VatPage() {
         <div>
           <h1 className={styles.pageTitle}>VAT refund</h1>
           <p className={styles.pageSubtitle}>
-            Your purchases checked against government records through CamDX, ready for Form VAT 200.
+            Claim back the VAT you paid on purchases: check your receipts, see your result, then file.
           </p>
         </div>
       </div>

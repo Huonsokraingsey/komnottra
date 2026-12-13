@@ -1,82 +1,125 @@
 'use client';
 
-import { Fragment, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   AlertTriangle,
+  ArrowRight,
   BellRing,
+  Camera,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
   CircleSlash,
   Download,
+  Eye,
   FileCheck2,
-  FileText,
+  FileSpreadsheet,
   Hourglass,
-  Landmark,
   Loader2,
+  Pencil,
   Send,
   ShieldCheck,
   Undo2,
   Wrench,
 } from 'lucide-react';
-import { useFileVat, useSetFixedAsset, useSetRefundBasis, useVat, useWithdrawVat } from '@/hooks/useCamdxData';
+import { useFileVat, useSetFixedAsset, useVat, useWithdrawVat } from '@/hooks/useCamdxData';
+import { useReceiptList } from '@/hooks/useReceipts';
 import { useConfirm } from '@/context/ConfirmContext';
+import { useUI } from '@/context/UIContext';
 import styles from '@/styles/dashboard.module.css';
-import dash from '@/components/dashboard/Dashboard.module.css';
-import t from '@/components/table/DataTable.module.css';
 import c from './Camdx.module.css';
 import { day, month, Problem, riel, stamp } from './format';
 import { FormPreview } from './FormPreview';
-import type { VatBox, VatCheck, VatLine, VatRefundBasis, VatResponse } from './types';
-
-const STATUS = {
-  ok: { label: 'Claimable', chip: c.chipOk, icon: CheckCircle2 },
-  fix: { label: 'Fix needed', chip: c.chipWarn, icon: Wrench },
-  no: { label: 'Not creditable', chip: c.chipBad, icon: CircleSlash },
-} as const;
+import { RefundTracker } from './RefundTracker';
+import type { VatBox, VatCheck, VatLine, VatResponse } from './types';
 
 const CHECK_ICON = { ok: CheckCircle2, warn: AlertTriangle, fail: CircleSlash, info: CheckCircle2 } as const;
 const CHECK_CLASS = { ok: c.checkOk, warn: c.checkWarn, fail: c.checkFail, info: c.checkOk } as const;
+/** Where each check's answer came from, in words a business owner knows. */
+const SOURCE: Record<string, string> = {
+  MEF: 'GDT records',
+  MOC: 'Ministry of Commerce',
+  MOP: 'Ministry of Planning',
+  Komnottra: 'Komnottra',
+};
 
 /** Box amounts as on Form VAT 200: an empty box reads NIL. */
 const boxValue = (n: number | undefined) => (n ? riel(n) : 'NIL');
 
-function workingDaysUntil(iso: string | null): number | null {
-  if (!iso) return null;
-  const [y, m, d] = iso.split('-').map(Number);
-  const end = Date.UTC(y, m - 1, d);
-  const now = new Date();
-  let cur = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  let n = 0;
-  while (cur < end) {
-    cur += 86_400_000;
-    const wd = new Date(cur).getUTCDay();
-    if (wd !== 0 && wd !== 6) n += 1;
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** The one thing wrong with a line, in plain words, and what to do about it. */
+function problem(line: VatLine): string {
+  const bad = line.checks.find((k) => k.level === 'fail') ?? line.checks.find((k) => k.level === 'warn');
+  if (!bad) return '';
+  const msg = bad.message;
+  switch (bad.code) {
+    case 'tin':
+      if (/No seller TIN/.test(msg)) return 'The receipt has no seller TIN. Ask the seller for a tax invoice that shows it.';
+      if (bad.level === 'fail') return "This seller's tax registration isn't active, so its VAT can't be claimed.";
+      return 'GDT doesn’t know this TIN. Check it is typed exactly as printed on the receipt.';
+    case 'name':
+      return `The shop name doesn't match the name registered for this TIN${
+        line.supplier.officialName ? ` (“${line.supplier.officialName}”)` : ''
+      }. Check the name on the receipt.`;
+    case 'invoice':
+      if (/not a tax invoice/.test(msg))
+        return 'This is a payment receipt or order, not the tax invoice. Scan the seller’s tax invoice instead.';
+      if (bad.level === 'fail') return 'GDT says this invoice was cancelled or rejected, so it can’t be claimed.';
+      if (/still/.test(msg)) return 'GDT hasn’t verified this invoice yet. Check again in a few days.';
+      return 'GDT has no record of this invoice. Check the invoice number, or ask the seller to register it with GDT.';
+    case 'amounts':
+      return 'The amounts don’t match GDT’s copy of the invoice. Check the total and the VAT on the receipt.';
+    case 'declared':
+      return 'The seller hasn’t reported this sale to GDT yet. Ask them to include it in their VAT return.';
+    case 'patent':
+      return 'The seller had no valid business patent on that date. Ask them about it before you claim.';
+    case 'document':
+      if (/No VAT/.test(msg)) return 'No VAT on this purchase, so there is nothing to claim.';
+      if (/simple receipt/.test(msg)) return 'This is a simple receipt, not a tax invoice. Ask the seller for a tax invoice.';
+      return 'The invoice number is missing. Add it from the receipt.';
+    case 'duplicate':
+      return 'This invoice is already in your books. Delete this copy.';
+    case 'month':
+      return `GDT's invoice is dated in another month. Claim it in that month's return.`;
+    default:
+      return msg;
   }
-  return n;
 }
 
 /**
- * VAT refund preparation: each purchase checked against GDT and MOC records through CamDX,
- * the month's Form VAT 200 boxes from the lines that pass, and the refund claim (simulated).
+ * VAT refund, in three steps a business owner can follow: check the receipts, see the result,
+ * file. Each purchase is checked against GDT and MOC records through CamDX; the tax-form detail
+ * (box by box, GDT's pre-review) stays folded away for whoever wants it.
  */
 export function VatTab({ canEdit }: { canEdit: boolean }) {
   const [period, setPeriod] = useState<string | null>(null);
-  const { data, error, isLoading, isFetching } = useVat(period);
-  const [open, setOpen] = useState<string | null>(null);
+  const { data, error, isLoading, isFetching, refetch } = useVat(period);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [showForm, setShowForm] = useState(false);
+  // Play the GDT cross-check step by step right after a refund is asked (not on later visits).
+  const [justAsked, setJustAsked] = useState<string | null>(null);
   const fileVat = useFileVat();
   const withdraw = useWithdrawVat();
   const setFixed = useSetFixedAsset();
-  const setBasis = useSetRefundBasis();
   const confirm = useConfirm();
+  const receipts = useReceiptList();
+  const { editingReceipt, handleOpenEditReceipt } = useUI();
+  const router = useRouter();
+
+  // After a receipt is fixed in the editor, check the month again.
+  const wasEditing = useRef(false);
+  useEffect(() => {
+    if (wasEditing.current && !editingReceipt) refetch();
+    wasEditing.current = !!editingReceipt;
+  }, [editingReceipt, refetch]);
 
   if (isLoading) {
     return (
       <div className={c.empty}>
-        <Loader2 size={18} className={styles.spin} aria-hidden /> Checking your purchases with GDT and MOC through CamDX…
+        <Loader2 size={18} className={styles.spin} aria-hidden /> Checking your receipts with GDT records…
       </div>
     );
   }
@@ -85,25 +128,40 @@ export function VatTab({ canEdit }: { canEdit: boolean }) {
   const s = data.summary;
   const filed = data.filed;
   const editable = canEdit && !filed;
+  const openReceipt = (id: string) => {
+    const r = receipts.find((x) => x.id === id);
+    if (r) handleOpenEditReceipt(r);
+    else router.push('/archive');
+  };
 
   const submit = async (choice: 'REFUND' | 'CARRY_FORWARD') => {
     const refund = choice === 'REFUND';
     const ok = await confirm({
-      title: refund ? `Ask GDT to refund ${riel(s.credit)}?` : `File the ${month(data.period)} return?`,
+      title: refund ? `Ask GDT to pay back ${riel(s.credit)}?` : `File the ${month(data.period)} return?`,
       message: refund
-        ? `${data.preReview.claimed} invoice(s) go in Box 20, each already matched to GDT's records (see the pre-review). Lines that need fixing are held back. This is a simulation: nothing is sent to GDT.`
+        ? `${data.preReview.claimed === 1 ? '1 receipt goes' : `${data.preReview.claimed} receipts go`} in the claim (box 17), each already matched to GDT's records. Make sure the form is signed and stamped. This is a simulation: nothing is sent to GDT.`
         : s.credit > 0
-          ? `${riel(s.credit)} of credit carries to next month's box 05.`
-          : `${riel(s.toPay)} of VAT to pay (box 16).`,
-      confirmLabel: refund ? 'Submit claim' : 'File return',
+          ? `${riel(s.credit)} is kept for you and used in next month's return. This is a simulation: nothing is sent to GDT.`
+          : `${riel(s.toPay)} of VAT to pay. This is a simulation: nothing is sent to GDT.`,
+      confirmLabel: refund ? 'Ask for the refund' : 'File return',
     });
     if (!ok) return;
     setNotice(null);
     fileVat.mutate(
       { period: data.period, choice },
       {
-        onSuccess: (res) => setNotice({ ok: true, text: res.message }),
-        onError: (e) => setNotice({ ok: false, text: (e as Error).message }),
+        onSuccess: (res) => {
+          if (refund) {
+            setJustAsked(data.period);
+            setNotice(null);
+          } else setNotice({ ok: true, text: res.message });
+          setShowForm(false);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        },
+        onError: (e) => {
+          setShowForm(false);
+          setNotice({ ok: false, text: (e as Error).message });
+        },
       }
     );
   };
@@ -111,7 +169,7 @@ export function VatTab({ canEdit }: { canEdit: boolean }) {
   const undo = async () => {
     const ok = await confirm({
       title: 'Withdraw this filing?',
-      message: 'The lines go back to being editable, and you can file again.',
+      message: 'The receipts can be changed again, and you can file again.',
       confirmLabel: 'Withdraw',
       tone: 'danger',
     });
@@ -123,14 +181,17 @@ export function VatTab({ canEdit }: { canEdit: boolean }) {
     });
   };
 
+  const showFirstFix = () => {
+    const el = document.querySelector<HTMLElement>('[data-line-status="fix"], [data-line-status="wait"]');
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el?.focus({ preventScroll: true });
+  };
+
   return (
     <>
       <div className={c.vatHead}>
         <p className={c.company}>
-          <span className={c.source}>
-            <Landmark size={12} aria-hidden /> GDT · MOC
-          </span>
-          VAT return for <b>{data.enterprise.name || data.company.name}</b> ({data.company.tin}), checked through CamDX.
+          <b>{data.enterprise.name || data.company.name}</b> · TIN {data.company.tin}
         </p>
         <label className={c.monthPick}>
           Month
@@ -138,8 +199,8 @@ export function VatTab({ canEdit }: { canEdit: boolean }) {
             className={c.input}
             value={data.period}
             onChange={(e) => {
-              setOpen(null);
               setNotice(null);
+              setShowForm(false);
               setPeriod(e.target.value);
             }}
           >
@@ -154,66 +215,21 @@ export function VatTab({ canEdit }: { canEdit: boolean }) {
       </div>
 
       {showForm ? (
-        <FormPreview period={data.period} canEdit={canEdit} onClose={() => setShowForm(false)} />
+        <FormPreview
+          period={data.period}
+          canEdit={canEdit}
+          onClose={() => setShowForm(false)}
+          vat={data}
+          busy={fileVat.isPending}
+          onSubmit={submit}
+        />
       ) : (
-        <>
-          {data.reminders.length > 0 && (
-            <div className={c.alerts}>
-              {data.reminders.map((r) => (
-                <div key={r.message} className={`${c.alert} ${r.level === 'info' ? c.alertInfo : ''}`} role="status">
-                  <BellRing size={16} aria-hidden />
-                  <div>{r.message}</div>
-                </div>
-              ))}
-            </div>
+        <div className={c.vatFlow}>
+          {filed?.choice === 'REFUND' ? (
+            <RefundTracker key={filed.id} filed={filed} animate={justAsked === data.period} />
+          ) : (
+            <NextStep data={data} onShowFix={showFirstFix} onPreview={() => setShowForm(true)} />
           )}
-
-          <div className={dash.stats}>
-            <div className={dash.stat}>
-              <span className={dash.statLabel}>Input VAT you can claim</span>
-              <div className={dash.statValueRow}>
-                <span className={`${dash.statValue} ${s.claimable ? c.statGood : ''}`}>{riel(s.claimable)}</span>
-              </div>
-              <span className={dash.statSub}>
-                box 08 · {s.lines.ok} line{s.lines.ok === 1 ? '' : 's'} passed every check
-                {s.waitingApproval ? ` · ${riel(s.waitingApproval)} waiting for approval` : ''}
-              </span>
-            </div>
-            <div className={dash.stat}>
-              <span className={dash.statLabel}>Needs fixing</span>
-              <div className={dash.statValueRow}>
-                <span className={`${dash.statValue} ${s.toFix ? c.statWarn : ''}`}>{riel(s.toFix)}</span>
-              </div>
-              <span className={dash.statSub}>
-                {s.lines.fix} line{s.lines.fix === 1 ? '' : 's'} held back · {riel(s.notCreditable)} not creditable
-              </span>
-            </div>
-            <div className={dash.stat}>
-              <span className={dash.statLabel}>Output VAT on sales</span>
-              <div className={dash.statValueRow}>
-                <span className={dash.statValue}>{riel(s.outputVat)}</span>
-              </div>
-              <span className={dash.statSub}>
-                box 15 · {data.sales.declared ? `${data.sales.invoices} invoices in your GDT sales return` : 'no sales return found'}
-              </span>
-            </div>
-            <div className={dash.stat}>
-              <span className={dash.statLabel}>{s.credit > 0 ? 'VAT credit' : 'VAT to pay'}</span>
-              <div className={dash.statValueRow}>
-                <span className={`${dash.statValue} ${s.credit > 0 ? c.statGood : s.toPay ? c.statBad : ''}`}>
-                  {riel(s.credit > 0 ? s.credit : s.toPay)}
-                </span>
-              </div>
-              <span className={dash.statSub}>
-                {s.credit > 0
-                  ? data.refund.eligible
-                    ? 'box 11 − box 15: you can ask for a refund'
-                    : `carries forward (box 18)${data.refund.eligibleFrom ? ` · refund from ${month(data.refund.eligibleFrom)}` : ''}`
-                  : 'box 15 − box 11'}{' '}
-                · due {day(data.dueDate)} on E-Filing
-              </span>
-            </div>
-          </div>
 
           {notice && (
             <div className={`${styles.noticeBox} ${notice.ok ? styles.noticeBoxSuccess : styles.noticeBoxError}`} role="status">
@@ -221,157 +237,259 @@ export function VatTab({ canEdit }: { canEdit: boolean }) {
             </div>
           )}
 
-          <div className={c.vatGrid}>
-            <Lines
+          <Step n={1} title="Check your receipts" done={data.lines.length > 0 && data.lines.every((l) => l.status !== 'fix' && (l.status !== 'ok' || l.counts))}>
+            <Receipts
               data={data}
-              open={open}
-              setOpen={setOpen}
               editable={editable}
+              onFix={openReceipt}
               onFixed={(receiptId, fixedAsset) => setFixed.mutate({ receiptId, fixedAsset })}
             />
+          </Step>
 
-            <div className={c.vatSide}>
-              <FormBoxes data={data} />
-              <Filing
-                data={data}
-                canEdit={canEdit}
-                busy={fileVat.isPending || withdraw.isPending}
-                onSubmit={submit}
-                onWithdraw={undo}
-                onPreview={() => setShowForm(true)}
-                basisBusy={setBasis.isPending}
-                onBasis={(basis) =>
-                  setBasis.mutate(basis, { onError: (e) => setNotice({ ok: false, text: (e as Error).message }) })
-                }
-              />
-              <PreReview data={data} />
-            </div>
-          </div>
+          <Step n={2} title="Your result" done={false}>
+            <Result data={data} />
+          </Step>
+
+          <Step n={3} title={filed ? (filed.choice === 'REFUND' ? 'Refund asked' : 'Filed') : 'File'} done={!!filed}>
+            <Filing
+              data={data}
+              canEdit={canEdit}
+              busy={fileVat.isPending || withdraw.isPending}
+              onSubmit={submit}
+              onWithdraw={undo}
+              onPreview={() => setShowForm(true)}
+            />
+          </Step>
 
           <p className={c.disclaimer}>
-            Komnottra identifies potential VAT credits and prepares supporting records; GDT remains responsible for
-            eligibility and approval. {data.simulated.join(' ')}
+            Komnottra prepares your VAT records; GDT decides what is refunded. {data.simulated.join(' ')}
           </p>
-        </>
+        </div>
       )}
     </>
   );
 }
 
-function Lines({
-  data,
-  open,
-  setOpen,
-  editable,
-  onFixed,
-}: {
-  data: VatResponse;
-  open: string | null;
-  setOpen: (id: string | null) => void;
-  editable: boolean;
-  onFixed: (receiptId: string, value: boolean) => void;
-}) {
+function Step({ n, title, done, children }: { n: number; title: string; done: boolean; children: React.ReactNode }) {
   return (
-    <div className={t.card}>
-      <div className={t.scroll}>
-        <table className={t.table}>
-          <thead>
-            <tr>
-              <th aria-label="Details" style={{ width: 28 }} />
-              <th>Supplier</th>
-              <th className={t.hideSmall}>Invoice</th>
-              <th className={t.right}>VAT</th>
-              <th>Status</th>
-              <th className={t.hideSmall} title="Fixed asset: circled on Box 20">
-                Asset
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.lines.length === 0 ? (
-              <tr>
-                <td colSpan={6} className={t.empty}>
-                  No purchases this month. Scan your purchase receipts and tax invoices to check them.
-                </td>
-              </tr>
-            ) : (
-              data.lines.map((l) => {
-                const isOpen = open === l.receiptId;
-                const st = STATUS[l.status];
-                const waiting = l.status === 'ok' && !l.counts;
-                const Icon = waiting ? Hourglass : st.icon;
-                return (
-                  <Fragment key={l.receiptId}>
-                    <tr className={`${t.row} ${c.clickRow}`} onClick={() => setOpen(isOpen ? null : l.receiptId)}>
-                      <td>
-                        <button
-                          type="button"
-                          className={c.expand}
-                          aria-expanded={isOpen}
-                          aria-label={`${isOpen ? 'Hide' : 'Show'} the checks for ${l.ref || 'this receipt'}`}
-                        >
-                          {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                        </button>
-                      </td>
-                      <td>
-                        <div className={t.primary}>{l.supplier.officialName || l.supplier.name || 'No shop name'}</div>
-                        <div className={t.sub}>
-                          {l.supplier.tin || 'No TIN'}
-                          {l.fromEInvoice ? ' · from GDT e-invoice' : ''}
-                        </div>
-                      </td>
-                      <td className={t.hideSmall}>
-                        <div className={t.primary}>{l.ref || '—'}</div>
-                        <div className={t.sub}>{day(l.date) || l.date}</div>
-                      </td>
-                      <td className={`${t.right} ${t.nowrap}`}>
-                        <div className={t.amount}>{l.vat ? riel(l.vat) : '—'}</div>
-                        <div className={t.sub}>of {riel(l.total)}</div>
-                      </td>
-                      <td>
-                        <span className={`${c.chip} ${waiting ? c.chipBrand : st.chip}`}>
-                          <Icon size={11} aria-hidden />
-                          {waiting ? 'Approve to claim' : st.label}
-                        </span>
-                      </td>
-                      <td className={t.hideSmall} onClick={(e) => e.stopPropagation()}>
-                        <input
-                          type="checkbox"
-                          className={t.checkbox}
-                          aria-label={`Fixed asset: ${l.ref || l.supplier.name}`}
-                          checked={l.fixedAsset}
-                          disabled={!editable || l.status === 'no'}
-                          onChange={(e) => onFixed(l.receiptId, e.target.checked)}
-                        />
-                      </td>
-                    </tr>
-                    {isOpen && (
-                      <tr className={c.detailRow}>
-                        <td />
-                        <td colSpan={5}>
-                          <Checks line={l} />
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
-      <div className={t.footer}>
-        <span>
-          {data.summary.lines.ok} claimable · {data.summary.lines.fix} to fix · {data.summary.lines.no} not creditable
+    <section className={c.step} aria-labelledby={`vat-step-${n}`}>
+      <h2 className={c.stepTitle} id={`vat-step-${n}`}>
+        <span className={`${c.stepNo} ${done ? c.stepNoDone : ''}`} aria-hidden>
+          {done ? <CheckCircle2 size={16} /> : n}
         </span>
-        <span>Only approved, claimable lines go in Box 20.</span>
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+/** What to do next, always one thing. */
+function NextStep({ data, onShowFix, onPreview }: { data: VatResponse; onShowFix: () => void; onPreview: () => void }) {
+  const s = data.summary;
+  const waiting = data.lines.filter((l) => l.approval === 'PENDING' && l.status !== 'no').length;
+  let text: React.ReactNode;
+  let action: React.ReactNode = null;
+  let tone = c.nextTodo;
+
+  if (data.filed) {
+    tone = c.nextDone;
+    text =
+      data.filed.choice === 'REFUND' ? (
+        <>
+          <b>Refund asked.</b> GDT decides by {day(data.filed.decisionDue)}. Nothing else to do for {month(data.period)}.
+        </>
+      ) : (
+        <>
+          <b>Return filed.</b> Nothing else to do for {month(data.period)}.
+        </>
+      );
+  } else if (data.lines.length === 0) {
+    text = (
+      <>
+        <b>Start by scanning your purchase receipts for {month(data.period)}.</b> Komnottra checks each one with GDT.
+      </>
+    );
+    action = (
+      <Link href="/scan" className={styles.btnPrimary}>
+        <Camera size={14} aria-hidden /> Scan receipt
+      </Link>
+    );
+  } else if (waiting > 0) {
+    text = (
+      <>
+        <b>{plural(waiting, 'receipt is', 'receipts are')} waiting for approval.</b> Only approved receipts can be
+        claimed.
+      </>
+    );
+    action = (
+      <Link href="/approvals" className={styles.btnPrimary}>
+        Open Approvals <ArrowRight size={14} aria-hidden />
+      </Link>
+    );
+  } else if (s.lines.fix > 0) {
+    text = (
+      <>
+        <b>{plural(s.lines.fix, 'receipt needs', 'receipts need')} fixing.</b>{' '}
+        {s.claimable > 0 ? `You can claim ${riel(s.claimable)} now; fix them to claim ${riel(s.toFix)} more.` : `Fix them to claim ${riel(s.toFix)}.`}{' '}
+        Or file without them and claim them later.
+      </>
+    );
+    action = (
+      <button type="button" className={styles.btnPrimary} onClick={onShowFix}>
+        <Wrench size={14} aria-hidden /> Show me what to fix
+      </button>
+    );
+  } else {
+    tone = c.nextReady;
+    text = (
+      <>
+        <b>Everything is checked.</b> Look over the form, then file it by {day(data.dueDate)}.
+      </>
+    );
+    action = (
+      <button type="button" className={styles.btnPrimary} onClick={onPreview}>
+        <Eye size={14} aria-hidden /> Preview the form
+      </button>
+    );
+  }
+
+  return (
+    <div className={`${c.next} ${tone}`} role="status">
+      <div className={c.nextMain}>
+        <span className={c.nextLabel}>Next</span>
+        <p>{text}</p>
+        {data.reminders.map((r) => (
+          <p key={r.message} className={`${c.nextDue} ${r.level === 'urgent' ? c.nextUrgent : ''}`}>
+            <BellRing size={13} aria-hidden /> {r.message}
+          </p>
+        ))}
       </div>
+      {action}
     </div>
   );
 }
 
+/** Step 1: receipts that need something first, then the claimable ones, then those with nothing to claim. */
+function Receipts({
+  data,
+  editable,
+  onFix,
+  onFixed,
+}: {
+  data: VatResponse;
+  editable: boolean;
+  onFix: (receiptId: string) => void;
+  onFixed: (receiptId: string, value: boolean) => void;
+}) {
+  if (data.lines.length === 0) {
+    return <p className={c.stepNote}>No purchase receipts for {month(data.period)} yet.</p>;
+  }
+  const claimable = data.lines.filter((l) => l.status === 'ok' && l.counts);
+  const notClaimable = data.lines.length - claimable.length;
+
+  return (
+    <>
+      <p className={c.tally}>
+        <span className={`${c.chip} ${c.chipOk}`}>
+          <CheckCircle2 size={11} aria-hidden /> {claimable.length} claimable
+        </span>
+        <span className={`${c.chip} ${notClaimable ? c.chipBad : ''}`}>
+          <CircleSlash size={11} aria-hidden /> {notClaimable} not claimable
+        </span>
+        <span className={c.tallyNote}>
+          Every receipt scanned and sent for approval this month, checked against GDT and Ministry of Commerce records.
+        </span>
+      </p>
+      <ul className={c.lineList} aria-label="Receipts this month">
+        {data.lines.map((l) => (
+          <Line key={l.receiptId} line={l} editable={editable} onFix={onFix} onFixed={onFixed} />
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function Line({
+  line: l,
+  editable,
+  onFix,
+  onFixed,
+}: {
+  line: VatLine;
+  editable: boolean;
+  onFix: (receiptId: string) => void;
+  onFixed: (receiptId: string, value: boolean) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const waiting = l.status === 'ok' && !l.counts;
+  const good = l.status === 'ok' && l.counts;
+  const kind = waiting ? 'wait' : l.status;
+  const Icon = good ? CheckCircle2 : waiting ? Hourglass : CircleSlash;
+  const why = good
+    ? `${riel(l.vat)} of VAT goes in your claim.`
+    : waiting
+      ? 'Waiting for approval. Only approved receipts can be claimed.'
+      : problem(l);
+
+  return (
+    <li className={`${c.line} ${good ? c.lineGood : c.lineBad}`} data-line-status={kind} tabIndex={-1}>
+      <span className={`${c.lineIcon} ${good ? c.lineIconOk : c.lineIconBad}`} aria-hidden>
+        <Icon size={15} />
+      </span>
+      <div className={c.lineMain}>
+        <div className={c.lineTop}>
+          <span className={c.lineName}>{l.supplier.officialName || l.supplier.name || 'No shop name'}</span>
+          <span className={c.lineVat}>{l.vat ? `${riel(l.vat)} VAT` : 'No VAT'}</span>
+        </div>
+        <div className={c.lineSub}>
+          <span className={`${c.chip} ${good ? c.chipOk : c.chipBad}`}>
+            {good ? 'Claimable' : waiting ? 'Not claimable yet' : 'Not claimable'}
+          </span>
+          {l.ref || 'No invoice number'} · {day(l.date) || l.date} · {riel(l.total)} total
+        </div>
+        <p className={c.lineWhy}>{why}</p>
+        <div className={c.lineActions}>
+          {waiting ? (
+            <Link href="/approvals" className={c.lineBtn}>
+              Approve <ArrowRight size={13} aria-hidden />
+            </Link>
+          ) : (
+            !good &&
+            editable &&
+            (l.status === 'fix' ? (
+              <button type="button" className={c.lineBtn} onClick={() => onFix(l.receiptId)}>
+                <Pencil size={13} aria-hidden /> Fix receipt
+              </button>
+            ) : (
+              <button type="button" className={c.lineLink} onClick={() => onFix(l.receiptId)}>
+                <Pencil size={13} aria-hidden /> Open receipt
+              </button>
+            ))
+          )}
+          {good && (
+            <label className={c.assetPick} title="Circled on Box 20 of the form, as GDT asks">
+              <input
+                type="checkbox"
+                checked={l.fixedAsset}
+                disabled={!editable}
+                onChange={(e) => onFixed(l.receiptId, e.target.checked)}
+              />
+              Equipment the business keeps (fixed asset)
+            </label>
+          )}
+          <button type="button" className={c.lineLink} aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? <ChevronDown size={13} aria-hidden /> : <ChevronRight size={13} aria-hidden />}
+            {open ? 'Hide the checks' : 'See the checks'}
+          </button>
+        </div>
+        {open && <Checks line={l} />}
+      </div>
+    </li>
+  );
+}
+
 function Checks({ line }: { line: VatLine }) {
-  const fixable = line.status !== 'ok' || line.approval === 'PENDING';
   return (
     <div className={c.vatChecks}>
       <ul>
@@ -383,26 +501,197 @@ function Checks({ line }: { line: VatLine }) {
               <div>
                 <b>{ck.label}</b> {ck.message}
               </div>
-              <span className={c.checkSource}>{ck.source}</span>
+              <span className={c.checkSource}>{SOURCE[ck.source] ?? ck.source}</span>
             </li>
           );
         })}
       </ul>
-      {fixable && (
-        <p className={c.vatFix}>
-          {line.approval === 'PENDING' ? (
-            <>
-              Waiting for approval. <Link href="/approvals">Open Approvals</Link> to approve or fix it.
-            </>
-          ) : (
-            <>
-              Fix the receipt in <Link href="/archive">Archive</Link>: the checks run again the next time you open this
-              page.
-            </>
-          )}
-        </p>
-      )}
     </div>
+  );
+}
+
+/** Step 2: what the month comes to, in a sentence, with the three numbers behind it. */
+function Result({ data }: { data: VatResponse }) {
+  const s = data.summary;
+  const r = data.refund;
+  const b = data.filed?.boxes ?? data.boxes;
+  const paid = b['11'];
+  const charged = b['15'];
+
+  let sentence: React.ReactNode;
+  if (s.credit > 0) {
+    sentence = r.eligible ? (
+      <>
+        You paid <b>{riel(s.credit)}</b> more VAT on purchases than you charged on sales. You can ask GDT to pay it back,
+        or keep it for next month.
+      </>
+    ) : (
+      <>
+        You paid <b>{riel(s.credit)}</b> more VAT on purchases than you charged on sales.{' '}
+        <b>You can&apos;t ask for it back yet</b>
+        {r.eligibleFrom ? `: you can from the ${month(r.eligibleFrom)} return` : ''}. Until then it is kept for you and
+        moves to next month&apos;s return.
+      </>
+    );
+  } else if (s.toPay > 0) {
+    sentence = (
+      <>
+        You charged <b>{riel(s.toPay)}</b> more VAT on sales than you paid on purchases. Pay it to GDT by{' '}
+        {day(data.dueDate)}.
+      </>
+    );
+  } else {
+    sentence = <>Nothing to pay and nothing to claim this month.</>;
+  }
+
+  return (
+    <>
+      <p className={c.resultText}>{sentence}</p>
+      <div className={c.figures}>
+        <div>
+          <span>VAT you paid on purchases</span>
+          <b>{riel(paid)}</b>
+          <small>claimable receipts{b['05'] ? ` + ${riel(b['05'])} from last month` : ''} · box 11</small>
+        </div>
+        <div>
+          <span>VAT you charged on sales</span>
+          <b>{riel(charged)}</b>
+          <small>from your sales reported to GDT · box 15</small>
+        </div>
+        <div className={s.credit > 0 ? c.figureGood : s.toPay > 0 ? c.figureBad : ''}>
+          <span>{s.credit > 0 ? (r.eligible ? 'You can ask back' : 'Kept for next month') : s.toPay > 0 ? 'To pay' : 'Result'}</span>
+          <b>{riel(s.credit > 0 ? s.credit : s.toPay)}</b>
+          <small>{s.credit > 0 ? (r.eligible ? 'box 17 if you ask, else box 18' : 'box 18') : 'box 16'}</small>
+        </div>
+      </div>
+      {s.credit > 0 && !r.basis && (
+        <div className={c.monthDots} aria-label={`Month ${r.creditMonths} of ${r.monthsNeeded} with a credit`}>
+          {Array.from({ length: r.monthsNeeded }, (_, i) => i + 1).map((m) => (
+            <span key={m} className={`${c.monthDot} ${m <= r.creditMonths ? c.monthDotOn : ''}`} />
+          ))}
+          <span className={c.monthDotsLabel}>
+            Month {Math.min(r.creditMonths, 99)} with a credit. Most businesses can ask for a refund from month{' '}
+            {r.monthsNeeded}.
+          </span>
+        </div>
+      )}
+      <p className={c.stepNote}>
+        {r.basis
+          ? `As ${r.basis === 'QIP' ? 'a qualified investment project (QIP)' : 'an exporter'}, you can ask for a refund in any month with a credit. `
+          : 'Exporters and qualified investment projects (QIP) can ask in any month. '}
+        <Link href="/settings">Change this in Settings</Link>
+      </p>
+    </>
+  );
+}
+
+/** Step 3: look over the form, download it to sign, then file (or see what was filed). */
+function Filing({
+  data,
+  canEdit,
+  busy,
+  onSubmit,
+  onWithdraw,
+  onPreview,
+}: {
+  data: VatResponse;
+  canEdit: boolean;
+  busy: boolean;
+  onSubmit: (choice: 'REFUND' | 'CARRY_FORWARD') => void;
+  onWithdraw: () => void;
+  onPreview: () => void;
+}) {
+  const s = data.summary;
+  const r = data.refund;
+  const f = data.filed;
+
+  const papers = (
+    <div className={c.fileButtons}>
+      <button type="button" className={styles.btnSecondary} onClick={onPreview}>
+        <Eye size={14} aria-hidden /> Preview &amp; edit the form
+      </button>
+      <a className={styles.btnSecondary} href={`/api/camdx/vat/${data.period}/form/pdf`} download>
+        <Download size={14} aria-hidden /> Download form (PDF)
+      </a>
+    </div>
+  );
+  const more = (
+    <>
+      <details className={c.fold}>
+        <summary>
+          <ChevronRight size={14} aria-hidden className={c.foldIcon} /> The form box by box (for accountants)
+        </summary>
+        <FormBoxes data={data} />
+      </details>
+      <details className={c.fold}>
+        <summary>
+          <ChevronRight size={14} aria-hidden className={c.foldIcon} /> What GDT will see (pre-review) and the refund
+          pack
+        </summary>
+        <PreReview data={data} />
+      </details>
+    </>
+  );
+
+  if (!f) {
+    return (
+      <>
+        <ol className={c.howTo}>
+          <li>Look over the form. You can change any box before you download it.</li>
+          <li>Download it, sign it and stamp it with the company seal.</li>
+          <li>
+            File it on GDT&apos;s E-Filing by {day(data.dueDate)}
+            {s.credit > 0 && r.eligible ? ', and say whether you want the refund now.' : '.'}
+          </li>
+        </ol>
+        {papers}
+        {canEdit && (
+          <div className={c.fileButtons}>
+            {s.credit > 0 && r.eligible && (
+              <button type="button" className={styles.btnPrimary} disabled={busy} onClick={() => onSubmit('REFUND')}>
+                {busy ? <Loader2 size={14} className={styles.spin} aria-hidden /> : <Send size={14} aria-hidden />}
+                Ask for a refund · {riel(s.credit)}
+              </button>
+            )}
+            <button
+              type="button"
+              className={s.credit > 0 && r.eligible ? styles.btnSecondary : styles.btnPrimary}
+              disabled={busy}
+              onClick={() => onSubmit('CARRY_FORWARD')}
+            >
+              <FileCheck2 size={14} aria-hidden />
+              {s.credit > 0 ? (r.eligible ? 'Keep it for next month' : 'Mark as filed') : 'Mark as filed'}
+            </button>
+          </div>
+        )}
+        {more}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <p className={c.stepNote}>
+        {f.choice === 'REFUND'
+          ? `Refund asked on ${stamp(f.filedAt)}: see where it stands at the top of the page.`
+          : f.result?.message}{' '}
+        Simulated: the CamDX sandbox is read-only, so nothing reached GDT. Withdraw to change the receipts or the form.
+      </p>
+      <div className={c.fileButtons}>
+        <a className={styles.btnSecondary} href={`/api/camdx/vat/${data.period}/form/pdf`} download>
+          <Download size={14} aria-hidden /> Download form (PDF)
+        </a>
+        <a className={styles.btnSecondary} href={`/api/camdx/vat/${data.period}/pack`} download>
+          <FileSpreadsheet size={14} aria-hidden /> Refund pack (Excel)
+        </a>
+        {canEdit && (
+          <button type="button" className={c.revoke} disabled={busy} onClick={onWithdraw}>
+            <Undo2 size={14} aria-hidden /> Withdraw
+          </button>
+        )}
+      </div>
+      {more}
+    </>
   );
 }
 
@@ -429,16 +718,7 @@ function FormBoxes({ data }: { data: VatResponse }) {
     </tr>
   );
   return (
-    <section className={c.panel} aria-label="Form VAT 200">
-      <div className={c.panelHead}>
-        <div>
-          <h2 className={c.panelTitle}>Form VAT 200 · {month(data.period)}</h2>
-          <p className={c.panelNote}>
-            Return for Value Added Tax · due by {day(data.dueDate)}
-            {data.filed ? ' · as filed' : ''}
-          </p>
-        </div>
-      </div>
+    <div className={c.foldBody}>
       <table className={c.boxes}>
         <thead>
           <tr>
@@ -480,10 +760,11 @@ function FormBoxes({ data }: { data: VatResponse }) {
           </tr>
         </tbody>
       </table>
-      <p className={c.panelNote}>
-        Box 20 lists the {data.summary.lines.ok} claimable line(s). Imports (09/10) and exports need customs declarations.
+      <p className={c.stepNote}>
+        Box 20 lists the {plural(data.summary.lines.ok, 'claimable receipt')}. Imports (09/10) and exports (13) need
+        customs declarations, which aren&apos;t on CamDX.
       </p>
-    </section>
+    </div>
   );
 }
 
@@ -496,191 +777,11 @@ function BoxCell({ box, value }: { box: VatBox; value: number | undefined }) {
   );
 }
 
-function Filing({
-  data,
-  canEdit,
-  busy,
-  onSubmit,
-  onWithdraw,
-  basisBusy,
-  onBasis,
-  onPreview,
-}: {
-  data: VatResponse;
-  canEdit: boolean;
-  busy: boolean;
-  onSubmit: (choice: 'REFUND' | 'CARRY_FORWARD') => void;
-  onWithdraw: () => void;
-  basisBusy: boolean;
-  onBasis: (basis: VatRefundBasis | null) => void;
-  onPreview: () => void;
-}) {
-  const s = data.summary;
-  const r = data.refund;
-  const f = data.filed;
-  const pack = (
-    <div className={c.fileButtons}>
-      <button type="button" className={styles.btnSecondary} onClick={onPreview}>
-        <FileText size={14} aria-hidden /> Form VAT 200 (PDF)
-      </button>
-      <a className={styles.btnSecondary} href={`/api/camdx/vat/${data.period}/pack`} download>
-        <Download size={14} aria-hidden /> Refund pack (Excel)
-      </a>
-    </div>
-  );
-
-  if (!f) {
-    return (
-      <section className={c.panel} aria-label="File the return">
-        <div>
-          <h2 className={c.panelTitle}>
-            {s.credit <= 0 ? 'File the return' : r.eligible ? 'Refund or carry forward' : 'Carry the credit forward'}
-          </h2>
-          <p className={c.panelNote}>
-            {s.credit > 0
-              ? r.eligible
-                ? `Box 11 exceeds box 15 by ${riel(s.credit)}. Ask for a refund, or keep it as credit for next month.`
-                : `Box 11 exceeds box 15 by ${riel(s.credit)}. It goes in box 18 and carries to next month's box 05.`
-              : s.toPay > 0
-                ? `${riel(s.toPay)} of VAT to pay this month.`
-                : 'Nothing to pay or claim this month.'}
-          </p>
-        </div>
-        {s.credit > 0 && <RefundRule data={data} canEdit={canEdit} busy={basisBusy} onBasis={onBasis} />}
-        {canEdit && (
-          <div className={c.fileButtons}>
-            {s.credit > 0 && r.eligible && (
-              <button type="button" className={styles.btnPrimary} disabled={busy} onClick={() => onSubmit('REFUND')}>
-                {busy ? <Loader2 size={14} className={styles.spin} aria-hidden /> : <Send size={14} aria-hidden />}
-                Ask for a refund · {riel(s.credit)}
-              </button>
-            )}
-            <button
-              type="button"
-              className={s.credit > 0 && r.eligible ? styles.btnSecondary : styles.btnPrimary}
-              disabled={busy}
-              onClick={() => onSubmit('CARRY_FORWARD')}
-            >
-              <FileCheck2 size={14} aria-hidden />
-              {s.credit > 0 ? (r.eligible ? 'Carry forward' : `File return · carry ${riel(s.credit)} forward`) : 'File return'}
-            </button>
-          </div>
-        )}
-        {pack}
-      </section>
-    );
-  }
-
-  const refund = f.choice === 'REFUND';
-  const left = workingDaysUntil(f.decisionDue);
-  return (
-    <section className={c.panel} aria-label="Filed">
-      <div>
-        <h2 className={c.panelTitle}>{refund ? 'Refund claim submitted' : 'Return filed'}</h2>
-        <p className={c.panelNote}>Simulated: the CamDX sandbox is read-only, so nothing reached GDT.</p>
-      </div>
-      {refund ? (
-        <ol className={c.timeline}>
-          <li className={c.timelineDone}>
-            <b>Prepared</b> {f.lines.length} line(s) in Box 20, each checked through CamDX
-          </li>
-          <li className={c.timelineDone}>
-            <b>Submitted</b> {stamp(f.filedAt)} · reference <code>{f.reference}</code>
-          </li>
-          <li className={c.timelineDone}>
-            <b>GDT cross-check</b> {f.lines.filter((l) => l.result === 'accepted').length} of {f.lines.length} matched to
-            a supplier declaration
-          </li>
-          <li>
-            <b>Decision</b> expected by {day(f.decisionDue)}
-            {left !== null ? ` · ${left} working day${left === 1 ? '' : 's'} left` : ''}
-          </li>
-        </ol>
-      ) : (
-        <p className={c.panelNote}>{f.result?.message}</p>
-      )}
-      {refund && f.lines.length > 0 && (
-        <ul className={c.results}>
-          {f.lines.map((l) => (
-            <li key={l.receiptId}>
-              <CheckCircle2 size={13} aria-hidden className={c.checkOk} />
-              <span>
-                <b>{l.ref}</b> {l.supplier} · {riel(l.vat)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {f.result && f.result.held.length > 0 && (
-        <p className={c.panelNote}>
-          {f.result.held.length} line(s) held back ({riel(f.result.held.reduce((a, h) => a + h.vat, 0))} VAT): fix them
-          and claim them in a later month.
-        </p>
-      )}
-      <div className={c.fileButtons}>
-        {pack}
-        {canEdit && (
-          <button type="button" className={c.revoke} disabled={busy} onClick={onWithdraw}>
-            <Undo2 size={14} aria-hidden /> Withdraw
-          </button>
-        )}
-      </div>
-    </section>
-  );
-}
-
-/** When the business may ask for a refund: exporters and QIPs any month, others after 3+ months of credit. */
-function RefundRule({
-  data,
-  canEdit,
-  busy,
-  onBasis,
-}: {
-  data: VatResponse;
-  canEdit: boolean;
-  busy: boolean;
-  onBasis: (basis: VatRefundBasis | null) => void;
-}) {
-  const r = data.refund;
-  const months = Array.from({ length: r.monthsNeeded }, (_, i) => i + 1);
-  return (
-    <div className={c.refundRule}>
-      {!r.basis && (
-        <div className={c.monthDots} aria-label={`Credit month ${r.creditMonths} of ${r.monthsNeeded}`}>
-          {months.map((m) => (
-            <span key={m} className={`${c.monthDot} ${m <= r.creditMonths ? c.monthDotOn : ''}`} />
-          ))}
-          <span className={c.monthDotsLabel}>
-            {Math.min(r.creditMonths, 99)} month{r.creditMonths === 1 ? '' : 's'} of credit in a row
-          </span>
-        </div>
-      )}
-      <p className={`${c.panelNote} ${r.eligible ? c.ruleOk : ''}`}>{r.reason}</p>
-      <label className={c.basisPick}>
-        May ask for a refund any month as
-        <select
-          className={c.input}
-          value={r.basis ?? ''}
-          disabled={!canEdit || busy || !!data.filed}
-          onChange={(e) => onBasis((e.target.value || null) as VatRefundBasis | null)}
-        >
-          <option value="">Neither: after 3+ months of credit</option>
-          {(Object.keys(data.bases) as VatRefundBasis[]).map((k) => (
-            <option key={k} value={k}>
-              {data.bases[k]}
-            </option>
-          ))}
-        </select>
-      </label>
-    </div>
-  );
-}
-
 const EVIDENCE = [
   ['tin', 'TIN active'],
   ['invoice', 'e-invoice'],
   ['amounts', 'amounts'],
-  ['declared', 'supplier declared'],
+  ['declared', 'seller declared it'],
   ['patent', 'patent'],
 ] as const;
 
@@ -688,30 +789,25 @@ const EVIDENCE = [
 function PreReview({ data }: { data: VatResponse }) {
   const p = data.preReview;
   return (
-    <section className={c.panel} aria-label="Pre-review for GDT">
-      <div>
-        <h2 className={c.panelTitle}>
-          <ShieldCheck size={16} aria-hidden className={c.checkOk} /> Pre-review for GDT
-        </h2>
-        <p className={c.panelNote}>
-          What GDT&apos;s officer would check by hand, already matched against GDT&apos;s own records. It goes in the
-          refund pack.
-        </p>
-      </div>
+    <div className={c.foldBody}>
+      <p className={c.stepNote}>
+        <ShieldCheck size={14} aria-hidden className={c.checkOk} style={{ verticalAlign: '-2px' }} /> The checks a GDT
+        officer would do by hand, already done against GDT&apos;s own records. It goes in the refund pack.
+      </p>
       <div className={c.reviewStats}>
         <div>
           <b>
             {p.matched} of {p.claimed}
           </b>
-          <span>claimed invoices matched on all five checks</span>
+          <span>claimed receipts passed all five GDT checks</span>
         </div>
         <div>
           <b>{p.manual}</b>
-          <span>left for manual review</span>
+          <span>left for GDT to check by hand</span>
         </div>
         <div>
           <b>{p.heldBack.count}</b>
-          <span>stopped before filing ({riel(p.heldBack.vat)} VAT)</span>
+          <span>kept out of the claim ({riel(p.heldBack.vat)} VAT)</span>
         </div>
       </div>
       {p.items.length > 0 && (
@@ -733,11 +829,13 @@ function PreReview({ data }: { data: VatResponse }) {
           ))}
         </ul>
       )}
-      <p className={c.panelNote}>
+      <p className={c.stepNote}>
         {p.checksRun} checks from {p.sources.length} CamDX source{p.sources.length === 1 ? '' : 's'}, each with its
-        request ID in the pack so GDT can re-run it. Left for GDT: the refund bank account, and customs papers for
-        imports or exports.
+        request ID so GDT can re-run it.
       </p>
-    </section>
+      <a className={styles.btnSecondary} href={`/api/camdx/vat/${data.period}/pack`} download style={{ width: 'fit-content' }}>
+        <FileSpreadsheet size={14} aria-hidden /> Refund pack (Excel)
+      </a>
+    </div>
   );
 }

@@ -138,6 +138,8 @@ export interface WorkspaceSettings {
   flagMissingTin: boolean;
   // Company details printed on GDT reports
   companyTin?: string;
+  /** May ask for a VAT refund any month as an exporter or a QIP; null: after 3+ months of credit. */
+  vatRefundBasis?: 'EXPORTER' | 'QIP' | null;
   companyAddress?: string;
   nameKm?: string;
   columns: Array<{ id: string; key: string; label: string; isVisible: boolean; isRequired: boolean; order: number }>;

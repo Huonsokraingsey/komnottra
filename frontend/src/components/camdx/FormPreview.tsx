@@ -10,8 +10,10 @@ import {
   Info,
   Loader2,
   PencilLine,
+  FileCheck2,
   RotateCcw,
   Save,
+  Send,
   X,
 } from 'lucide-react';
 import { useSaveVatForm, useVatForm } from '@/hooks/useCamdxData';
@@ -19,8 +21,8 @@ import { useConfirm } from '@/context/ConfirmContext';
 import styles from '@/styles/dashboard.module.css';
 import c from './Camdx.module.css';
 import f from './FormPreview.module.css';
-import { month, Problem } from './format';
-import type { VatForm, VatFormCheck, VatFormField } from './types';
+import { day, month, Problem, riel } from './format';
+import type { VatForm, VatFormCheck, VatFormField, VatResponse } from './types';
 
 const FONT_FAMILY = '"Times New Roman", Times, serif';
 const WEIGHT = { r: '400', b: '700', i: '400' } as const;
@@ -67,7 +69,22 @@ function fitted(field: VatFormField, value: string): number {
  * Form VAT 200 as it will print: the template pages with every value in place. The owner
  * can edit any field before filing; the checks say what doesn't add up.
  */
-export function FormPreview({ period, canEdit, onClose }: { period: string; canEdit: boolean; onClose: () => void }) {
+export function FormPreview({
+  period,
+  canEdit,
+  onClose,
+  vat,
+  busy,
+  onSubmit,
+}: {
+  period: string;
+  canEdit: boolean;
+  onClose: () => void;
+  /** The month's VAT view: the credit and whether a refund may be asked. */
+  vat: VatResponse;
+  busy: boolean;
+  onSubmit: (choice: 'REFUND' | 'CARRY_FORWARD') => void;
+}) {
   const { data, error, isLoading } = useVatForm(period);
   const save = useSaveVatForm(period);
   const confirm = useConfirm();
@@ -274,11 +291,120 @@ export function FormPreview({ period, canEdit, onClose }: { period: string; canE
           />
         ))}
       </div>
+      {canEdit && (
+        <AskForRefund
+          vat={vat}
+          period={period}
+          filename={data.filename}
+          locked={data.locked}
+          editing={editing}
+          problems={counts.error}
+          busy={busy}
+          onSubmit={onSubmit}
+        />
+      )}
       <p className={c.disclaimer}>
         Check every figure, then print, sign and stamp the form and file it with GDT, with the refund pack if you ask
         for a refund. Komnottra prepares it from CamDX records; GDT decides.
       </p>
     </div>
+  );
+}
+
+/** After reviewing the form: ask GDT for the refund (when the rule allows), or file and keep the credit. */
+function AskForRefund({
+  vat,
+  period,
+  filename,
+  locked,
+  editing,
+  problems,
+  busy,
+  onSubmit,
+}: {
+  vat: VatResponse;
+  period: string;
+  filename: string;
+  locked: boolean;
+  editing: boolean;
+  problems: number;
+  busy: boolean;
+  onSubmit: (choice: 'REFUND' | 'CARRY_FORWARD') => void;
+}) {
+  const s = vat.summary;
+  const r = vat.refund;
+  const filed = vat.filed;
+
+  if (locked && filed) {
+    return (
+      <section className={f.finish} aria-label="Filed">
+        <h3 className={f.finishTitle}>
+          <CheckCircle2 size={18} aria-hidden className={c.checkOk} />
+          {filed.choice === 'REFUND' ? 'Refund asked' : 'Return filed'}
+        </h3>
+        <p className={f.finishText}>
+          {filed.choice === 'REFUND'
+            ? `Reference ${filed.reference}. GDT decides by ${day(filed.decisionDue)}.`
+            : 'Nothing else to do for this month.'}{' '}
+          Simulated: nothing was sent to GDT.
+        </p>
+      </section>
+    );
+  }
+
+  const canAsk = s.credit > 0 && r.eligible;
+  const blocked = editing
+    ? 'Save or cancel your changes first.'
+    : problems > 0
+      ? `Fix the ${problems} problem${problems === 1 ? '' : 's'} at the top of the form first.`
+      : '';
+
+  let text: string;
+  if (canAsk) {
+    text = `You can ask GDT to pay back ${riel(s.credit)} (box 17). Before you ask: download the form, sign it and stamp it with the company seal. The refund pack goes with it.`;
+  } else if (s.credit > 0) {
+    text = `You can't ask for your ${riel(s.credit)} back yet${r.eligibleFrom ? `: you can from the ${month(r.eligibleFrom)} return` : ''}. File this return, and the credit is kept for next month (box 18).`;
+  } else if (s.toPay > 0) {
+    text = `Nothing to refund: you have ${riel(s.toPay)} of VAT to pay (box 16). File the return and pay by ${day(vat.dueDate)}.`;
+  } else {
+    text = 'Nothing to refund this month. File the return to finish the month.';
+  }
+
+  return (
+    <section className={f.finish} aria-label="Ask for a refund">
+      <h3 className={f.finishTitle}>
+        <Send size={17} aria-hidden /> {canAsk ? 'Ask GDT for your refund' : 'Ask for a refund'}
+      </h3>
+      <p className={f.finishText}>{text}</p>
+      {blocked && (
+        <p className={f.finishBlocked}>
+          <AlertTriangle size={14} aria-hidden /> {blocked}
+        </p>
+      )}
+      <div className={c.fileButtons}>
+        <button
+          type="button"
+          className={canAsk ? styles.btnPrimary : styles.btnSecondary}
+          disabled={!canAsk || !!blocked || busy}
+          title={canAsk ? undefined : 'Not allowed this month'}
+          onClick={() => onSubmit('REFUND')}
+        >
+          {busy ? <Loader2 size={14} className={styles.spin} aria-hidden /> : <Send size={14} aria-hidden />}
+          Ask for a refund{s.credit > 0 ? ` · ${riel(s.credit)}` : ''}
+        </button>
+        <button
+          type="button"
+          className={canAsk ? styles.btnSecondary : styles.btnPrimary}
+          disabled={!!blocked || busy}
+          onClick={() => onSubmit('CARRY_FORWARD')}
+        >
+          <FileCheck2 size={14} aria-hidden /> {s.credit > 0 ? 'File and keep it for next month' : 'Mark as filed'}
+        </button>
+        <a className={styles.btnSecondary} href={`/api/camdx/vat/${period}/form/pdf`} download={filename}>
+          <Download size={14} aria-hidden /> Download PDF
+        </a>
+      </div>
+    </section>
   );
 }
 

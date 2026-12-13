@@ -39,6 +39,7 @@ async function fetchWorkspaceSettings(): Promise<WorkspaceSettings> {
     nbcRate: w.nbcRate ?? null,
     flagMissingTin: w.flagMissingTin ?? true,
     companyTin: w.companyTin || '',
+    vatRefundBasis: w.vatRefundBasis === 'EXPORTER' || w.vatRefundBasis === 'QIP' ? w.vatRefundBasis : null,
     companyAddress: w.companyAddress || '',
     nameKm: w.nameKm || '',
     columns: w.columns || [],
