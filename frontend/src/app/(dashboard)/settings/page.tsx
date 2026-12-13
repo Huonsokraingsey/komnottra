@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { useUI } from '@/context/UIContext';
+import ExchangeRateControl from '@/components/ExchangeRateControl';
 import { useCurrentUser } from '@/hooks/useSession';
 import { useWorkspaceInfo } from '@/hooks/useWorkspaceSettings';
 import { TRANSLATIONS } from '@/types';
@@ -18,6 +19,7 @@ import { useUpdateWorkspace } from '@/hooks/useWorkspaceSettings';
 import { PlanUsageCard } from '@/components/PlanUsageCard';
 import { DeleteWorkspaceCard } from '@/components/settings/DeleteWorkspaceCard';
 import { LeaveWorkspaceCard } from '@/components/settings/LeaveWorkspaceCard';
+import { VatRefundBasisField } from '@/components/settings/VatRefundBasisField';
 import { usePlanUsage } from '@/lib/usePlanUsage';
 import styles from '@/styles/dashboard.module.css';
 
@@ -121,7 +123,10 @@ export default function SettingsPage() {
       return;
     }
     try {
-      await updateWorkspace.mutateAsync(draft);
+      // The rate is saved by its own control, straight away: not part of this save.
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { exchangeRate, rateMode, nbcRate, ...changes } = draft;
+      await updateWorkspace.mutateAsync(changes);
       setIsDirty(false);
       setSettingsNotice('Workspace policies and settings successfully updated!');
     } catch (err: any) {
@@ -197,6 +202,12 @@ export default function SettingsPage() {
             />
           </div>
 
+          <VatRefundBasisField
+            value={workspaceSettings.vatRefundBasis}
+            canEdit={canManage}
+            onNotice={setSettingsNotice}
+          />
+
           <div className={styles.fieldFull}>
             <label htmlFor="settings-address" className={styles.formLabel}>Company Address</label>
             <input
@@ -233,19 +244,9 @@ export default function SettingsPage() {
           </div>
 
           <div>
-            <label htmlFor="settings-rate" className={styles.formLabel}>Exchange Rate (៛ per $1)</label>
-            <input
-              id="settings-rate"
-              type="number"
-              className={styles.formInput}
-              value={draft.exchangeRate}
-              onChange={(e) => {
-                const val = parseFloat(e.target.value) || 0;
-                edit({ exchangeRate: val });
-              }}
-              disabled={!canManage}
-            />
-            <span className={styles.fieldHint}>Used to convert amounts between Riel and USD.</span>
+            <span className={styles.formLabel}>Exchange Rate (៛ per $1)</span>
+            <ExchangeRateControl canEdit={canManage} onNotice={setSettingsNotice} />
+            <span className={styles.fieldHint}>Used to convert amounts between Riel and USD. Saved straight away.</span>
           </div>
         </div>
       </section>

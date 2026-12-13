@@ -8,7 +8,7 @@ from app.config import settings
 from app.core.dependencies import WorkspaceContext, get_workspace_context
 from app.core.rate_limit import limiter, rate_limit_exceeded_handler, global_rate_limit
 from app.core.uploads import find_receipt_image, photo_store
-from app.routers import auth, tray, receipts, workspace, export, plans, billing, admin
+from app.routers import auth, tray, receipts, workspace, export, plans, billing, admin, camdx
 from slowapi.errors import RateLimitExceeded
 
 # Configure structured logging
@@ -101,6 +101,7 @@ app.include_router(export.router)
 app.include_router(plans.router)
 app.include_router(billing.router)
 app.include_router(admin.router)
+app.include_router(camdx.router)
 
 
 @app.get("/healthz")

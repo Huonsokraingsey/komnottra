@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Loader2,
   Maximize2,
+  RotateCcw,
 } from 'lucide-react';
 import { useUI } from '@/context/UIContext';
 import { useCurrentUser } from '@/hooks/useSession';
@@ -23,6 +24,7 @@ import styles from '@/styles/dashboard.module.css';
 import { ItemsTotalCheck } from '@/components/ItemsTotalCheck';
 import { LineItemsEditor } from '@/components/LineItemsEditor';
 import { ReceiptPhotoViewer } from '@/components/ReceiptPhotoViewer';
+import { SupplierCheckPanel } from '@/components/SupplierCheck';
 import { ShopName } from '@/components/ShopName';
 
 export function EditReceiptModal() {
@@ -89,6 +91,35 @@ export function EditReceiptModal() {
     decision.mutate(
       { id: editingReceipt.id, action: 'reject' },
       { onSuccess: () => done('Receipt claim rejected.'), onError: failed }
+    );
+  };
+
+  // A receipt that's been decided: decide it the other way, or send it back to waiting.
+  // Taking one out of Approved asks first, since it leaves the reports and exports.
+  const handleChangeDecision = async (action: 'reject' | 'pending') => {
+    if (editingReceipt.status === 'APPROVED') {
+      const ok = await confirm(
+        action === 'reject'
+          ? {
+              title: 'Reject this approved receipt?',
+              message: 'It comes out of the reports and exports. Whoever sent it can see it was rejected.',
+              confirmLabel: 'Reject',
+              tone: 'danger',
+            }
+          : {
+              title: 'Move this receipt back to waiting?',
+              message: 'It comes out of the reports and exports until it is approved again.',
+              confirmLabel: 'Move back',
+            },
+      );
+      if (!ok) return;
+    }
+    decision.mutate(
+      { id: editingReceipt.id, action },
+      {
+        onSuccess: () => done(action === 'reject' ? 'Receipt rejected.' : 'Receipt moved back to waiting.'),
+        onError: failed,
+      },
     );
   };
 
@@ -387,6 +418,9 @@ export function EditReceiptModal() {
               </div>
             </div>
 
+            {/* Supplier check through CamDX (runs again when the TIN or shop name is saved) */}
+            <SupplierCheckPanel receiptId={editingReceipt.id} check={editingReceipt.supplierCheck} />
+
             {/* Category & Department */}
             <div className={styles.formRow}>
               <div>
@@ -505,6 +539,36 @@ export function EditReceiptModal() {
                 </button>
               </>
             ) : isOwner ? (
+              <>
+              {/* Already decided: change the decision, or send it back to waiting */}
+              <button
+                className={styles.btnSecondary}
+                type="button"
+                onClick={() => handleChangeDecision('pending')}
+                disabled={isSavingEdit}
+                title="Approve or reject it again later"
+              >
+                <RotateCcw size={14} /> Back to waiting
+              </button>
+              {editingReceipt.status === 'APPROVED' ? (
+                <button
+                  className={styles.btnDanger}
+                  type="button"
+                  onClick={() => handleChangeDecision('reject')}
+                  disabled={isSavingEdit}
+                >
+                  <XCircle size={14} /> Reject
+                </button>
+              ) : (
+                <button
+                  className={styles.btnSuccess}
+                  type="button"
+                  onClick={handleSaveAndApproveReceipt}
+                  disabled={isSavingEdit}
+                >
+                  <Check size={14} /> Approve
+                </button>
+              )}
               <button
                 className={`${styles.btnPrimary}`}
                 type="button"
@@ -521,6 +585,7 @@ export function EditReceiptModal() {
                   </>
                 )}
               </button>
+              </>
             ) : null}
           </div>
         </div>

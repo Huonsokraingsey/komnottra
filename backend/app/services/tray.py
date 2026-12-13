@@ -25,6 +25,7 @@ from app.core.uploads import delete_receipt_image, read_receipt_image, save_rece
 from app.models.entities import Receipt, ReceiptPhoto
 from app.services.drafts import new_draft
 from app.services.gemini_ocr import extract_receipt_with_gemini
+from app.services.supplier_check import check_and_save_async
 from app.services.usage import refund_scan, reserve_scan
 
 MAX_PAGES = 3    # pages in one receipt
@@ -242,6 +243,8 @@ async def read_stack(db: Session, ctx: WorkspaceContext, stack_id: str) -> Recei
         )
     db.commit()
     db.refresh(rec)
+    # The draft is saved first: a slow or failed CamDX check never loses a read.
+    await check_and_save_async(db, rec)
     return rec
 
 

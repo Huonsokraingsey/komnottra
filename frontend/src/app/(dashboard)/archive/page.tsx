@@ -1,19 +1,30 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ShieldCheck,
   Archive as ArchiveIcon,
+  Search,
 } from 'lucide-react';
 import { useUI } from '@/context/UIContext';
 import { useReceiptList } from '@/hooks/useReceipts';
 import styles from '@/styles/dashboard.module.css';
+import t from '@/components/table/DataTable.module.css';
 import { formatDisplayDate } from '@/lib/dateUtils';
 import { ShopName, shopLabel } from '@/components/ShopName';
 
 export default function ArchivePage() {
   const receipts = useReceiptList();
   const { handleOpenEditReceipt } = useUI();
+  const [query, setQuery] = useState('');
+  const q = query.trim().toLowerCase();
+  const shown = q
+    ? receipts.filter((r) =>
+        [shopLabel(r.payee), r.receiptNo, r.vendorTin, r.expenseCode, formatDisplayDate(r.date)]
+          .filter(Boolean)
+          .some((v) => String(v).toLowerCase().includes(q)),
+      )
+    : receipts;
 
   return (
     <div className={`${styles.pageStack} ${styles.pageStackWide}`}>
@@ -40,8 +51,28 @@ export default function ArchivePage() {
           </div>
         </div>
       ) : (
+        <>
+        <div className={t.toolbar}>
+          <label className={t.search}>
+            <Search size={15} aria-hidden />
+            <input
+              type="search"
+              className={t.searchInput}
+              placeholder="Search shop, TIN, receipt no. or date"
+              aria-label="Search the archive"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
+          {q && (
+            <span className={t.sub}>
+              {shown.length} of {receipts.length}
+            </span>
+          )}
+        </div>
+        {shown.length === 0 && <div className={`${t.card} ${t.empty}`}>Nothing matches &quot;{query}&quot;.</div>}
         <div className={styles.photoGrid}>
-          {receipts.map((r) => (
+          {shown.map((r) => (
             <button
               key={r.id}
               type="button"
@@ -73,6 +104,7 @@ export default function ArchivePage() {
             </button>
           ))}
         </div>
+        </>
       )}
     </div>
   );

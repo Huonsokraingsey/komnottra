@@ -14,19 +14,17 @@ import {
   UserPlus,
   LogOut,
   ChevronDown,
-  Check,
   CheckCircle2,
   AlertTriangle,
   Lock,
-  Plus,
   ShieldCheck,
+  ReceiptText,
 } from 'lucide-react';
 import { CameraProvider } from '@/context/CameraContext';
 import { ConfirmProvider } from '@/context/ConfirmContext';
 import { UIProvider, useUI } from '@/context/UIContext';
 import { useReceiptList } from '@/hooks/useReceipts';
 import { useAuthActions, useCurrentUser } from '@/hooks/useSession';
-import type { CurrentUser } from '@/types';
 import { getUserInitials } from '@/lib/userInitials';
 import { QueryProvider } from '@/lib/queryClient';
 import { EditReceiptModal } from '@/components/modals/EditReceiptModal';
@@ -36,6 +34,9 @@ import { OnboardingWizard } from '@/components/onboarding/OnboardingWizard';
 import { BillingBanner } from '@/components/BillingBanner';
 import { useDrafts } from '@/hooks/useDrafts';
 import { ReceiptIcon } from '@/components/ReceiptIcon';
+import { AppSidebar, AppTopBar } from '@/components/shell/AppSidebar';
+import { WorkspaceSwitcher } from '@/components/shell/WorkspaceSwitcher';
+import shell from '@/components/shell/AppShell.module.css';
 import pageStyles from '@/app/page.module.css';
 import styles from '@/styles/dashboard.module.css';
 
@@ -48,64 +49,10 @@ const MAIN_NAV = [
 ] as const;
 
 const MORE_NAV = [
+  { href: '/vat', label: 'VAT refund', icon: ReceiptText },
   { href: '/team', label: 'Team', icon: Users },
   { href: '/archive', label: 'Archive', icon: Archive },
 ] as const;
-
-/** The user's workspaces: switch between them, or start a new one. */
-function WorkspaceSwitcher({ currentUser, onDone }: { currentUser: CurrentUser; onDone: () => void }) {
-  const router = useRouter();
-  const { switchWorkspace } = useAuthActions();
-  const [switchingId, setSwitchingId] = useState('');
-  const [error, setError] = useState('');
-
-  const pick = async (id: string) => {
-    if (id === currentUser.workspaceId || switchingId) return;
-    setSwitchingId(id);
-    setError('');
-    try {
-      await switchWorkspace(id);
-      onDone();
-      router.push('/home');
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not switch workspace.');
-    } finally {
-      setSwitchingId('');
-    }
-  };
-
-  return (
-    <div className={styles.profileSection}>
-      <div className={styles.profileSectionLabel}>Workspaces</div>
-      {currentUser.workspaces.map((w) => {
-        const isCurrent = w.id === currentUser.workspaceId;
-        return (
-          <button
-            key={w.id}
-            type="button"
-            role="menuitemradio"
-            aria-checked={isCurrent}
-            className={`${styles.profileItem} ${isCurrent ? styles.profileItemActive : ''}`}
-            onClick={() => pick(w.id)}
-            disabled={!!switchingId}
-          >
-            <span className={styles.workspaceItemName}>{w.name}</span>
-            {w.locked && <Lock size={13} aria-label="Locked" className={styles.workspaceItemLock} />}
-            {switchingId === w.id ? (
-              <span className={styles.workspaceItemMeta}>Switching…</span>
-            ) : (
-              isCurrent && <Check size={14} aria-hidden />
-            )}
-          </button>
-        );
-      })}
-      <Link href="/new-workspace" role="menuitem" className={styles.profileItem} onClick={onDone}>
-        <Plus size={15} /> New workspace
-      </Link>
-      {error && <div className={styles.workspaceSwitchError} role="alert">{error}</div>}
-    </div>
-  );
-}
 
 /** Avatar button + dropdown: account info, workspaces, secondary pages, invite people (owners), sign out. */
 function ProfileMenu() {
@@ -165,7 +112,7 @@ function ProfileMenu() {
           <WorkspaceSwitcher currentUser={currentUser} onDone={() => setOpen(false)} />
 
           <div className={styles.profileSection}>
-            {MORE_NAV.map(({ href, label, icon: Icon }) => (
+            {MORE_NAV.filter(({ href }) => href !== '/vat' || currentUser.role === 'OWNER').map(({ href, label, icon: Icon }) => (
               <Link
                 key={href}
                 href={href}
@@ -262,8 +209,13 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className={styles.demoShell}>
-      {/* Top Navbar */}
-      <header className={styles.navbar}>
+      <div className={shell.frame}>
+      {/* Desktop: sidebar with the pages, workspace and account */}
+      <AppSidebar currentUser={currentUser} pendingCount={pendingCount} draftCount={drafts.length} />
+
+      <div className={shell.column}>
+      {/* Phones: compact header (the pages are in the bottom tabs) */}
+      <header className={`${styles.navbar} ${shell.mobileOnly}`}>
         <div className={styles.navContainer}>
           <Link href="/home" className={styles.brandLink}>
             <div className={styles.logoIcon}>
@@ -332,8 +284,13 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
+      {/* Desktop: the page's name and its main action */}
+      <AppTopBar />
+
       {/* Main Page Area */}
       <main className={styles.mainContent}>{children}</main>
+      </div>
+      </div>
 
       {/* Mobile Bottom Tabs */}
       <nav className={styles.mobileTabs} aria-label="Main">

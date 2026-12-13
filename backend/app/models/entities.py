@@ -58,6 +58,9 @@ class Workspace(Base):
     departments = Column(Text, default=DEFAULT_DEPARTMENTS_JSON)
     expense_codes = Column(Text, default=DEFAULT_CATEGORIES_JSON)
     projects = Column(Text, default='["GA-2026 General admin", "TRN-09 Staff training", "BD-2026 Business dev"]')
+    # Why this business may ask for a VAT refund in any month with a credit: EXPORTER or QIP.
+    # Empty: only after more than three months of credit in a row (Instruction 018, 2023).
+    vat_refund_basis = Column(String, nullable=True)
 
     created_at = Column(DateTime, default=datetime.utcnow)
 
@@ -257,6 +260,7 @@ class WorkspaceColumn(Base):
 
 class Receipt(Base):
     __tablename__ = "receipts"
+    __table_args__ = (UniqueConstraint("workspace_id", "gdt_document_id", name="uq_receipts_gdt_document"),)
 
     id = Column(String, primary_key=True, default=generate_uuid, index=True)
     workspace_id = Column(String, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -290,6 +294,18 @@ class Receipt(Base):
     raw_extracted_json = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
+    # Supplier check through CamDX (app/services/supplier_check.py). Empty = never checked.
+    # tin_status: verified, mismatch, inactive, not_found or unverified.
+    tin_status = Column(String, nullable=True)
+    tin_checked_at = Column(DateTime, nullable=True)
+    tin_request_id = Column(String, nullable=True)  # CamDX's id for the tax-registry answer
+    supplier_check_json = Column(Text, nullable=True)  # the full result: message, supplier, notes
+
+    # The MEF commercial document (GDT e-invoice) this receipt is linked to, e.g.
+    # COMMERCIAL-DOCUMENT-0018: the VAT checks use it before matching by invoice number.
+    # One receipt per document per workspace.
+    gdt_document_id = Column(String, nullable=True)
+
     workspace = relationship("Workspace", back_populates="receipts")
     claimant = relationship("User", foreign_keys=[claimant_id], back_populates="claimant_receipts")
     approved_by = relationship("User", foreign_keys=[approved_by_id], back_populates="approved_receipts")
@@ -319,3 +335,79 @@ class ReceiptPhoto(Base):
 
     workspace = relationship("Workspace", back_populates="photos")
     receipt = relationship("Receipt", back_populates="photos")
+
+
+class VatFormEdit(Base):
+    """The owner's changes to a month's Form VAT 200 before filing: only what differs from Komnottra's figures."""
+    __tablename__ = "vat_form_edits"
+    __table_args__ = (UniqueConstraint("workspace_id", "period", name="uq_vat_form_edits_period"),)
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    workspace_id = Column(String, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    period = Column(String, nullable=False)          # YYYY-MM
+    fields = Column(Text, nullable=False, default="{}")   # JSON: field key -> text
+    updated_by_id = Column(String, ForeignKey("users.id"), nullable=True)
+    updated_at = Column(DateTime, default=datetime.utcnow)
+
+
+class ExchangeLog(Base):
+    """
+    Every call Komnottra makes to CamDX (outgoing) or answers through it (incoming): who,
+    which service, when, the result and CamDX's request id. Never the data itself, never
+    personal data or images. Never edited or deleted.
+    """
+    __tablename__ = "exchange_log"
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    direction = Column(String, nullable=False)  # outgoing or incoming
+    # The workspace the call was made for (kept as text if the workspace is deleted).
+    workspace_id = Column(String, nullable=True, index=True)
+    counterparty = Column(String, nullable=False)  # e.g. MEF, MOC, MOT (or a consumer's member id)
+    service = Column(String, nullable=False)  # the route, e.g. /mef/open-api/v1/tax-registrations
+    request_id = Column(String, nullable=True)
+    status_code = Column(Integer, nullable=True)  # empty when there was no answer (timeout)
+    ok = Column(Boolean, nullable=False, default=False)
+    summary = Column(String, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+
+class FxRate(Base):
+    """
+    The NBC official exchange rate, one row per currency pair and day, as published.
+    Workspaces on "NBC live" (rate_mode NBC_AUTO) use the latest; kept so a day's rate
+    can be looked up later.
+    """
+    __tablename__ = "fx_rates"
+    __table_args__ = (UniqueConstraint("pair", "rate_date", name="uq_fx_rates_pair_date"),)
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    pair = Column(String, nullable=False)  # e.g. USD/KHR: riel per dollar
+    rate = Column(Float, nullable=False)
+    rate_date = Column(Date, nullable=False, index=True)  # the day NBC set this rate for
+    source = Column(String, nullable=False)  # who set it, e.g. NBC
+    fetched_at = Column(DateTime, default=datetime.utcnow, nullable=False)  # last confirmed
+
+
+class VatReturn(Base):
+    """
+    A month's VAT return as the owner filed it in Komnottra (app/services/vat_refund.py):
+    the VAT 200 boxes and the Box 20 lines at that moment, and the choice made with a
+    credit: carry it forward (box 18, next month's box 05) or ask for a refund (box 17).
+    A refund claim is submitted to GDT in simulation only (the CamDX sandbox is read-only):
+    its reference, the per-line result and the decision date are made up here.
+    """
+    __tablename__ = "vat_returns"
+    __table_args__ = (UniqueConstraint("workspace_id", "period", name="uq_vat_returns_period"),)
+
+    id = Column(String, primary_key=True, default=generate_uuid)
+    workspace_id = Column(String, ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
+    period = Column(String, nullable=False)          # YYYY-MM
+    choice = Column(String, nullable=False)          # REFUND or CARRY_FORWARD
+    status = Column(String, nullable=False)          # FILED (carry forward) or SUBMITTED (refund asked)
+    boxes = Column(Text, nullable=False)             # JSON {"05": 0, "06": ..., "18": ...}
+    lines = Column(Text, nullable=False)             # JSON Box 20 lines, with the simulated result per line
+    result = Column(Text, nullable=True)             # JSON: held-back lines, amounts, message
+    reference = Column(String, nullable=True)        # simulated GDT reference for a refund claim
+    decision_due = Column(String, nullable=True)     # ISO date, 40 working days after submitting
+    filed_by_id = Column(String, ForeignKey("users.id"), nullable=False)
+    filed_at = Column(DateTime, default=datetime.utcnow, nullable=False)

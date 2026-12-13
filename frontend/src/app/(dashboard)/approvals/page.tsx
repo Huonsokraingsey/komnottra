@@ -3,15 +3,69 @@
 import React, { useState } from 'react';
 import { useConfirm } from '@/context/ConfirmContext';
 import Link from 'next/link';
-import { CheckSquare, CheckCircle, Check, X, Eye, Camera, Loader2, CheckCheck } from 'lucide-react';
+import { CheckSquare, Check, X, Eye, Camera, Loader2, Search, RotateCcw } from 'lucide-react';
 import { formatDisplayDate } from '@/lib/dateUtils';
 import { useUI } from '@/context/UIContext';
 import { useReceiptList } from '@/hooks/useReceipts';
 import { useCurrentUser } from '@/hooks/useSession';
 import { useWorkspaceInfo } from '@/hooks/useWorkspaceSettings';
-import { useBatchDecision, useReceiptDecision } from '@/hooks/useReceiptActions';
+import { useBatchDecision, useReceiptDecision, type DecisionAction } from '@/hooks/useReceiptActions';
 import styles from '@/styles/dashboard.module.css';
-import { ShopName } from '@/components/ShopName';
+import t from '@/components/table/DataTable.module.css';
+import { ShopName, shopLabel } from '@/components/ShopName';
+import { SupplierCheckTag } from '@/components/SupplierCheck';
+import { RowMenu, type RowMenuItem } from '@/components/table/RowMenu';
+import type { ReceiptData } from '@/types';
+
+type Filter = 'PENDING' | 'APPROVED' | 'REJECTED' | 'ALL';
+
+const statusLabel = (status: string) => status.charAt(0) + status.slice(1).toLowerCase();
+
+const STATUS_AFTER: Record<DecisionAction, string> = { approve: 'APPROVED', reject: 'REJECTED', pending: 'PENDING' };
+
+/** The confirmation for changing receipts' status; `wasApproved`: some of them are in the reports now. */
+function confirmText(action: DecisionAction, n: number, wasApproved: boolean) {
+  const what = n === 1 ? 'this receipt' : `${n} receipts`;
+  const them = n === 1 ? 'It' : 'They';
+  const out = wasApproved ? ` ${them} come${n === 1 ? 's' : ''} out of the reports and exports.` : '';
+  if (action === 'approve') {
+    return {
+      title: `Approve ${what}?`,
+      message: `${them} go${n === 1 ? 'es' : ''} straight into the monthly reports and exports.`,
+      confirmLabel: n === 1 ? 'Approve' : `Approve ${n}`,
+      tone: 'success' as const,
+    };
+  }
+  if (action === 'reject') {
+    return {
+      title: `Reject ${what}?`,
+      message: `${them} stay${n === 1 ? 's' : ''} out of the reports. Whoever sent ${n === 1 ? 'it' : 'them'} can see ${n === 1 ? 'it was' : 'they were'} rejected.${out}`,
+      confirmLabel: n === 1 ? 'Reject' : `Reject ${n}`,
+      tone: 'danger' as const,
+    };
+  }
+  return {
+    title: `Move ${what} back to waiting?`,
+    message: `${them} can be approved or rejected again.${out}`,
+    confirmLabel: n === 1 ? 'Move back' : `Move ${n} back`,
+    tone: 'primary' as const,
+  };
+}
+
+const DONE: Record<DecisionAction, (n: number) => string> = {
+  approve: (n) => (n === 1 ? 'Receipt approved and added to reports!' : `Approved ${n} receipts. They are now in Reports.`),
+  reject: (n) => (n === 1 ? 'Receipt rejected.' : `Rejected ${n} receipts.`),
+  pending: (n) => (n === 1 ? 'Receipt moved back to waiting.' : `Moved ${n} receipts back to waiting.`),
+};
+
+/** Does the receipt match what's typed in the search box (shop, receipt no., TIN, who sent it)? */
+function matches(r: ReceiptData, query: string): boolean {
+  if (!query) return true;
+  const q = query.toLowerCase();
+  return [shopLabel(r.payee), r.receiptNo, r.vendorTin, r.claimant?.email, r.claimant?.name, r.expenseCode]
+    .filter(Boolean)
+    .some((v) => String(v).toLowerCase().includes(q));
+}
 
 export default function ApprovalsPage() {
   const { currentUser } = useCurrentUser();
@@ -22,57 +76,112 @@ export default function ApprovalsPage() {
   // Approve / reject (owners only; the backend enforces it and its reason is shown).
   const decision = useReceiptDecision();
   const batch = useBatchDecision();
-  const isBatchApproving = batch.isPending;
   const confirm = useConfirm();
-
-  const handleQueueDecision = (id: string, action: 'approve' | 'reject') => {
-    decision.mutate(
-      { id, action },
-      {
-        onSuccess: () =>
-          setSettingsNotice(action === 'approve' ? 'Receipt approved and added to reports!' : 'Receipt claim rejected.'),
-        onError: (err) => setSettingsNotice(err.message, 'error'),
-      }
-    );
-  };
-
-  const handleApproveAllQueue = async () => {
-    const ids = receipts.filter((r) => r.status === 'PENDING').map((r) => r.id);
-    if (ids.length === 0) return;
-    const n = ids.length;
-    const ok = await confirm({
-      title: `Approve all ${n} receipt${n > 1 ? 's' : ''}?`,
-      message: 'They go straight into the monthly reports and exports.',
-      confirmLabel: `Approve ${n}`,
-      tone: 'success',
-    });
-    if (!ok) return;
-    batch.mutate(
-      { ids, action: 'approve' },
-      {
-        onSuccess: () => setSettingsNotice(`Approved ${n} claim${n > 1 ? 's' : ''}. They are now in Reports.`),
-        onError: (err) => setSettingsNotice(err.message, 'error'),
-      }
-    );
-  };
-
-  const [filter, setFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('PENDING');
   // Owner actions (approve, edit, change settings) are off in a locked workspace: view and export only.
   const isOwner = currentUser?.role === 'OWNER' && !currentUser?.workspaceLocked;
 
-  const pendingReceipts = receipts.filter((r) => r.status === 'PENDING');
-  const approvedReceipts = receipts.filter((r) => r.status === 'APPROVED');
-  const rejectedReceipts = receipts.filter((r) => r.status === 'REJECTED');
+  const [filter, setFilter] = useState<Filter>('PENDING');
+  const [query, setQuery] = useState('');
+  const [picked, setPicked] = useState<Set<string>>(new Set());
 
-  const filteredReceipts = receipts.filter((r) => {
-    if (filter === 'ALL') return true;
-    if (filter === 'PENDING') return r.status === 'PENDING';
-    if (filter === 'APPROVED') return r.status === 'APPROVED';
-    if (filter === 'REJECTED') return r.status === 'REJECTED';
-    return true;
-  });
+  const counts: Record<Filter, number> = {
+    PENDING: receipts.filter((r) => r.status === 'PENDING').length,
+    APPROVED: receipts.filter((r) => r.status === 'APPROVED').length,
+    REJECTED: receipts.filter((r) => r.status === 'REJECTED').length,
+    ALL: receipts.length,
+  };
+  const shown = receipts.filter((r) => (filter === 'ALL' || r.status === filter) && matches(r, query.trim()));
 
-  const statusLabel = (status: string) => status.charAt(0) + status.slice(1).toLowerCase();
+  // Owners can pick any receipt shown; what's picked counts only while it's shown.
+  const selectable = isOwner ? shown : [];
+  const selected = selectable.filter((r) => picked.has(r.id));
+  const canApprove = selected.some((r) => r.status !== 'APPROVED');
+  const canReject = selected.some((r) => r.status !== 'REJECTED');
+  const canSendBack = selected.some((r) => r.status !== 'PENDING');
+  const busy = batch.isPending || decision.isPending;
+  const allPicked = selectable.length > 0 && selected.length === selectable.length;
+
+  const toggle = (id: string) =>
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const toggleAll = () => setPicked(allPicked ? new Set() : new Set(selectable.map((r) => r.id)));
+
+  /**
+   * Changes the status of these receipts (only the ones it changes). Asks first, except to
+   * approve or reject a single waiting receipt from its row.
+   */
+  const decide = async (list: ReceiptData[], action: DecisionAction, ask = true) => {
+    const target = list.filter((r) => r.status !== STATUS_AFTER[action]);
+    const n = target.length;
+    if (n === 0) return;
+    if (ask && !(await confirm(confirmText(action, n, target.some((r) => r.status === 'APPROVED'))))) return;
+    const onError = (err: Error) => setSettingsNotice(err.message, 'error');
+    const onSuccess = () => {
+      setPicked(new Set());
+      setSettingsNotice(DONE[action](n));
+    };
+    if (n === 1) decision.mutate({ id: target[0].id, action }, { onSuccess, onError });
+    else batch.mutate({ ids: target.map((r) => r.id), action }, { onSuccess, onError });
+  };
+
+  /** The ⋯ menu of a receipt that has been decided: decide it the other way, or back to waiting. */
+  const changeItems = (r: ReceiptData): RowMenuItem[] => [
+    ...(r.status !== 'APPROVED'
+      ? [{ label: 'Approve', icon: <Check size={14} />, tone: 'success' as const, onSelect: () => decide([r], 'approve') }]
+      : []),
+    ...(r.status !== 'REJECTED'
+      ? [{ label: 'Reject', icon: <X size={14} />, tone: 'danger' as const, onSelect: () => decide([r], 'reject') }]
+      : []),
+    { label: 'Move back to waiting', icon: <RotateCcw size={14} />, onSelect: () => decide([r], 'pending') },
+  ];
+
+  const amount = (r: ReceiptData) => {
+    const isIncome = r.type === 'INCOME';
+    const total = Math.abs(r.total || 0);
+    const isUsd = r.currency === 'USD';
+    return {
+      isIncome,
+      main: `${isIncome ? '+' : '−'}${isUsd ? `$${total.toFixed(2)}` : `${Math.round(total).toLocaleString()} ៛`}`,
+      converted: isUsd
+        ? `≈ ${Math.round(total * exchangeRate).toLocaleString()} ៛`
+        : `≈ $${(total / exchangeRate).toFixed(2)}`,
+    };
+  };
+
+  const statusClass = (s: string) =>
+    s === 'PENDING' ? styles.tagPending : s === 'APPROVED' ? styles.tagApproved : styles.tagRejected;
+
+  if (receipts.length === 0) {
+    return (
+      <div className={styles.queuePage}>
+        <div className={styles.pageHeader}>
+          <h1 className={styles.pageTitle}>Approvals</h1>
+        </div>
+        <div className={`${styles.sectionCard} ${styles.emptyState}`}>
+          <div className={styles.emptyStateIcon}>
+            <CheckSquare size={24} />
+          </div>
+          <div className={styles.emptyStateTitle}>Nothing to approve yet</div>
+          <div className={styles.emptyStateText}>Scan or upload receipts and they will show up here.</div>
+          <Link href="/scan" className={styles.btnPrimary} style={{ marginTop: '16px' }}>
+            <Camera size={15} /> Scan a receipt
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const tabs: { id: Filter; label: string }[] = [
+    { id: 'PENDING', label: 'Waiting' },
+    { id: 'APPROVED', label: 'Approved' },
+    { id: 'REJECTED', label: 'Rejected' },
+    { id: 'ALL', label: 'All' },
+  ];
+  const columns = isOwner ? 9 : 8;
 
   return (
     <div className={styles.queuePage}>
@@ -85,133 +194,231 @@ export default function ApprovalsPage() {
               : 'Receipts waiting for the workspace owner to approve.'}
           </p>
         </div>
-
-        <div className={styles.headerControls}>
-          {isOwner && pendingReceipts.length > 1 && (
-            <button type="button" className={styles.btnSuccess} onClick={handleApproveAllQueue} disabled={isBatchApproving}>
-              {isBatchApproving ? <Loader2 size={14} className={styles.spin} /> : <CheckCheck size={14} />}
-              Approve all ({pendingReceipts.length})
-            </button>
-          )}
-        </div>
       </div>
 
-      <div className={`${styles.segmented} ${styles.queueTabs}`} role="tablist">
-        {(
-          [
-            { id: 'PENDING', label: 'Pending', count: pendingReceipts.length },
-            { id: 'APPROVED', label: 'Approved', count: approvedReceipts.length },
-            { id: 'REJECTED', label: 'Rejected', count: rejectedReceipts.length },
-            { id: 'ALL', label: 'All', count: receipts.length },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={filter === tab.id}
-            className={`${styles.segmentBtn} ${filter === tab.id ? styles.segmentOn : ''}`}
-            onClick={() => setFilter(tab.id)}
-          >
-            {tab.label} ({tab.count})
-          </button>
-        ))}
+      {/* Filters on the left; bulk actions on the right while receipts are picked */}
+      <div className={t.toolbar}>
+        <div className={t.toolbarRight}>
+          <label className={t.search}>
+            <Search size={15} aria-hidden />
+            <input
+              type="search"
+              className={t.searchInput}
+              placeholder="Search shop, TIN, receipt no. or sender"
+              aria-label="Search receipts"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
+          <div className={t.tabs} role="tablist" aria-label="Status">
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={filter === tab.id}
+                className={`${t.tab} ${filter === tab.id ? t.tabActive : ''}`}
+                onClick={() => setFilter(tab.id)}
+              >
+                {tab.label}
+                <span className={t.tabCount}>{counts[tab.id]}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {isOwner && selected.length > 0 && (
+          <div className={t.toolbarRight}>
+            {canSendBack && (
+              <button
+                type="button"
+                className={`${t.bulkButton} ${t.bulkWaiting}`}
+                onClick={() => decide(selected, 'pending')}
+                disabled={busy}
+              >
+                <RotateCcw size={14} aria-hidden /> Back to waiting
+              </button>
+            )}
+            {canReject && (
+              <button
+                type="button"
+                className={`${t.bulkButton} ${t.bulkReject}`}
+                onClick={() => decide(selected, 'reject')}
+                disabled={busy}
+              >
+                <X size={14} aria-hidden /> Reject <span className={t.bulkCount}>{selected.filter((r) => r.status !== 'REJECTED').length}</span>
+              </button>
+            )}
+            {canApprove && (
+              <button
+                type="button"
+                className={`${t.bulkButton} ${t.bulkApprove}`}
+                onClick={() => decide(selected, 'approve')}
+                disabled={busy}
+              >
+                {busy ? <Loader2 size={14} className={styles.spin} aria-hidden /> : <Check size={14} aria-hidden />}
+                Approve <span className={t.bulkCount}>{selected.filter((r) => r.status !== 'APPROVED').length}</span>
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
-      {receipts.length === 0 ? (
-        <div className={`${styles.sectionCard} ${styles.emptyState}`}>
-          <div className={styles.emptyStateIcon}>
-            <CheckSquare size={24} />
-          </div>
-          <div className={styles.emptyStateTitle}>Nothing to approve yet</div>
-          <div className={styles.emptyStateText}>Scan or upload receipts and they will show up here.</div>
-          <Link href="/scan" className={styles.btnPrimary} style={{ marginTop: '16px' }}>
-            <Camera size={15} /> Scan a receipt
-          </Link>
+      <div className={t.card}>
+        <div className={t.scroll}>
+          <table className={t.table}>
+            <thead>
+              <tr>
+                {isOwner && (
+                  <th className={t.checkCell}>
+                    <input
+                      type="checkbox"
+                      className={t.checkbox}
+                      aria-label="Pick every receipt shown"
+                      checked={allPicked}
+                      ref={(el) => {
+                        if (el) el.indeterminate = selected.length > 0 && !allPicked;
+                      }}
+                      onChange={toggleAll}
+                      disabled={selectable.length === 0}
+                    />
+                  </th>
+                )}
+                <th>Shop</th>
+                <th className={t.hideSmall}>Sent by</th>
+                <th className={t.hideSmall}>Date</th>
+                <th className={t.hideSmall}>Category</th>
+                <th className={t.hideSmall}>Supplier check</th>
+                <th className={t.right}>Amount</th>
+                <th className={t.hideSmall}>Status</th>
+                <th className={t.right}>
+                  <span className={t.srOnly}>Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.length === 0 ? (
+                <tr>
+                  <td colSpan={columns} className={t.empty}>
+                    {query ? `Nothing matches "${query}".` : 'Nothing here. Everything has been handled.'}
+                  </td>
+                </tr>
+              ) : (
+                shown.map((r) => {
+                  const a = amount(r);
+                  const isPending = r.status === 'PENDING';
+                  const isPicked = picked.has(r.id);
+                  return (
+                    <tr
+                      key={r.id}
+                      className={`${t.row} ${isPicked ? t.rowSelected : ''}`}
+                      onClick={() => handleOpenEditReceipt(r)}
+                    >
+                      {isOwner && (
+                        <td className={t.checkCell} onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            className={t.checkbox}
+                            aria-label={`Pick ${shopLabel(r.payee)}`}
+                            checked={isPicked}
+                            onChange={() => toggle(r.id)}
+                          />
+                        </td>
+                      )}
+                      <td>
+                        <span className={t.name}>
+                          <ShopName name={r.payee} />
+                        </span>
+                        {r.receiptNo && <span className={t.sub}>#{r.receiptNo}</span>}
+                        {/* Phones: the date and supplier check go under the shop */}
+                        <span className={`${t.sub} ${t.showSmall}`}>{formatDisplayDate(r.date)}</span>
+                        <span className={t.showSmall}>
+                          <SupplierCheckTag check={r.supplierCheck} />
+                        </span>
+                      </td>
+                      <td className={t.hideSmall}>
+                        <span className={t.sub}>{r.claimant?.name || r.claimant?.email || '—'}</span>
+                      </td>
+                      <td className={`${t.nowrap} ${t.hideSmall}`}>{formatDisplayDate(r.date)}</td>
+                      <td className={t.hideSmall}>
+                        <span className={`${styles.tag} ${styles.tagNeutral}`}>{r.expenseCode || 'General'}</span>
+                      </td>
+                      <td className={t.hideSmall}>
+                        {r.vendorTin ? (
+                          <>
+                            <span className={t.sub}>{r.vendorTin}</span>
+                            <SupplierCheckTag check={r.supplierCheck} />
+                          </>
+                        ) : (
+                          <span className={t.sub}>No TIN</span>
+                        )}
+                      </td>
+                      <td className={t.right}>
+                        <span className={`${t.amount} ${a.isIncome ? t.amountIncome : ''}`}>{a.main}</span>
+                        <span className={`${t.sub} ${t.nowrap}`}>{a.converted}</span>
+                        <span className={t.showSmall}>
+                          <span className={`${styles.tag} ${statusClass(r.status)}`}>{statusLabel(r.status)}</span>
+                        </span>
+                      </td>
+                      <td className={t.hideSmall}>
+                        <span className={`${styles.tag} ${statusClass(r.status)}`}>{statusLabel(r.status)}</span>
+                      </td>
+                      <td onClick={(e) => e.stopPropagation()}>
+                        <div className={t.actions}>
+                          <button
+                            type="button"
+                            className={`${t.iconButton} ${t.hideSmall}`}
+                            onClick={() => handleOpenEditReceipt(r)}
+                            title="Inspect"
+                            aria-label={`Inspect ${shopLabel(r.payee)}`}
+                          >
+                            <Eye size={15} />
+                          </button>
+                          {isPending && isOwner && (
+                            <>
+                              <button
+                                type="button"
+                                className={`${t.iconButton} ${t.iconReject}`}
+                                onClick={() => decide([r], 'reject', false)}
+                                disabled={busy}
+                                title="Reject"
+                                aria-label={`Reject ${shopLabel(r.payee)}`}
+                              >
+                                <X size={15} />
+                              </button>
+                              <button
+                                type="button"
+                                className={`${t.iconButton} ${t.iconApprove}`}
+                                onClick={() => decide([r], 'approve', false)}
+                                disabled={busy}
+                                title="Approve"
+                                aria-label={`Approve ${shopLabel(r.payee)}`}
+                              >
+                                <Check size={15} />
+                              </button>
+                            </>
+                          )}
+                          {!isPending && isOwner && (
+                            <RowMenu label={`Change the status of ${shopLabel(r.payee)}`} items={changeItems(r)} />
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
         </div>
-      ) : filteredReceipts.length === 0 ? (
-        <div className={`${styles.sectionCard} ${styles.emptyState}`}>
-          <div className={styles.emptyStateIcon}>
-            <CheckCircle size={24} />
-          </div>
-          <div className={styles.emptyStateTitle}>No receipts in this tab</div>
-          <div className={styles.emptyStateText}>Everything here has been handled.</div>
+        <div className={t.footer}>
+          <span>
+            {isOwner && selectable.length > 0
+              ? `${selected.length} of ${selectable.length} picked`
+              : `${shown.length} receipt${shown.length === 1 ? '' : 's'}`}
+          </span>
+          <span>Click a row to inspect it</span>
         </div>
-      ) : (
-        <div className={styles.queueList}>
-          {filteredReceipts.map((r) => {
-            const isPending = r.status === 'PENDING';
-            const isApproved = r.status === 'APPROVED';
-            const isIncome = r.type === 'INCOME';
-            const totalNum = Math.abs(r.total || 0);
-            const isUsd = r.currency === 'USD';
-            const formattedTotal = isUsd
-              ? `${isIncome ? '+' : '−'}$${totalNum.toFixed(2)}`
-              : `${isIncome ? '+' : '−'}${Math.round(totalNum).toLocaleString()} ៛`;
-            const converted = isUsd
-              ? `≈ ${Math.round(totalNum * exchangeRate).toLocaleString()} ៛`
-              : `≈ $${(totalNum / exchangeRate).toFixed(2)}`;
-            const statusClass = isPending ? styles.tagPending : isApproved ? styles.tagApproved : styles.tagRejected;
-
-            return (
-              <div key={r.id} className={styles.queueRow}>
-                <div className={styles.queueMain}>
-                  <div className={styles.queueName}>
-                    <ShopName name={r.payee} />
-                  </div>
-                  <div className={styles.queueMeta}>
-                    <span className={isIncome ? styles.metaIncome : styles.metaExpense}>
-                      {isIncome ? 'Income' : 'Expense'}
-                    </span>
-                    {' · '}
-                    {formatDisplayDate(r.date)}
-                    {r.receiptNo ? ` · #${r.receiptNo}` : ''} · {r.expenseCode || 'General'}
-                    {r.claimant?.email && <span className={styles.queueClaimant}>{r.claimant.email}</span>}
-                  </div>
-                </div>
-
-                <div className={styles.queueAmountBlock}>
-                  <div className={styles.queueAmount}>
-                    <div className={isIncome ? styles.batchCardAmountIncome : styles.batchCardAmountExpense}>
-                      {formattedTotal}
-                    </div>
-                    <div className={styles.queueConverted}>{converted}</div>
-                  </div>
-                  <span className={`${styles.tag} ${statusClass}`}>{statusLabel(r.status)}</span>
-                </div>
-
-                <div className={styles.queueActions}>
-                  <button
-                    type="button"
-                    className={`${styles.btnSecondary} ${styles.btnSmall}`}
-                    onClick={() => handleOpenEditReceipt(r)}
-                  >
-                    <Eye size={14} /> Inspect
-                  </button>
-                  {isPending && isOwner && (
-                    <>
-                      <button
-                        type="button"
-                        className={`${styles.btnDanger} ${styles.btnSmall}`}
-                        onClick={() => handleQueueDecision(r.id, 'reject')}
-                      >
-                        <X size={14} /> Reject
-                      </button>
-                      <button
-                        type="button"
-                        className={`${styles.btnSuccess} ${styles.btnSmall}`}
-                        onClick={() => handleQueueDecision(r.id, 'approve')}
-                      >
-                        <Check size={14} /> Approve
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+      </div>
     </div>
   );
 }

@@ -1,0 +1,259 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  justify-content: space-between;
+}
+
+.title {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+  background: none;
+  border: none;
+  padding: 6px 0;
+  cursor: pointer;
+}
+
+.back:hover {
+  color: var(--brand);
+}
+
+.checks {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.checksHead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.allGood {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--success);
+  font-weight: 600;
+}
+
+.checkList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+}
+
+.checkList li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  line-height: 1.45;
+}
+
+.checkList li svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.checkList li > span {
+  flex: 1;
+  color: var(--text-2);
+}
+
+.checkError svg {
+  color: var(--danger, #b42318);
+}
+
+.checkWarning svg {
+  color: var(--warning, #b54708);
+}
+
+.checkInfo svg {
+  color: var(--brand);
+}
+
+.show {
+  flex: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--brand);
+  background: none;
+  border: none;
+  padding: 0 2px;
+  cursor: pointer;
+}
+
+.sheets {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.sheet {
+  position: relative;
+  container-type: inline-size;
+  width: 100%;
+  min-width: 640px;
+  max-width: 920px;
+  margin: 0 auto;
+  aspect-ratio: 612 / 792;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 8px 24px rgba(0, 0, 0, 0.06);
+  border-radius: 4px;
+  overflow: hidden;
+  font-family: 'Times New Roman', Times, serif;
+}
+
+.page {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+  pointer-events: none;
+}
+
+.group {
+  display: contents;
+}
+
+.value {
+  position: absolute;
+  white-space: nowrap;
+  line-height: 1;
+}
+
+.edited .value,
+.value.edited {
+  background: rgba(255, 196, 0, 0.28);
+  border-radius: 2px;
+}
+
+.problem .value {
+  outline: 1.5px solid rgba(180, 35, 24, 0.7);
+  outline-offset: 1px;
+  border-radius: 2px;
+}
+
+.focused .value,
+.hint.focused {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.hint {
+  position: absolute;
+  border: 1.5px dashed rgba(180, 35, 24, 0.7);
+  border-radius: 2px;
+}
+
+.circle {
+  position: absolute;
+  border: 1px solid;
+  border-radius: 50%;
+}
+
+.input {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 0 2px;
+  border: 1px dashed rgba(112, 48, 160, 0.55);
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.82);
+  font-family: 'Times New Roman', Times, serif;
+  line-height: 1;
+  min-width: 0;
+}
+
+.input:focus {
+  outline: none;
+  border: 1.5px solid var(--brand);
+  background: #fff;
+}
+
+.input.edited {
+  background: rgba(255, 228, 150, 0.85);
+}
+
+.input.problem {
+  border-color: rgba(180, 35, 24, 0.8);
+}
+
+.circleBox {
+  position: absolute;
+  margin: 0;
+  accent-color: #7030a0;
+}
+
+.circleBox.edited {
+  outline: 2px solid rgba(255, 196, 0, 0.8);
+}
+
+.finish {
+  background: var(--surface);
+  border: 2px solid var(--brand);
+  border-radius: 14px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.finishTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.finishText {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.finishBlocked {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--warning);
+}

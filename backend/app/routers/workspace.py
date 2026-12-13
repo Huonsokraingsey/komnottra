@@ -29,6 +29,7 @@ from app.core.dependencies import (
     require_unlocked_owner,
 )
 from app.core.uploads import delete_workspace_images
+from app.services import fx_rate
 from app.core.rate_limit import (
     limiter,
     ip_key,
@@ -144,6 +145,12 @@ def get_workspace(
     """Settings and columns of the workspace the user is working in."""
     ws = ctx.workspace
 
+    # The live NBC rate (refreshed if stale); an NBC-live workspace follows it.
+    nbc = fx_rate.ensure_fresh(db)
+    if fx_rate.follow_nbc(db, ws, nbc):
+        db.commit()
+        db.refresh(ws)
+
     columns = db.query(WorkspaceColumn).filter(
         WorkspaceColumn.workspace_id == ws.id
     ).order_by(WorkspaceColumn.order.asc()).all()
@@ -164,8 +171,10 @@ def get_workspace(
             "baseCurrency": ws.base_currency,
             "exchangeRate": ws.exchange_rate,
             "rateMode": ws.rate_mode,
+            "nbcRate": fx_rate.view(nbc),
             "flagMissingTin": ws.flag_missing_tin,
             "companyTin": ws.company_tin or "",
+            "vatRefundBasis": ws.vat_refund_basis,
             "companyAddress": ws.company_address or "",
             "nameKm": ws.name_km or "",
             "departments": safe_json_load(ws.departments, DEFAULT_DEPARTMENTS),
@@ -199,10 +208,31 @@ def update_workspace(
         ws.name = payload.name.strip()
     if payload.baseCurrency is not None:
         ws.base_currency = payload.baseCurrency.strip().upper()
-    if payload.exchangeRate is not None:
-        ws.exchange_rate = float(payload.exchangeRate)
-    if payload.rateMode is not None:
-        ws.rate_mode = payload.rateMode
+    # The rate: "NBC live" follows the NBC official rate; typing a rate means using your own.
+    if payload.rateMode is not None and payload.rateMode not in fx_rate.RATE_MODES:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unknown rate mode.")
+    if payload.rateMode == fx_rate.NBC_AUTO:
+        nbc = fx_rate.ensure_fresh(db)
+        if nbc is not None:
+            ws.rate_mode = fx_rate.NBC_AUTO
+            ws.exchange_rate = nbc.rate
+        elif ws.rate_mode != fx_rate.NBC_AUTO:
+            # Switching to NBC live with no NBC rate to switch to (already on it: nothing to do).
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="The NBC rate can't be loaded right now. Try again in a few minutes.",
+            )
+    elif payload.exchangeRate is not None:
+        rate = float(payload.exchangeRate)
+        if not fx_rate.valid_rate(rate):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="The exchange rate must be between 1,000 and 10,000 riel per dollar.",
+            )
+        ws.exchange_rate = rate
+        ws.rate_mode = fx_rate.MANUAL
+    elif payload.rateMode == fx_rate.MANUAL:
+        ws.rate_mode = fx_rate.MANUAL  # keep the current rate as your own
     if payload.flagMissingTin is not None:
         ws.flag_missing_tin = payload.flagMissingTin
     if payload.companyTin is not None:
@@ -250,12 +280,26 @@ def create_workspace(
     departments = payload.departments or DEFAULT_DEPARTMENTS
     categories = payload.categories or payload.expenseCodes or DEFAULT_CATEGORIES
 
+    # A new workspace follows the NBC rate, unless a different rate was typed at setup.
+    own_rate = payload.exchangeRate
+    if own_rate is not None and own_rate != settings.NBC_EXCHANGE_RATE and not fx_rate.valid_rate(own_rate):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="The exchange rate must be between 1,000 and 10,000 riel per dollar.",
+        )
+    nbc = fx_rate.ensure_fresh(db)
+    if own_rate is not None and own_rate != settings.NBC_EXCHANGE_RATE:
+        rate, rate_mode = float(own_rate), fx_rate.MANUAL
+    else:
+        rate = nbc.rate if nbc else settings.NBC_EXCHANGE_RATE
+        rate_mode = fx_rate.NBC_AUTO
+
     new_ws = Workspace(
         name=payload.name.strip(),
         owner_id=current_user.id,
         base_currency="USD" if payload.baseCurrency == "USD" else "KHR",
-        exchange_rate=payload.exchangeRate or settings.NBC_EXCHANGE_RATE,
-        rate_mode="NBC_AUTO",
+        exchange_rate=rate,
+        rate_mode=rate_mode,
         flag_missing_tin=True,
         departments=json.dumps(departments),
         expense_codes=json.dumps(categories),

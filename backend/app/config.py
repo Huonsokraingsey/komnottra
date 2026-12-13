@@ -69,7 +69,25 @@ class Settings(BaseSettings):
     ALLOWED_IMAGE_TYPES: List[str] = ["image/jpeg", "image/png", "image/webp"]
 
     # Exchange Rate Engine Defaults
-    NBC_EXCHANGE_RATE: float = 4100.0
+    NBC_EXCHANGE_RATE: float = 4100.0  # used until the live NBC rate has been fetched once
+
+    # The live NBC official USD->KHR rate (app/services/fx_rate.py), for workspaces on
+    # "NBC live". NBC's own site refuses non-browser requests, so it's read from Frankfurter,
+    # an open service that republishes NBC's rate. Each day's rate is kept in the database;
+    # if the source is down, the last one is used.
+    FX_RATE_ENABLED: bool = True
+    FX_RATE_URL: str = "https://api.frankfurter.dev/v2/rate/USD/KHR?providers=NBC"
+    FX_REFRESH_MINUTES: int = 180
+    FX_TIMEOUT_SECONDS: float = 5.0
+
+    # CamDX (Cambodia Data Exchange): supplier checks against government registries
+    # (app/services/camdx_client.py, app/services/supplier_check.py). Off unless enabled
+    # and a token is set; receipts are saved either way, only unchecked.
+    CAMDX_ENABLED: bool = False
+    CAMDX_BASE_URL: str = "https://sbh-api.tsc.gov.kh"
+    CAMDX_API_TOKEN: Optional[str] = None
+    CAMDX_TIMEOUT_SECONDS: float = 5.0
+    CAMDX_CACHE_SECONDS: int = 3600  # how long a fetched registry is kept in memory
 
     model_config = SettingsConfigDict(
         env_file=(".env", "../.env"),

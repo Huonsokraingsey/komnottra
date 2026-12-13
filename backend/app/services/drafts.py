@@ -23,6 +23,7 @@ from app.core.dependencies import WorkspaceContext
 from app.models.entities import Receipt, Workspace
 from app.services.currency import calculate_receipt_amounts
 from app.services.excel_export import parse_receipt_date
+from app.services.supplier_check import result_view
 
 DRAFT = "DRAFT"
 
@@ -75,6 +76,7 @@ def _set_amounts(rec: Receipt, workspace: Workspace, total: float, currency: str
     rec.amount_excl_vat = max(0.0, calc["total"] - vat)
 
 
+
 def new_draft(ctx: WorkspaceContext, scan: Dict[str, Any]) -> Receipt:
     """
     A draft from a read (or an empty one to fill in by hand when the read found nothing).
@@ -103,6 +105,7 @@ def new_draft(ctx: WorkspaceContext, scan: Dict[str, Any]) -> Receipt:
         type="EXPENSE",
         raw_extracted_json=json.dumps({
             "items": items, "qty": qty, "warning": warning, "reviewed": False, "rotations": {},
+            "documentType": str(scan.get("documentType") or ""), "fixedAsset": bool(scan.get("fixedAsset")),
         }),
         created_at=datetime.utcnow(),
     )
@@ -211,5 +214,6 @@ def draft_view(rec: Receipt) -> Dict[str, Any]:
         "qty": extras.get("qty") or 1,
         "items": extras.get("items") or [],
         "warning": extras.get("warning") or None,
+        "supplierCheck": result_view(rec),
         "scannedAt": rec.created_at.isoformat() + "Z" if rec.created_at else None,
     }

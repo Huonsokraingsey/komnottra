@@ -1,0 +1,148 @@
+/* Supplier check through CamDX: tag (lists) and panel (review screens). */
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  line-height: 1.5;
+}
+
+.ok {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.warning {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.danger {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.muted {
+  background: var(--surface-muted);
+  color: var(--text-2);
+}
+
+.panel {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin: 4px 0 12px;
+  background: var(--surface);
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.panelHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.via {
+  font-size: 11px;
+  color: var(--text-2);
+}
+
+.message {
+  margin: 8px 0 0;
+  line-height: 1.45;
+}
+
+.notes {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  line-height: 1.45;
+}
+
+.note > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.noteIconOk {
+  color: var(--success);
+}
+
+.noteIconWarning {
+  color: var(--warning);
+}
+
+.noteIconInfo {
+  color: var(--text-2);
+}
+
+.source {
+  font-size: 11px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.panelFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.checkedAt {
+  font-size: 11px;
+  color: var(--text-2);
+}
+
+.recheck {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.recheck:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.error {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--danger);
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
