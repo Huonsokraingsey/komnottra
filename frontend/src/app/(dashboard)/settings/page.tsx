@@ -19,6 +19,7 @@ import { useUpdateWorkspace } from '@/hooks/useWorkspaceSettings';
 import { PlanUsageCard } from '@/components/PlanUsageCard';
 import { DeleteWorkspaceCard } from '@/components/settings/DeleteWorkspaceCard';
 import { LeaveWorkspaceCard } from '@/components/settings/LeaveWorkspaceCard';
+import { VatRefundBasisField } from '@/components/settings/VatRefundBasisField';
 import { usePlanUsage } from '@/lib/usePlanUsage';
 import styles from '@/styles/dashboard.module.css';
 
@@ -200,6 +201,12 @@ export default function SettingsPage() {
               disabled={!canManage}
             />
           </div>
+
+          <VatRefundBasisField
+            value={workspaceSettings.vatRefundBasis}
+            canEdit={canManage}
+            onNotice={setSettingsNotice}
+          />
 
           <div className={styles.fieldFull}>
             <label htmlFor="settings-address" className={styles.formLabel}>Company Address</label>

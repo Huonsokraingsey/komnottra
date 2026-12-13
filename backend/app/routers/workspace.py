@@ -174,6 +174,7 @@ def get_workspace(
             "nbcRate": fx_rate.view(nbc),
             "flagMissingTin": ws.flag_missing_tin,
             "companyTin": ws.company_tin or "",
+            "vatRefundBasis": ws.vat_refund_basis,
             "companyAddress": ws.company_address or "",
             "nameKm": ws.name_km or "",
             "departments": safe_json_load(ws.departments, DEFAULT_DEPARTMENTS),

@@ -78,9 +78,13 @@ export function useWithdrawVat() {
 /** Exporter or QIP: may ask for a refund in any month with a credit. Null: after 3+ months. */
 export function useSetRefundBasis() {
   const refresh = useRefresh();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (basis: VatRefundBasis | null) => sendJson('/api/camdx/vat/basis', 'POST', { basis }),
-    onSuccess: () => refresh(),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.workspace });
+      return refresh();
+    },
   });
 }
 
