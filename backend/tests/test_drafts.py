@@ -171,3 +171,65 @@ def test_exports_never_include_drafts(client, db, team):
         from openpyxl import load_workbook
         sheet = load_workbook(io.BytesIO(res.content)).active
         assert all("Brown Coffee" not in str(c.value) for row in sheet.iter_rows() for c in row)
+
+
+def _submitted(client, team):
+    owner, member, _ = team
+    rid = _scan(client, member)["id"]
+    client.post("/api/receipts/drafts/submit", headers=auth_headers(member), json={"ids": [rid]})
+    return rid
+
+
+def _set(client, user, body):
+    return client.patch("/api/receipts", headers=auth_headers(user), json=body)
+
+
+def test_an_owner_can_change_a_decision_or_send_it_back_to_waiting(client, db, team):
+    owner, member, _ = team
+    rid = _submitted(client, team)
+    assert _set(client, owner, {"id": rid, "status": "APPROVED"}).status_code == 200
+    assert db.get(Receipt, rid).approved_by_id == owner.id
+
+    # Approved -> rejected, with a reason; no longer "approved by" anyone.
+    assert _set(client, owner, {"id": rid, "status": "REJECTED", "rejectionReason": "Duplicate"}).status_code == 200
+    db.expire_all()
+    rec = db.get(Receipt, rid)
+    assert (rec.status, rec.approved_by_id, rec.rejection_reason) == ("REJECTED", None, "Duplicate")
+
+    # Rejected -> back to waiting: the old reason goes.
+    assert _set(client, owner, {"id": rid, "status": "PENDING"}).status_code == 200
+    db.expire_all()
+    rec = db.get(Receipt, rid)
+    assert (rec.status, rec.approved_by_id, rec.rejection_reason) == ("PENDING", None, None)
+
+
+def test_changing_decisions_in_bulk_clears_what_no_longer_applies(client, db, team):
+    owner, member, _ = team
+    a, b = _submitted(client, team), _submitted(client, team)
+    _set(client, owner, {"ids": [a, b], "status": "REJECTED", "rejectionReason": "Blurry"})
+    assert _set(client, owner, {"ids": [a, b], "status": "APPROVED"}).status_code == 200
+    db.expire_all()
+    for rid in (a, b):
+        rec = db.get(Receipt, rid)
+        assert (rec.status, rec.approved_by_id, rec.rejection_reason) == ("APPROVED", owner.id, None)
+    assert _set(client, owner, {"ids": [a], "status": "PENDING"}).status_code == 200
+    db.expire_all()
+    assert (db.get(Receipt, a).status, db.get(Receipt, a).approved_by_id) == ("PENDING", None)
+
+
+def test_members_cannot_change_a_decision(client, team):
+    owner, member, _ = team
+    rid = _submitted(client, team)
+    _set(client, owner, {"id": rid, "status": "APPROVED"})
+    assert _set(client, member, {"id": rid, "status": "PENDING"}).status_code == 403
+    assert _set(client, member, {"ids": [rid], "status": "REJECTED"}).status_code == 403
+    assert _receipts(client, owner)[0]["status"] == "APPROVED"
+
+
+def test_saving_an_approved_receipt_unchanged_keeps_who_approved_it(client, db, team):
+    owner, member, _ = team
+    rid = _submitted(client, team)
+    _set(client, owner, {"id": rid, "status": "APPROVED"})
+    assert _set(client, owner, {"id": rid, "status": "APPROVED", "payee": "Brown Coffee"}).status_code == 200
+    db.expire_all()
+    assert db.get(Receipt, rid).approved_by_id == owner.id

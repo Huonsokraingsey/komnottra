@@ -21,6 +21,30 @@ export interface TrayStack {
   photos: ReceiptPhoto[];
 }
 
+/**
+ * The supplier check through CamDX (backend app/services/supplier_check.py): is the TIN
+ * registered with the General Department of Taxation, and does the shop name match?
+ * Advice for the reviewer only; it never blocks anything.
+ */
+export type SupplierCheckStatus = 'verified' | 'mismatch' | 'inactive' | 'not_found' | 'unverified';
+
+export interface SupplierCheckNote {
+  level: 'ok' | 'warning' | 'info';
+  code: string;
+  message: string;
+  source: string; // the agency that holds the data, e.g. "Ministry of Tourism"
+}
+
+export interface SupplierCheck {
+  status: SupplierCheckStatus;
+  message: string;
+  tin: string;
+  checkedAt: string; // ISO, UTC
+  supplier: { name: string; organizationId: string; registrationNumber?: string | null } | null;
+  notes: SupplierCheckNote[];
+  requestId?: string | null; // CamDX's id for the answer
+}
+
 export interface ReceiptData {
   id: string;
   no?: number;
@@ -48,6 +72,7 @@ export interface ReceiptData {
   type?: 'EXPENSE' | 'INCOME';
   qty?: number | string;
   items?: ReceiptLineItem[];
+  supplierCheck?: SupplierCheck | null; // null: never checked (e.g. CamDX off)
 }
 
 /** One of the workspaces the signed-in user belongs to (for the workspace switcher). */
@@ -94,15 +119,27 @@ export interface MyInvite {
   expiresAt?: string | null;
 }
 
+/** The National Bank of Cambodia's official USD->KHR rate, as last fetched. */
+export interface NbcRate {
+  rate: number;
+  date: string; // YYYY-MM-DD: the day NBC set it for
+  source: string;
+  fetchedAt: string;
+}
+
 export interface WorkspaceSettings {
   id?: string;
   name: string;
   baseCurrency: 'KHR' | 'USD';
   exchangeRate: number;
-  rateMode: string;
+  /** NBC_AUTO: follows the NBC rate ("NBC live"). MANUAL: the owner's own rate. */
+  rateMode: 'NBC_AUTO' | 'MANUAL';
+  nbcRate?: NbcRate | null;
   flagMissingTin: boolean;
   // Company details printed on GDT reports
   companyTin?: string;
+  /** May ask for a VAT refund any month as an exporter or a QIP; null: after 3+ months of credit. */
+  vatRefundBasis?: 'EXPORTER' | 'QIP' | null;
   companyAddress?: string;
   nameKm?: string;
   columns: Array<{ id: string; key: string; label: string; isVisible: boolean; isRequired: boolean; order: number }>;
@@ -313,6 +350,7 @@ export interface DraftReceipt {
   qty?: number | string;
   items?: ReceiptLineItem[];
   warning?: string | null; // from the scan, e.g. "We couldn't read the shop name or the total"
+  supplierCheck?: SupplierCheck | null;
   scannedAt?: string | null;
 }
 

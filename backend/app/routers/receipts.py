@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, Depends, HTTPException, Request, status, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
 from typing import Optional, List, Dict, Any
@@ -19,6 +19,9 @@ from app.core.dependencies import WorkspaceContext, get_workspace_context, requi
 from app.services.currency import calculate_receipt_amounts
 from app.services.drafts import DRAFT, draft_view, find_my_drafts, my_drafts, photo_views, submit_drafts, update_draft
 from app.services.tray import delete_photo_files
+from app.core.rate_limit import VERIFY_LIMIT, limiter
+from app.services import camdx_client
+from app.services.supplier_check import check_and_save, check_key, recheck_if_changed, result_view
 
 router = APIRouter(prefix="/api/receipts", tags=["Receipts & Ledger"])
 
@@ -192,6 +195,8 @@ def get_receipts(
                 rejectionReason=r.rejection_reason,
                 photos=photo_views(r),
                 rawExtractedJson=r.raw_extracted_json,
+                supplierCheck=result_view(r),
+                gdtDocumentId=r.gdt_document_id,
                 **_line_items_from_raw(r.raw_extracted_json),
                 claimant=claimant_brief,
                 approvedBy=approved_brief,
@@ -238,8 +243,10 @@ def update_receipt(
         update_data = {}
         if new_status:
             update_data["status"] = new_status
-            if new_status == "APPROVED":
-                update_data["approved_by_id"] = current_user.id
+            # Who approved it, and why it was rejected, only while that's still its status.
+            update_data["approved_by_id"] = current_user.id if new_status == "APPROVED" else None
+            if new_status != "REJECTED":
+                update_data["rejection_reason"] = None
         if payload.rejectionReason is not None:
             update_data["rejection_reason"] = payload.rejectionReason
 
@@ -270,6 +277,7 @@ def update_receipt(
     if payload.rejectionReason is not None:
         _require_owner_for_decision(ctx)
     _require_can_change(rec, ctx, "edit")
+    checked_for = check_key(rec)
 
     if payload.payee is not None:
         rec.payee = payload.payee.strip()
@@ -325,15 +333,19 @@ def update_receipt(
         rec.vat = payload.vat
         rec.amount_excl_vat = max(0.0, rec.total - payload.vat)
 
-    if new_status:
+    if new_status and new_status != rec.status:
+        # Decided again (or sent back to waiting): who approved it, and why it was rejected,
+        # only while that's still its status.
         rec.status = new_status
-        if new_status == "APPROVED":
-            rec.approved_by_id = current_user.id
+        rec.approved_by_id = current_user.id if new_status == "APPROVED" else None
+        if new_status != "REJECTED":
+            rec.rejection_reason = None
     if payload.rejectionReason is not None:
         rec.rejection_reason = payload.rejectionReason
 
     db.commit()
     db.refresh(rec)
+    recheck_if_changed(db, rec, checked_for)
 
     return {"success": True, "receipt": {"id": rec.id, "status": rec.status}}
 
@@ -391,9 +403,11 @@ def edit_draft(
     found = find_my_drafts(db, ctx, [draft_id])
     if not found:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Draft not found.")
+    checked_for = check_key(found[0])
     update_draft(found[0], ctx.workspace, changes)
     db.commit()
     db.refresh(found[0])
+    recheck_if_changed(db, found[0], checked_for)
     return {"success": True, "draft": draft_view(found[0])}
 
 
@@ -426,3 +440,33 @@ def discard_my_drafts(
     db.commit()
     delete_photo_files(db, ctx.workspace.id, urls)
     return {"success": True, "count": len(drafts)}
+
+
+# ---------------------------------------------------------------------------
+# Supplier check through CamDX (app/services/supplier_check.py)
+# ---------------------------------------------------------------------------
+
+@router.post("/{receipt_id}/verify")
+@limiter.limit(VERIFY_LIMIT)
+def verify_supplier(
+    request: Request,
+    receipt_id: str,
+    ctx: WorkspaceContext = Depends(get_workspace_context),
+    db: Session = Depends(get_db),
+):
+    """
+    Checks a receipt's supplier again (e.g. after CamDX was down). Anyone in the workspace
+    can check a submitted receipt; a draft only by the person who scanned it. Advice only:
+    it never changes the receipt's status.
+    """
+    rec = db.query(Receipt).filter(Receipt.id == receipt_id, Receipt.workspace_id == ctx.workspace.id).first()
+    if not rec or (rec.status == DRAFT and rec.claimant_id != ctx.user.id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Receipt not found.")
+    if not camdx_client.enabled():
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                            detail="Supplier checks through CamDX are turned off.")
+    if not check_and_save(db, rec):
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY,
+                            detail="The supplier couldn't be checked right now. Please try again.")
+    db.refresh(rec)
+    return {"success": True, "supplierCheck": result_view(rec)}

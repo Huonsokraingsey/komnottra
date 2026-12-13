@@ -1,0 +1,1588 @@
+/* CamDX data page: GDT e-invoices, fair-price check, credit passport. */
+
+.company {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.company b {
+  color: var(--ink);
+}
+
+.source {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--brand-tint);
+  color: var(--brand);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.statWarn {
+  color: var(--warning);
+}
+
+.statGood {
+  color: var(--success);
+}
+
+.statBad {
+  color: var(--danger);
+}
+
+/* Chips */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: var(--surface-muted);
+  color: var(--text-2);
+  border: 1px solid var(--border);
+}
+
+.chipOk {
+  background: var(--success-bg);
+  color: var(--success);
+  border-color: transparent;
+}
+
+.chipWarn {
+  background: var(--warning-bg);
+  color: var(--warning);
+  border-color: transparent;
+}
+
+.chipBad {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border-color: transparent;
+}
+
+.chipBrand {
+  background: var(--brand-tint);
+  color: var(--brand);
+  border-color: transparent;
+}
+
+.lines {
+  font-size: 12px;
+  color: var(--text-2);
+  margin-top: 2px;
+}
+
+/* Alerts above the price table */
+
+.alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.alert {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.alert svg {
+  flex: none;
+  color: var(--danger);
+  margin-top: 2px;
+}
+
+.alert b {
+  color: var(--danger);
+}
+
+.alertInfo {
+  border-color: var(--border);
+  background: var(--brand-tint);
+}
+
+.alertInfo svg {
+  color: var(--brand);
+}
+
+/* Price cells */
+
+.market {
+  font-size: 12px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.bar {
+  position: relative;
+  height: 6px;
+  width: 120px;
+  border-radius: 3px;
+  background: var(--surface-sunken);
+  margin-top: 6px;
+}
+
+.barRange {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 3px;
+  background: var(--border-strong);
+}
+
+.barMedian,
+.barYou {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 12px;
+  border-radius: 1px;
+}
+
+.barMedian {
+  background: var(--text-3);
+}
+
+.barYou {
+  width: 8px;
+  height: 8px;
+  top: -1px;
+  margin-left: -4px;
+  border-radius: 50%;
+  background: var(--brand);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.sellers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.sellers li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.sellers b {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* Passport */
+
+.passportGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.panelHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.panelTitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.panelNote {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.passportName {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--ink);
+  margin: 0;
+}
+
+.signals {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.signals li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--text-4);
+}
+
+.dotOk {
+  background: var(--success);
+}
+
+.dotWarning {
+  background: var(--warning);
+}
+
+.section {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sectionHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: baseline;
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.sectionSource {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 16px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.facts dt {
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.facts dd {
+  margin: 0 0 4px;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.monthRow {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.monthBar {
+  height: 10px;
+  border-radius: 3px;
+  background: var(--brand);
+  min-width: 2px;
+}
+
+.monthBarAlt {
+  background: var(--teal);
+}
+
+.monthValue {
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+/* Grant form */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.input {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 9px 11px;
+  border: 1px solid var(--border-input);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--brand);
+  box-shadow: var(--focus-ring);
+}
+
+.twoCols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.check:has(input:checked) {
+  border-color: var(--brand);
+  background: var(--brand-tint);
+  color: var(--brand);
+}
+
+.check input {
+  accent-color: var(--brand);
+}
+
+.secret {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--success-bg);
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.secretValue {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.secretValue code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 12px;
+}
+
+.grants {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.grant {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.grantHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.grantName {
+  font-weight: 800;
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.grantMeta {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.log li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.logTime {
+  white-space: nowrap;
+  color: var(--text-3);
+  min-width: 92px;
+}
+
+.revoke {
+  border: 1px solid var(--danger-border);
+  background: var(--surface);
+  color: var(--danger);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.revoke:hover {
+  background: var(--danger-bg);
+}
+
+.empty {
+  padding: 28px;
+  text-align: center;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.problem {
+  padding: 20px 22px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  font-size: 14px;
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+.problem a {
+  color: var(--brand);
+  font-weight: 700;
+}
+
+@media (max-width: 900px) {
+  .passportGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .facts,
+  .twoCols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* VAT refund tab */
+
+.vatHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.monthPick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.monthPick select {
+  width: auto;
+  min-width: 130px;
+}
+
+.vatGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.vatSide {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.clickRow {
+  cursor: pointer;
+}
+
+.expand {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.expand:hover {
+  background: var(--surface-muted);
+}
+
+.detailRow td {
+  background: var(--surface-muted);
+}
+
+.vatChecks ul {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vatChecks li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: start;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.vatChecks li svg {
+  margin-top: 2px;
+}
+
+.vatChecks b {
+  margin-right: 4px;
+}
+
+.checkOk svg,
+svg.checkOk {
+  color: var(--success);
+}
+
+.checkWarn svg {
+  color: var(--warning);
+}
+
+.checkFail svg {
+  color: var(--danger);
+}
+
+.checkSource {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--brand);
+  background: var(--brand-tint);
+  border-radius: 999px;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+
+.vatFix {
+  margin: 8px 0 2px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.vatFix a {
+  color: var(--brand);
+  font-weight: 700;
+}
+
+.boxes {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.boxes thead th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-3);
+  padding: 10px 4px 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.boxes tbody th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--text-2);
+  padding: 6px 4px;
+}
+
+.boxes td {
+  padding: 6px 4px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.boxesResult th,
+.boxesResult td {
+  border-top: 1px dashed var(--border);
+}
+
+.boxCell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.boxNo {
+  font-size: 10px;
+  font-weight: 800;
+  color: #fff;
+  background: var(--brand);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+
+.boxAmount {
+  font-weight: 800;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.boxNil {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-3);
+  letter-spacing: 0.04em;
+}
+
+.fileButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
+.timeline li {
+  position: relative;
+  padding-left: 20px;
+}
+
+.timeline li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  background: var(--surface);
+}
+
+.timeline li.timelineDone::before {
+  border-color: var(--success);
+  background: var(--success);
+}
+
+.timeline b {
+  color: var(--ink);
+  margin-right: 4px;
+}
+
+.timeline code {
+  font-size: 11.5px;
+  background: var(--surface-muted);
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+
+.results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+}
+
+.results li {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.results li svg {
+  margin-top: 2px;
+  flex: none;
+}
+
+.refundRule {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--surface-muted);
+}
+
+.refundRule .panelNote {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.ruleOk {
+  color: var(--success);
+}
+
+.monthDots {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.monthDot {
+  width: 22px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border);
+}
+
+.monthDotOn {
+  background: var(--brand);
+}
+
+.monthDotsLabel {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.basisPick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.basisPick .input {
+  font-size: 12.5px;
+  padding: 6px 8px;
+  max-width: 100%;
+}
+
+.reviewStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.reviewStats div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-muted);
+}
+
+.reviewStats b {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.reviewStats span {
+  font-size: 11.5px;
+  color: var(--text-3);
+  line-height: 1.35;
+}
+
+.evidence {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--success);
+}
+
+.disclaimer {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-3);
+  line-height: 1.5;
+}
+
+@media (max-width: 1100px) {
+  .vatGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* VAT page: three steps */
+
+.vatHead {
+  max-width: 980px;
+}
+
+.vatFlow {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 980px;
+}
+
+.next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  border-radius: 14px;
+  padding: 16px 20px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.nextTodo {
+  border-color: var(--brand);
+  background: var(--brand-tint);
+}
+
+.nextReady,
+.nextDone {
+  border-color: var(--success);
+  background: var(--success-bg);
+}
+
+.nextMain {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.nextMain p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.nextLabel {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--brand);
+}
+
+.nextDone .nextLabel,
+.nextReady .nextLabel {
+  color: var(--success);
+}
+
+.nextMain .nextDue {
+  font-size: 12.5px;
+  color: var(--text-2);
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.nextDue svg {
+  flex: none;
+  margin-top: 3px;
+}
+
+.nextMain .nextUrgent {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.step {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.stepTitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.stepNo {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  font-size: 13px;
+  font-weight: 800;
+  background: var(--brand);
+  color: #fff;
+}
+
+.stepNoDone {
+  background: var(--success);
+}
+
+.stepNote {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.stepNote a {
+  color: var(--brand);
+  font-weight: 700;
+}
+
+.tally {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.tallyNote {
+  font-size: 12px;
+  color: var(--text-3);
+  margin-left: 4px;
+}
+
+.lineList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.line {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  outline: none;
+}
+
+.lineFix {
+  border-color: #f2d28b;
+  background: #fffbeb;
+}
+
+.line:focus-visible,
+.line:focus {
+  box-shadow: var(--focus-ring);
+}
+
+.lineIcon {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+}
+
+.lineIconOk {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.lineIconFix {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.lineIconNo {
+  background: var(--surface-muted);
+  color: var(--text-3);
+}
+
+.lineIconWait {
+  background: var(--brand-tint);
+  color: var(--brand);
+}
+
+.lineMain {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lineTop {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: baseline;
+}
+
+.lineName {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--ink);
+  min-width: 0;
+}
+
+.lineVat {
+  font-weight: 800;
+  font-size: 14px;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+.lineSub {
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+.lineWhy {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.lineActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 6px;
+}
+
+.lineBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--brand);
+  background: var(--brand);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.lineBtn:hover {
+  background: var(--brand-hover);
+}
+
+.lineLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lineLink:hover {
+  color: var(--brand);
+}
+
+.assetPick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.assetPick input {
+  accent-color: var(--brand);
+  width: 15px;
+  height: 15px;
+}
+
+.line .vatChecks {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-subtle);
+}
+
+.fold {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-subtle);
+}
+
+.fold > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 14px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.foldIcon {
+  transition: transform 0.15s;
+  flex: none;
+}
+
+.fold[open] > summary .foldIcon {
+  transform: rotate(90deg);
+}
+
+.fold > .lineList,
+.foldBody {
+  padding: 0 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.resultText {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.figures > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.figures span {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.figures b {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.figures small {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.figures .figureGood b {
+  color: var(--success);
+}
+
+.figures .figureBad b {
+  color: var(--danger);
+}
+
+.howTo {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+@media (max-width: 640px) {
+  .figures {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .next {
+    padding: 14px 16px;
+  }
+
+  .step {
+    padding: 16px;
+  }
+
+  .tallyNote {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+}
+
+.lineGood {
+  border-color: #b7dfc3;
+  background: #f3faf5;
+}
+
+.lineBad {
+  border-color: var(--danger-border);
+  background: #fff7f6;
+}
+
+.lineIconBad {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.lineSub .chip {
+  margin-right: 8px;
+  vertical-align: 1px;
+}
+
+/* The refund claim at GDT (top of the VAT page) */
+
+.tracker {
+  background: var(--surface);
+  border: 2px solid var(--success);
+  border-radius: 14px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.trackHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.tracker .nextLabel {
+  color: var(--success);
+}
+
+.trackTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 2px 0 0;
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.trackSim {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--text-3);
+  border: 1px solid var(--border);
+}
+
+.track {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.track > li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 12px;
+  position: relative;
+  padding-bottom: 14px;
+}
+
+.track > li:last-child {
+  padding-bottom: 0;
+}
+
+.track > li::before {
+  content: '';
+  position: absolute;
+  left: 8px;
+  top: 22px;
+  bottom: 2px;
+  width: 2px;
+  background: var(--border);
+}
+
+.track > li:last-child::before {
+  display: none;
+}
+
+.track > li.trackStepDone::before {
+  background: var(--success);
+}
+
+.track > li > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.track b {
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.track > li > div > span {
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.track code {
+  font-size: 12px;
+  background: var(--surface-muted);
+  padding: 1px 6px;
+  border-radius: 5px;
+}
+
+.trackDone {
+  color: var(--success);
+}
+
+.trackWait {
+  color: var(--border-strong);
+}
+
+.trackSpin {
+  color: var(--brand);
+  animation: trackSpin 0.9s linear infinite;
+}
+
+@keyframes trackSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.trackLines {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.trackLines li {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  font-size: 13px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-subtle);
+  animation: trackIn 0.25s ease-out;
+}
+
+.trackLines li svg {
+  margin-top: 2px;
+}
+
+.trackLines b {
+  font-size: 13px;
+  margin-right: 4px;
+}
+
+.trackLines em {
+  display: block;
+  font-style: normal;
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+
+@keyframes trackIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.decision {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--success-bg);
+  color: var(--success);
+  animation: trackIn 0.35s ease-out;
+}
+
+.decisionPart {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.decision > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.decision b {
+  font-size: 24px;
+  font-weight: 800;
+}
+
+.decision b small {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.decision span {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.decision .decisionNote {
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trackSpin,
+  .trackLines li,
+  .decision {
+    animation: none;
+  }
+}

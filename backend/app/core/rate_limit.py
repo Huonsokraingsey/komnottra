@@ -39,7 +39,9 @@ INVITE_RESEND_TOTAL = "20/hour"
 INVITE_VIEW_LIMIT = "20/minute"        # /join/<id> page, per IP
 INVITE_ACCEPT_LIMIT = "10/minute"
 WORKSPACE_CREATE_LIMIT = "5/hour"
+VERIFY_LIMIT = "30/minute"               # supplier check through CamDX
 CHECKOUT_LIMIT = "10/minute;60/hour"     # each one asks the payment provider for a QR
+CAMDX_DATA_LIMIT = "30/minute"           # VAT checks and the refund pack: each one asks CamDX
 
 
 def client_ip(request: Request) -> str:

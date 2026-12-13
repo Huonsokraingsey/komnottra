@@ -32,6 +32,7 @@ import { ItemsTotalCheck } from '@/components/ItemsTotalCheck';
 import { LineItemsEditor } from '@/components/LineItemsEditor';
 import { ReceiptPhotoViewer } from '@/components/ReceiptPhotoViewer';
 import { ShopName, shopLabel } from '@/components/ShopName';
+import { SupplierCheckPanel, SupplierCheckTag } from '@/components/SupplierCheck';
 import pageStyles from '@/app/page.module.css';
 import { CONTACT_EMAIL } from '@/lib/contact';
 
@@ -369,6 +370,9 @@ function StagedCardEditModal({
                 />
               </div>
             </div>
+
+            {/* Supplier check through CamDX (runs again when the TIN or shop name is saved) */}
+            <SupplierCheckPanel receiptId={item.id} check={item.supplierCheck} />
 
             {/* Category & Department */}
             <div className={styles.formRow}>
@@ -948,6 +952,12 @@ function ScanContent() {
                     ]
                       .filter(Boolean)
                       .join(' · ')}
+                    {card.supplierCheck && (
+                      <>
+                        {' '}
+                        <SupplierCheckTag check={card.supplierCheck} />
+                      </>
+                    )}
                     {card.isReviewed && (
                       <span className={styles.batchCardReviewed}>
                         {' · '}

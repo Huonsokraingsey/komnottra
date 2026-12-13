@@ -1,0 +1,267 @@
+/* The app's frame on desktop: a sidebar on the left, a top bar over each page.
+   Phones keep the compact header and bottom tabs (dashboard.module.css). */
+
+.frame {
+  display: flex;
+  min-height: 100vh;
+}
+
+.column {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Sidebar */
+
+.sidebar {
+  width: 248px;
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  box-sizing: border-box;
+  background: var(--surface-subtle);
+  border-right: 1px solid var(--border);
+}
+
+.workspace,
+.account {
+  position: relative;
+}
+
+.workspaceButton,
+.accountButton {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.workspaceButton:hover,
+.accountButton:hover,
+.workspaceButton[aria-expanded='true'],
+.accountButton[aria-expanded='true'] {
+  background: var(--surface-sunken);
+}
+
+.workspaceButton:focus-visible,
+.accountButton:focus-visible,
+.navLink:focus-visible,
+.topAction:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.logo {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--brand);
+}
+
+.workspaceText,
+.accountText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.workspaceName,
+.accountName {
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.workspaceSub,
+.accountEmail {
+  font-size: 11px;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chevrons {
+  flex-shrink: 0;
+  color: var(--text-3);
+}
+
+.menuBelow {
+  left: 0;
+  right: auto;
+  top: calc(100% + 6px);
+  width: 100%;
+  min-width: 224px;
+}
+
+.menuAbove {
+  left: 0;
+  right: auto;
+  top: auto;
+  bottom: calc(100% + 6px);
+  width: 100%;
+  min-width: 224px;
+}
+
+.nav {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  padding-top: 4px;
+}
+
+.navGroupLabel {
+  margin: 14px 10px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-4);
+}
+
+.navLink {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+  text-decoration: none;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.navLink:hover {
+  background: var(--surface-sunken);
+  color: var(--ink);
+}
+
+.navLinkActive,
+.navLinkActive:hover {
+  background: var(--brand-tint);
+  color: var(--brand);
+  font-weight: 700;
+}
+
+.navLabel {
+  flex: 1;
+}
+
+.navCount {
+  min-width: 20px;
+  padding: 1px 6px;
+  box-sizing: border-box;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--text-2);
+}
+
+.navLinkActive .navCount {
+  border-color: transparent;
+  background: var(--brand);
+  color: var(--surface);
+}
+
+.account {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+
+.avatar {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--brand);
+  color: var(--surface);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+/* Top bar */
+
+.topBar {
+  position: sticky;
+  top: 0;
+  z-index: 80;
+  height: 60px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 28px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.topTitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.topAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--brand);
+  color: var(--surface);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 0.12s ease;
+}
+
+.topAction:hover {
+  background: var(--brand-hover);
+}
+
+/* Desktop only: phones use the compact header and bottom tabs instead. */
+@media (max-width: 768px) {
+  .sidebar,
+  .topBar {
+    display: none;
+  }
+}
+
+@media (min-width: 769px) {
+  .mobileOnly {
+    display: none !important;
+  }
+}
